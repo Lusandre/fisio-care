@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "spartan": {
+      "commit": "556abc09af7ca6088b1eaafaf75b45b541a8dc23",
+      "computedHash": "9f2ff4478e54ddd6646a2d7900d3a1435b662584e53b5a9ff5128281d47dc932",
+      "skillPath": "skills/spartan/SKILL.md",
+      "source": "spartan-ng/spartan",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

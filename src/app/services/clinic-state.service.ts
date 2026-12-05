@@ -1,0 +1,413 @@
+import { Injectable, computed, effect, signal } from '@angular/core';
+import {
+  ANATOMICAL_ZONES,
+  EXERCISE_CATALOG,
+  PAYMENT_METHODS,
+  createInitialClinicState,
+  formatIsoDate,
+} from '../data/mock-clinic.data';
+import {
+  Appointment,
+  AppointmentStatus,
+  AppointmentType,
+  AssignedExercise,
+  ClinicalAssessment,
+  ClinicPersistedState,
+  CurrencyCode,
+  MobilityLevel,
+  Patient,
+  PaymentMethodName,
+  PaymentRecord,
+  SessionEvolution,
+  TherapyType,
+} from '../models/clinic.models';
+
+const STORAGE_KEY = 'fisio_clinic_demo_v1';
+
+@Injectable({
+  providedIn: 'root',
+})
+export class ClinicStateService {
+  private readonly state = signal<ClinicPersistedState>(this.loadInitialState());
+
+  readonly patients = computed(() => this.state().patients);
+  readonly therapists = computed(() => this.state().therapists);
+  readonly appointments = computed(() => this.state().appointments);
+  readonly evolutions = computed(() => this.state().evolutions);
+  readonly payments = computed(() => this.state().payments);
+  readonly bcvRate = computed(() => this.state().bcvRate);
+
+  readonly anatomicalZones = ANATOMICAL_ZONES;
+  readonly exerciseCatalog = EXERCISE_CATALOG;
+  readonly paymentMethods = PAYMENT_METHODS;
+
+  readonly activeSessionAppointmentId = signal<string | null>(null);
+  readonly selectedPatientId = signal<string>('pat-1');
+
+  readonly todayIso = formatIsoDate(new Date());
+
+  readonly todayPayments = computed(() =>
+    this.payments().filter((p) => p.date === this.todayIso),
+  );
+
+  readonly todayUsdTotal = computed(() =>
+    this.todayPayments()
+      .filter((p) => p.currency === 'USD')
+      .reduce((acc, p) => acc + p.amountUsd, 0),
+  );
+
+  readonly todayBsTotal = computed(() =>
+    this.todayPayments()
+      .filter((p) => p.currency === 'Bs')
+      .reduce((acc, p) => acc + p.amountBs, 0),
+  );
+
+  constructor() {
+    effect(() => {
+      const snapshot = this.state();
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+      } catch {
+        // Ignorar errores de cuota/privacidad en entornos restringidos
+      }
+    });
+  }
+
+  private loadInitialState(): ClinicPersistedState {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as ClinicPersistedState;
+        if (parsed && Array.isArray(parsed.patients) && Array.isArray(parsed.appointments)) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Fallback a datos iniciales
+    }
+    return createInitialClinicState();
+  }
+
+  getPatientById(id: string): Patient | undefined {
+    return this.patients().find((p) => p.id === id);
+  }
+
+  getTherapistById(id: string) {
+    return this.therapists().find((t) => t.id === id);
+  }
+
+  setBcvRate(rate: number): void {
+    if (!Number.isFinite(rate) || rate <= 0) return;
+    this.state.update((s) => ({ ...s, bcvRate: Number(rate.toFixed(2)) }));
+  }
+
+  updateAppointmentStatus(appointmentId: string, newStatus: AppointmentStatus): void {
+    this.state.update((s) => {
+      const target = s.appointments.find((a) => a.id === appointmentId);
+      if (!target) return s;
+
+      const shouldDeduct =
+        (newStatus === 'Completada' || newStatus === 'No asistió') &&
+        !target.packageDeducted;
+
+      let updatedPatients = s.patients;
+      let deducted = Boolean(target.packageDeducted);
+
+      if (shouldDeduct) {
+        const patient = s.patients.find((p) => p.id === target.patientId);
+        if (patient?.activePackage && patient.activePackage.remainingSessions > 0) {
+          deducted = true;
+          updatedPatients = s.patients.map((p) =>
+            p.id === patient.id && p.activePackage
+              ? {
+                  ...p,
+                  activePackage: {
+                    ...p.activePackage,
+                    remainingSessions: p.activePackage.remainingSessions - 1,
+                  },
+                }
+              : p,
+          );
+        }
+      }
+
+      const updatedAppointments = s.appointments.map((a) =>
+        a.id === appointmentId
+          ? { ...a, status: newStatus, packageDeducted: deducted }
+          : a,
+      );
+
+      return {
+        ...s,
+        patients: updatedPatients,
+        appointments: updatedAppointments,
+      };
+    });
+  }
+
+  addAppointment(payload: {
+    patientId: string;
+    therapistId: string;
+    date: string;
+    time: string;
+    type: AppointmentType;
+    therapyType: TherapyType;
+    notes?: string;
+  }): Appointment {
+    const newAppointment: Appointment = {
+      id: `apt-${Date.now()}`,
+      patientId: payload.patientId,
+      therapistId: payload.therapistId,
+      date: payload.date,
+      time: payload.time,
+      type: payload.type,
+      therapyType: payload.therapyType,
+      status: 'Pendiente',
+      notes: payload.notes?.trim() || undefined,
+    };
+
+    this.state.update((s) => ({
+      ...s,
+      appointments: [...s.appointments, newAppointment],
+    }));
+
+    return newAppointment;
+  }
+
+  quickCreatePatient(payload: {
+    fullName: string;
+    cedula: string;
+    phone: string;
+  }): Patient {
+    const newPatient: Patient = {
+      id: `pat-${Date.now()}`,
+      fullName: payload.fullName.trim(),
+      cedula: payload.cedula.trim(),
+      phone: payload.phone.trim(),
+      emergencyContactName: 'Por registrar',
+      emergencyContactPhone: payload.phone.trim(),
+      activePackage: null,
+      clinicalAssessment: {
+        weightKg: 70,
+        heightCm: 170,
+        origin: 'Particular',
+        medicalDiagnosis: 'Pendiente por valoración inicial',
+        mainSymptom: 'Por definir en consulta',
+        affectedZones: [],
+        updatedAt: this.todayIso,
+      },
+    };
+
+    this.state.update((s) => ({
+      ...s,
+      patients: [newPatient, ...s.patients],
+    }));
+
+    return newPatient;
+  }
+
+  updatePatientAssessment(patientId: string, assessment: ClinicalAssessment): void {
+    this.state.update((s) => ({
+      ...s,
+      patients: s.patients.map((p) =>
+        p.id === patientId ? { ...p, clinicalAssessment: assessment } : p,
+      ),
+    }));
+  }
+
+  upsertPatientFromHistory(payload: {
+    fullName: string;
+    cedula: string;
+    phone: string;
+    email?: string;
+    medicalDiagnosis: string;
+    mainSymptom: string;
+    affectedZoneLabels: string[];
+  }): Patient {
+    const normalizedCedula = payload.cedula.trim().toUpperCase();
+    const existing = this.patients().find(
+      (p) => p.cedula.trim().toUpperCase() === normalizedCedula,
+    );
+
+    const mappedZones = payload.affectedZoneLabels.slice(0, 4).map((label) => ({
+      zoneId: label.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      zoneName: label,
+      laterality: (label.includes('Der')
+        ? 'Derecha'
+        : label.includes('Izq')
+          ? 'Izquierda'
+          : 'Bilateral') as 'Izquierda' | 'Derecha' | 'Bilateral',
+    }));
+
+    if (existing) {
+      const updated: Patient = {
+        ...existing,
+        fullName: payload.fullName.trim(),
+        phone: payload.phone.trim(),
+        email: payload.email?.trim() || existing.email,
+        clinicalAssessment: {
+          ...existing.clinicalAssessment,
+          medicalDiagnosis: payload.medicalDiagnosis.trim(),
+          mainSymptom: payload.mainSymptom.trim(),
+          affectedZones:
+            mappedZones.length > 0
+              ? mappedZones
+              : existing.clinicalAssessment.affectedZones,
+          updatedAt: this.todayIso,
+        },
+      };
+
+      this.state.update((s) => ({
+        ...s,
+        patients: s.patients.map((p) => (p.id === existing.id ? updated : p)),
+      }));
+      this.selectedPatientId.set(existing.id);
+      return updated;
+    }
+
+    const created: Patient = {
+      id: `pat-${Date.now()}`,
+      fullName: payload.fullName.trim(),
+      cedula: payload.cedula.trim(),
+      phone: payload.phone.trim(),
+      email: payload.email?.trim() || undefined,
+      emergencyContactName: 'Por registrar',
+      emergencyContactPhone: payload.phone.trim(),
+      activePackage: null,
+      clinicalAssessment: {
+        weightKg: 70,
+        heightCm: 170,
+        origin: 'Particular',
+        medicalDiagnosis: payload.medicalDiagnosis.trim(),
+        mainSymptom: payload.mainSymptom.trim(),
+        affectedZones: mappedZones,
+        updatedAt: this.todayIso,
+      },
+    };
+
+    this.state.update((s) => ({
+      ...s,
+      patients: [created, ...s.patients],
+    }));
+    this.selectedPatientId.set(created.id);
+    return created;
+  }
+
+  addSessionEvolution(payload: {
+    appointmentId?: string;
+    patientId: string;
+    therapistId: string;
+    painScale: number;
+    mobilityLevel: MobilityLevel;
+    mobilityNotes: string;
+    clinicalNotes: string;
+    homeRoutine: AssignedExercise[];
+    completeAppointment: boolean;
+  }): SessionEvolution {
+    const evolution: SessionEvolution = {
+      id: `ev-${Date.now()}`,
+      appointmentId: payload.appointmentId,
+      patientId: payload.patientId,
+      therapistId: payload.therapistId,
+      date: this.todayIso,
+      painScale: payload.painScale,
+      mobilityLevel: payload.mobilityLevel,
+      mobilityNotes: payload.mobilityNotes.trim(),
+      clinicalNotes: payload.clinicalNotes.trim(),
+      homeRoutine: payload.homeRoutine,
+    };
+
+    this.state.update((s) => ({
+      ...s,
+      evolutions: [...s.evolutions, evolution],
+    }));
+
+    if (payload.completeAppointment && payload.appointmentId) {
+      this.updateAppointmentStatus(payload.appointmentId, 'Completada');
+    }
+
+    return evolution;
+  }
+
+  addPayment(payload: {
+    patientId: string;
+    concept: string;
+    conceptType: 'Cita individual' | 'Paquete 10 sesiones';
+    appointmentId?: string;
+    methodId: string;
+    methodName: PaymentMethodName;
+    currency: CurrencyCode;
+    amountUsd: number;
+    amountBs: number;
+    exchangeRate: number;
+    reference?: string;
+  }): PaymentRecord {
+    const now = new Date();
+    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(
+      now.getMinutes(),
+    ).padStart(2, '0')}`;
+
+    const record: PaymentRecord = {
+      id: `pay-${Date.now()}`,
+      date: this.todayIso,
+      time: timeStr,
+      patientId: payload.patientId,
+      concept: payload.concept,
+      conceptType: payload.conceptType,
+      appointmentId: payload.appointmentId,
+      methodId: payload.methodId,
+      methodName: payload.methodName,
+      currency: payload.currency,
+      amountUsd: Number(payload.amountUsd.toFixed(2)),
+      amountBs: Number(payload.amountBs.toFixed(2)),
+      exchangeRate: payload.exchangeRate,
+      reference: payload.reference?.trim() || undefined,
+    };
+
+    this.state.update((s) => {
+      let updatedPatients = s.patients;
+      if (payload.conceptType === 'Paquete 10 sesiones') {
+        updatedPatients = s.patients.map((p) =>
+          p.id === payload.patientId
+            ? {
+                ...p,
+                activePackage: {
+                  id: `pkg-${Date.now()}`,
+                  name: 'Paquete 10 Sesiones Fisioterapia',
+                  totalSessions: 10,
+                  remainingSessions:
+                    (p.activePackage?.remainingSessions ?? 0) + 10,
+                  priceUsd: payload.amountUsd,
+                  purchasedAt: this.todayIso,
+                },
+              }
+            : p,
+        );
+      }
+
+      return {
+        ...s,
+        patients: updatedPatients,
+        payments: [record, ...s.payments],
+      };
+    });
+
+    return record;
+  }
+
+  buildWhatsAppUrl(phone: string, message: string): string {
+    const digits = phone.replace(/\D/g, '');
+    return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+  }
+
+  resetDemoData(): void {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignorar
+    }
+    this.activeSessionAppointmentId.set(null);
+    this.selectedPatientId.set('pat-1');
+    this.state.set(createInitialClinicState());
+  }
+}

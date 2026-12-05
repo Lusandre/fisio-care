@@ -1,0 +1,232 @@
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { environment } from '../../environments/environment';
+import { StaffProfile, StaffRole } from '../core/auth/auth.service';
+import { SupabaseClientService } from '../core/repositories/supabase/supabase-client.service';
+
+export interface ManagedUser extends StaffProfile {
+  email: string;
+  createdAt: string;
+}
+
+export interface CreateManagedUserDto {
+  fullName: string;
+  email: string;
+  role: StaffRole;
+  specialty: string;
+}
+
+const USERS_STORAGE_KEY = 'fisio_users_demo_v1';
+
+function createInitialDemoUsers(): ManagedUser[] {
+  const today = new Date().toISOString().slice(0, 10);
+  return [
+    {
+      id: 'demo-admin',
+      fullName: 'Dr. Ricardo Morales',
+      email: 'admin@fisiocare.com',
+      role: 'admin',
+      specialty: 'Dirección Clínica',
+      avatarInitials: 'RM',
+      isActive: true,
+      createdAt: today,
+    },
+    {
+      id: 'demo-recepcion',
+      fullName: 'Mariana Delgado',
+      email: 'recepcion@fisiocare.com',
+      role: 'recepcion',
+      specialty: 'Coordinación de Citas y Caja',
+      avatarInitials: 'MD',
+      isActive: true,
+      createdAt: today,
+    },
+    {
+      id: 'demo-fisio-1',
+      fullName: 'Lic. Valeria Mendoza',
+      email: 'valeria.mendoza@fisiocare.com',
+      role: 'fisioterapeuta',
+      specialty: 'Traumatológica',
+      avatarInitials: 'VM',
+      isActive: true,
+      createdAt: today,
+    },
+    {
+      id: 'demo-fisio-2',
+      fullName: 'Lic. Carlos Pérez',
+      email: 'carlos.perez@fisiocare.com',
+      role: 'fisioterapeuta',
+      specialty: 'Deportiva',
+      avatarInitials: 'CP',
+      isActive: true,
+      createdAt: today,
+    },
+    {
+      id: 'demo-fisio-3',
+      fullName: 'Lic. Sofía Rojas',
+      email: 'sofia.rojas@fisiocare.com',
+      role: 'fisioterapeuta',
+      specialty: 'Neurológica',
+      avatarInitials: 'SR',
+      isActive: true,
+      createdAt: today,
+    },
+    {
+      id: 'demo-pasante',
+      fullName: 'Br. Sebastián Rivas',
+      email: 'pasante@fisiocare.com',
+      role: 'pasante',
+      specialty: 'Pasantía Clínica',
+      avatarInitials: 'SR',
+      isActive: true,
+      createdAt: today,
+    },
+  ];
+}
+
+function buildInitials(fullName: string): string {
+  const parts = fullName
+    .replace(/^(Dr\.|Dra\.|Lic\.|Br\.)\s+/i, '')
+    .trim()
+    .split(/\s+/);
+  if (parts.length === 0) return 'FC';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
+@Injectable({
+  providedIn: 'root',
+})
+export class UserManagementService {
+  private readonly supabase = inject(SupabaseClientService).client;
+
+  private readonly _users = signal<ManagedUser[]>(this.loadInitialUsers());
+  readonly users = this._users.asReadonly();
+
+  readonly activeCount = computed(
+    () => this._users().filter((u) => u.isActive).length,
+  );
+
+  constructor() {
+    if (environment.useSupabase) {
+      void this.refreshFromSupabase();
+    } else {
+      effect(() => {
+        const snapshot = this._users();
+        try {
+          localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(snapshot));
+        } catch {
+          // Ignorar errores de almacenamiento
+        }
+      });
+    }
+  }
+
+  private loadInitialUsers(): ManagedUser[] {
+    if (environment.useSupabase) return [];
+    try {
+      const raw = localStorage.getItem(USERS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as ManagedUser[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Fallback
+    }
+    return createInitialDemoUsers();
+  }
+
+  async refreshFromSupabase(): Promise<void> {
+    if (!environment.useSupabase) return;
+    const { data } = await this.supabase
+      .from('profiles')
+      .select('id, full_name, role, specialty, avatar_initials, is_active, created_at')
+      .order('created_at', { ascending: false });
+
+    if (data) {
+      this._users.set(
+        data.map((row) => ({
+          id: row.id as string,
+          fullName: row.full_name as string,
+          email: 'Cuenta Supabase Auth',
+          role: row.role as StaffRole,
+          specialty: (row.specialty as string | null) ?? null,
+          avatarInitials: row.avatar_initials as string,
+          isActive: row.is_active as boolean,
+          createdAt: String(row.created_at).slice(0, 10),
+        })),
+      );
+    }
+  }
+
+  async createUser(dto: CreateManagedUserDto): Promise<{ error: string | null }> {
+    if (environment.useSupabase) {
+      return {
+        error:
+          'En modo Supabase, invita o crea el usuario desde Authentication → Users (o Edge Function Admin) y luego asigna su rol aquí.',
+      };
+    }
+
+    const emailNormalized = dto.email.trim().toLowerCase();
+    if (this._users().some((u) => u.email.toLowerCase() === emailNormalized)) {
+      return { error: 'Ya existe un usuario con ese correo electrónico.' };
+    }
+
+    const newUser: ManagedUser = {
+      id: `usr-${Date.now()}`,
+      fullName: dto.fullName.trim(),
+      email: emailNormalized,
+      role: dto.role,
+      specialty: dto.specialty.trim() || null,
+      avatarInitials: buildInitials(dto.fullName),
+      isActive: true,
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+
+    this._users.update((list) => [newUser, ...list]);
+    return { error: null };
+  }
+
+  async updateUserRole(userId: string, newRole: StaffRole): Promise<void> {
+    if (environment.useSupabase) {
+      const { error } = await this.supabase
+        .from('profiles')
+        .update({ role: newRole })
+        .eq('id', userId);
+      if (error) return;
+    }
+
+    this._users.update((list) =>
+      list.map((u) => (u.id === userId ? { ...u, role: newRole } : u)),
+    );
+  }
+
+  async toggleUserActive(userId: string): Promise<void> {
+    const target = this._users().find((u) => u.id === userId);
+    if (!target) return;
+    const nextActive = !target.isActive;
+
+    if (environment.useSupabase) {
+      const { error } = await this.supabase
+        .from('profiles')
+        .update({ is_active: nextActive })
+        .eq('id', userId);
+      if (error) return;
+    }
+
+    this._users.update((list) =>
+      list.map((u) => (u.id === userId ? { ...u, isActive: nextActive } : u)),
+    );
+  }
+
+  resetDemoUsers(): void {
+    if (environment.useSupabase) return;
+    try {
+      localStorage.removeItem(USERS_STORAGE_KEY);
+    } catch {
+      // Ignorar
+    }
+    this._users.set(createInitialDemoUsers());
+  }
+}

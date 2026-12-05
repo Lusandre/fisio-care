@@ -1,0 +1,219 @@
+import { Injectable, effect, inject, signal } from '@angular/core';
+import { formatIsoDate } from '../data/mock-clinic.data';
+import { InitialEvaluationRecord } from '../features/initial-evaluation/initial-evaluation.models';
+import { ClinicStateService } from './clinic-state.service';
+
+const HISTORIES_STORAGE_KEY = 'fisio_medical_histories_v1';
+
+function createInitialHistories(): InitialEvaluationRecord[] {
+  const today = formatIsoDate(new Date());
+  return [
+    {
+      historyNumber: 'HIST-2026-001',
+      admissionDate: today,
+      fullName: 'María Alejandra González',
+      cedulaPrefix: 'V-',
+      cedulaNumber: '19.482.310',
+      birthDate: '1991-03-14',
+      age: 35,
+      dominantHand: 'Diestro',
+      occupation: 'Contadora Pública',
+      mobilePhone: '+58 414 555 1284',
+      homePhone: '',
+      address: 'Urb. El Rosal, Calle Guaicaipuro, Chacao',
+      email: 'm.gonzalez@correo.com',
+      referredBy: 'Dr. Carlos Navarro (Traumatología)',
+
+      medicalDiagnosis: 'Post-operatorio reconstrucción LCA (4 semanas)',
+      personalHistoryTags: ['Cirugías previas'],
+      personalHistoryNotes: 'Plastia de LCA rodilla derecha hace 4 semanas.',
+      pharmacologicalTags: ['Analgésicos'],
+      pharmacologicalNotes: 'Acetaminofén 500mg SOS.',
+      anamnesis:
+        'Paciente acude a rehabilitación post-operatoria de rodilla derecha tras lesión deportiva en pádel. Presenta limitación para flexión > 95° y edema leve.',
+
+      affectedZones: ['Rodilla Der.'],
+      evaIntensity: 4,
+      painTypes: ['Opresivo', 'Sordo'],
+      painDepth: 'Profundo',
+      painPhase: 'Aguda',
+      anomalousSensations: [],
+      painBehaviorTags: ['PM'],
+      painBehaviorNotes: 'Aumenta al final del día tras caminar.',
+      interruptsSleep: false,
+      sleepNotes: '',
+      aggravatingFactors: ['Marcha', 'Bipedestación'],
+      aggravatingNotes: '',
+      mitigatingFactors: ['Reposo', 'Frío'],
+      mitigatingNotes: '',
+      functionalLimitations: ['Caminar', 'Subir escaleras'],
+      functionalLimitationsNotes: '',
+
+      paraclinicalTags: ['RMN'],
+      paraclinicalNotes: 'RMN pre-operatoria con rotura completa de LCA.',
+      gaitPostureTags: ['Marcha antálgica'],
+      gaitPostureNotes: 'Uso de una muleta para trayectos largos.',
+      amaMeasurements: [
+        {
+          joint: 'Flexión Rodilla Der.',
+          activeRom: 95,
+          passiveRom: 105,
+          danielsStrength: 3,
+          painOnMovement: true,
+        },
+      ],
+      palpationNotes: 'Edema leve periarticular, cicatriz limpia sin signos de infección.',
+      specialTests: [{ name: 'Test de Lachman', result: 'Negativo (-)' }],
+      neurologicalTags: ['Reflejos conservados', 'Sensibilidad conservada'],
+      neurologicalNotes: '',
+      functionalDiagnosis:
+        'Limitación funcional de rodilla derecha en fase subaguda post-quirúrgica con déficit de flexión y fuerza de cuádriceps.',
+      suggestedTherapies: ['Electroterapia', 'Ejercicio Terapéutico', 'Termoterapia / Crioterapia'],
+      recommendedSessions: 10,
+    },
+    {
+      historyNumber: 'HIST-2026-002',
+      admissionDate: today,
+      fullName: 'Andrea Valentina Torres',
+      cedulaPrefix: 'V-',
+      cedulaNumber: '24.891.045',
+      birthDate: '1995-08-22',
+      age: 31,
+      dominantHand: 'Diestro',
+      occupation: 'Diseñadora Gráfica',
+      mobilePhone: '+58 424 555 7712',
+      homePhone: '',
+      address: 'Av. Bolívar Norte, Valencia',
+      email: 'andrea.torres@correo.com',
+      referredBy: 'Particular',
+
+      medicalDiagnosis: 'Tendinopatía del supraespinoso',
+      personalHistoryTags: [],
+      personalHistoryNotes: '',
+      pharmacologicalTags: ['AINEs'],
+      pharmacologicalNotes: 'Ibuprofeno 400mg c/8h.',
+      anamnesis:
+        'Dolor progresivo en cara lateral del hombro derecho desde hace 3 semanas al elevar el brazo y dormir de lado.',
+
+      affectedZones: ['Hombro Der.'],
+      evaIntensity: 6,
+      painTypes: ['Pinchazo'],
+      painDepth: 'Profundo',
+      painPhase: 'Aguda',
+      anomalousSensations: [],
+      painBehaviorTags: ['AM → PM'],
+      painBehaviorNotes: '',
+      interruptsSleep: true,
+      sleepNotes: 'Despierta al acostarse sobre el hombro derecho.',
+      aggravatingFactors: ['Esfuerzo físico'],
+      aggravatingNotes: '',
+      mitigatingFactors: ['Reposo', 'Frío'],
+      mitigatingNotes: '',
+      functionalLimitations: ['Levantar peso', 'Vestirse'],
+      functionalLimitationsNotes: '',
+
+      paraclinicalTags: ['Ecografía'],
+      paraclinicalNotes: 'Tendinosis leve sin desgarro.',
+      gaitPostureTags: ['Asimetría de hombros'],
+      gaitPostureNotes: '',
+      amaMeasurements: [
+        {
+          joint: 'Abducción Hombro Der.',
+          activeRom: 110,
+          passiveRom: 155,
+          danielsStrength: 3,
+          painOnMovement: true,
+        },
+      ],
+      palpationNotes: 'Punto gatillo activo en supraespinoso y trapecio superior derecho.',
+      specialTests: [{ name: 'Test de Neer', result: 'Positivo (+)' }],
+      neurologicalTags: ['Reflejos conservados', 'Sensibilidad conservada'],
+      neurologicalNotes: '',
+      functionalDiagnosis:
+        'Síndrome de pinzamiento subacromial derecho con arco doloroso y debilidad de manguito rotador.',
+      suggestedTherapies: ['Ultrasonido', 'Terapia Manual', 'Kinesiotape (+Plus)'],
+      recommendedSessions: 10,
+    },
+  ];
+}
+
+@Injectable({
+  providedIn: 'root',
+})
+export class MedicalHistoriesService {
+  private readonly clinicState = inject(ClinicStateService);
+  private readonly _histories = signal<InitialEvaluationRecord[]>(this.loadInitial());
+
+  readonly histories = this._histories.asReadonly();
+
+  constructor() {
+    effect(() => {
+      const snapshot = this._histories();
+      try {
+        localStorage.setItem(HISTORIES_STORAGE_KEY, JSON.stringify(snapshot));
+      } catch {
+        // Ignorar errores de almacenamiento
+      }
+    });
+  }
+
+  private loadInitial(): InitialEvaluationRecord[] {
+    try {
+      const raw = localStorage.getItem(HISTORIES_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as InitialEvaluationRecord[];
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // Fallback
+    }
+    return createInitialHistories();
+  }
+
+  getNextHistoryNumber(): string {
+    const year = new Date().getFullYear();
+    const maxNum = this._histories().reduce((max, h) => {
+      const parts = h.historyNumber.split('-');
+      const n = Number(parts[parts.length - 1]);
+      return Number.isFinite(n) && n > max ? n : max;
+    }, 0);
+    return `HIST-${year}-${String(maxNum + 1).padStart(3, '0')}`;
+  }
+
+  getHistoriesByCedula(cedulaWithPrefix: string): InitialEvaluationRecord[] {
+    const normalized = cedulaWithPrefix.trim().toUpperCase();
+    return this._histories().filter(
+      (h) => `${h.cedulaPrefix}${h.cedulaNumber}`.toUpperCase() === normalized,
+    );
+  }
+
+  saveHistory(record: InitialEvaluationRecord, isEdit: boolean): void {
+    if (isEdit) {
+      this._histories.update((list) =>
+        list.map((h) => (h.historyNumber === record.historyNumber ? record : h)),
+      );
+    } else {
+      this._histories.update((list) => [record, ...list]);
+    }
+
+    // Sincronizar paciente y diagnóstico con ClinicStateService (Agenda / Estación En Sala)
+    this.clinicState.upsertPatientFromHistory({
+      fullName: record.fullName,
+      cedula: `${record.cedulaPrefix}${record.cedulaNumber}`,
+      phone: record.mobilePhone,
+      email: record.email,
+      medicalDiagnosis: record.medicalDiagnosis,
+      mainSymptom: record.anamnesis.slice(0, 140),
+      affectedZoneLabels: record.affectedZones,
+    });
+  }
+
+  resetDemoHistories(): void {
+    try {
+      localStorage.removeItem(HISTORIES_STORAGE_KEY);
+    } catch {
+      // Ignorar
+    }
+    this._histories.set(createInitialHistories());
+  }
+}
