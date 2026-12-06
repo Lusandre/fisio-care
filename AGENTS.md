@@ -21,13 +21,19 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 - It MUST pass all AXE checks.
 - It MUST follow all WCAG AA minimums, including focus management, color contrast, and ARIA attributes.
 
+## Responsive Design (Mobile-First)
+
+- Every view, modal, table, and form MUST be 100% responsive across mobile (`< 768px`), tablet (`768px - 1024px`), and desktop (`> 1024px`) without horizontal page overflow.
+- Design mobile-first with Tailwind responsive breakpoints (`sm:`, `md:`, `lg:`, `xl:`), stacking multi-column grids to 1 column on small screens and wrapping toolbars (`flex-wrap`).
+- Use touch-friendly interactive targets (`min-h-11` / `44px` minimum) for buttons, chips, and form controls used on tablets/phones in the clinic.
+
 ### Components
 
 - Keep components small and focused on a single responsibility
 - Use `input()` and `output()` functions instead of decorators
 - Use `computed()` for derived state
 - Set `changeDetection: ChangeDetectionStrategy.OnPush` in `@Component` decorator
-- Prefer inline templates for small components
+- Always separate HTML into an external `.html` file (`templateUrl`) instead of using inline `template:`
 - Prefer Reactive forms instead of Template-driven ones
 - Do NOT use `ngClass`, use `class` bindings instead
 - Do NOT use `ngStyle`, use `style` bindings instead

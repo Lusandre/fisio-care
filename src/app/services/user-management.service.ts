@@ -1,19 +1,18 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { environment } from '../../environments/environment';
-import { StaffProfile, StaffRole } from '../core/auth/auth.service';
-import { SupabaseClientService } from '../core/repositories/supabase/supabase-client.service';
+import { AuthService, StaffRole } from '../core/auth/auth.service';
+import {
+  CreateManagedUserDto,
+  ManagedUser,
+  USERS_REPOSITORY,
+  UpdateManagedUserDto,
+} from '../core/repositories/users.repository';
 
-export interface ManagedUser extends StaffProfile {
-  email: string;
-  createdAt: string;
-}
-
-export interface CreateManagedUserDto {
-  fullName: string;
-  email: string;
-  role: StaffRole;
-  specialty: string;
-}
+export type {
+  CreateManagedUserDto,
+  ManagedUser,
+  UpdateManagedUserDto,
+} from '../core/repositories/users.repository';
 
 const USERS_STORAGE_KEY = 'fisio_users_demo_v1';
 
@@ -97,10 +96,20 @@ function buildInitials(fullName: string): string {
   providedIn: 'root',
 })
 export class UserManagementService {
-  private readonly supabase = inject(SupabaseClientService).client;
+  private readonly usersRepo = inject(USERS_REPOSITORY);
+  private readonly auth = inject(AuthService);
 
   private readonly _users = signal<ManagedUser[]>(this.loadInitialUsers());
   readonly users = this._users.asReadonly();
+
+  private readonly _loading = signal(false);
+  readonly loading = this._loading.asReadonly();
+
+  private readonly _saving = signal(false);
+  readonly saving = this._saving.asReadonly();
+
+  private readonly _loadError = signal<string | null>(null);
+  readonly loadError = this._loadError.asReadonly();
 
   readonly activeCount = computed(
     () => this._users().filter((u) => u.isActive).length,
@@ -108,7 +117,14 @@ export class UserManagementService {
 
   constructor() {
     if (environment.useSupabase) {
-      void this.refreshFromSupabase();
+      effect(() => {
+        const user = this.auth.user();
+        if (user) {
+          void this.refreshFromSupabase();
+        } else {
+          this._users.set([]);
+        }
+      });
     } else {
       effect(() => {
         const snapshot = this._users();
@@ -139,33 +155,33 @@ export class UserManagementService {
 
   async refreshFromSupabase(): Promise<void> {
     if (!environment.useSupabase) return;
-    const { data } = await this.supabase
-      .from('profiles')
-      .select('id, full_name, role, specialty, avatar_initials, is_active, created_at')
-      .order('created_at', { ascending: false });
-
-    if (data) {
-      this._users.set(
-        data.map((row) => ({
-          id: row.id as string,
-          fullName: row.full_name as string,
-          email: 'Cuenta Supabase Auth',
-          role: row.role as StaffRole,
-          specialty: (row.specialty as string | null) ?? null,
-          avatarInitials: row.avatar_initials as string,
-          isActive: row.is_active as boolean,
-          createdAt: String(row.created_at).slice(0, 10),
-        })),
-      );
+    this._loading.set(true);
+    this._loadError.set(null);
+    try {
+      const { data, error } = await this.usersRepo.listUsers();
+      if (error) {
+        this._loadError.set(error);
+        return;
+      }
+      this._users.set(data);
+    } finally {
+      this._loading.set(false);
     }
   }
 
   async createUser(dto: CreateManagedUserDto): Promise<{ error: string | null }> {
     if (environment.useSupabase) {
-      return {
-        error:
-          'En modo Supabase, invita o crea el usuario desde Authentication → Users (o Edge Function Admin) y luego asigna su rol aquí.',
-      };
+      this._saving.set(true);
+      try {
+        const { data, error } = await this.usersRepo.createUser(dto);
+        if (error || !data) {
+          return { error: error ?? 'No se pudo crear el usuario.' };
+        }
+        this._users.update((list) => [data, ...list]);
+        return { error: null };
+      } finally {
+        this._saving.set(false);
+      }
     }
 
     const emailNormalized = dto.email.trim().toLowerCase();
@@ -188,12 +204,53 @@ export class UserManagementService {
     return { error: null };
   }
 
+  async updateUser(
+    userId: string,
+    dto: UpdateManagedUserDto,
+  ): Promise<{ error: string | null }> {
+    if (environment.useSupabase) {
+      this._saving.set(true);
+      try {
+        const { data, error } = await this.usersRepo.updateUser(userId, dto);
+        if (error || !data) {
+          return { error: error ?? 'No se pudo actualizar el usuario.' };
+        }
+        this._users.update((list) => list.map((u) => (u.id === userId ? data : u)));
+        return { error: null };
+      } finally {
+        this._saving.set(false);
+      }
+    }
+
+    const emailNormalized = dto.email.trim().toLowerCase();
+    if (
+      this._users().some(
+        (u) => u.id !== userId && u.email.toLowerCase() === emailNormalized,
+      )
+    ) {
+      return { error: 'Ya existe otro usuario con ese correo electrónico.' };
+    }
+
+    this._users.update((list) =>
+      list.map((u) =>
+        u.id === userId
+          ? {
+              ...u,
+              fullName: dto.fullName.trim(),
+              email: emailNormalized,
+              role: dto.role,
+              specialty: dto.specialty.trim() || null,
+              avatarInitials: buildInitials(dto.fullName),
+            }
+          : u,
+      ),
+    );
+    return { error: null };
+  }
+
   async updateUserRole(userId: string, newRole: StaffRole): Promise<void> {
     if (environment.useSupabase) {
-      const { error } = await this.supabase
-        .from('profiles')
-        .update({ role: newRole })
-        .eq('id', userId);
+      const { error } = await this.usersRepo.updateUserRole(userId, newRole);
       if (error) return;
     }
 
@@ -208,10 +265,7 @@ export class UserManagementService {
     const nextActive = !target.isActive;
 
     if (environment.useSupabase) {
-      const { error } = await this.supabase
-        .from('profiles')
-        .update({ is_active: nextActive })
-        .eq('id', userId);
+      const { error } = await this.usersRepo.setUserActive(userId, nextActive);
       if (error) return;
     }
 

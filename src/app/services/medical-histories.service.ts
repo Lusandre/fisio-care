@@ -1,6 +1,9 @@
 import { Injectable, effect, inject, signal } from '@angular/core';
 import { formatIsoDate } from '../data/mock-clinic.data';
-import { InitialEvaluationRecord } from '../features/initial-evaluation/initial-evaluation.models';
+import {
+  HistoryKind,
+  InitialEvaluationRecord,
+} from '../features/initial-evaluation/initial-evaluation.models';
 import { ClinicStateService } from './clinic-state.service';
 
 const HISTORIES_STORAGE_KEY = 'fisio_medical_histories_v1';
@@ -170,14 +173,17 @@ export class MedicalHistoriesService {
     return createInitialHistories();
   }
 
-  getNextHistoryNumber(): string {
+  getNextHistoryNumber(kind: HistoryKind = 'general'): string {
     const year = new Date().getFullYear();
-    const maxNum = this._histories().reduce((max, h) => {
-      const parts = h.historyNumber.split('-');
-      const n = Number(parts[parts.length - 1]);
-      return Number.isFinite(n) && n > max ? n : max;
-    }, 0);
-    return `HIST-${year}-${String(maxNum + 1).padStart(3, '0')}`;
+    const prefix = kind === 'hombro' ? 'HOMB' : 'HIST';
+    const maxNum = this._histories()
+      .filter((h) => h.historyNumber.startsWith(`${prefix}-`))
+      .reduce((max, h) => {
+        const parts = h.historyNumber.split('-');
+        const n = Number(parts[parts.length - 1]);
+        return Number.isFinite(n) && n > max ? n : max;
+      }, 0);
+    return `${prefix}-${year}-${String(maxNum + 1).padStart(3, '0')}`;
   }
 
   getHistoriesByCedula(cedulaWithPrefix: string): InitialEvaluationRecord[] {

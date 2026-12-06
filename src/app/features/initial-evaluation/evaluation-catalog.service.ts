@@ -1,5 +1,8 @@
 import { Injectable, effect, signal } from '@angular/core';
-import { DIAGNOSIS_QUICK_CHIPS } from './initial-evaluation.models';
+import {
+  DIAGNOSIS_QUICK_CHIPS,
+  PERSONAL_HISTORY_CHIPS,
+} from './initial-evaluation.models';
 
 const CATALOG_STORAGE_KEY = 'fisio_eval_catalogs_v1';
 
@@ -43,6 +46,89 @@ const INITIAL_REFERRING_DOCTORS = [
   'Particular',
 ];
 
+const PERSONAL_HISTORY_FREQUENT = [...PERSONAL_HISTORY_CHIPS];
+
+const INITIAL_PERSONAL_HISTORY_CATALOG = [
+  ...PERSONAL_HISTORY_CHIPS,
+  'Hipotiroidismo',
+  'Hipertiroidismo',
+  'Asma bronquial',
+  'EPOC',
+  'Artritis reumatoide',
+  'Artrosis / Osteoartritis',
+  'Osteoporosis / Osteopenia',
+  'Hernia discal previa',
+  'Escoliosis',
+  'Espondilolistesis',
+  'Fibromialgia',
+  'Gota / Hiperuricemia',
+  'Cardiopatía isquémica',
+  'Arritmia cardíaca',
+  'Insuficiencia venosa crónica',
+  'Trombosis venosa profunda previa',
+  'ACV / Ictus previo',
+  'Epilepsia / Convulsiones',
+  'Neuropatía periférica',
+  'Enfermedad renal crónica',
+  'Gastritis / Úlcera péptica',
+  'Antecedente oncológico',
+  'Prótesis articular (cadera / rodilla)',
+  'Material de osteosíntesis',
+  'Embarazo actual',
+  'Tabaquismo',
+  'Dislipidemia (Colesterol / Triglicéridos)',
+  'Migraña crónica',
+  'Trastorno de ansiedad / depresión',
+  'COVID-19 prolongado',
+];
+
+const PHARMACOLOGICAL_FREQUENT = [
+  'AINEs',
+  'Analgésicos',
+  'Relajantes musculares',
+  'Anticoagulantes',
+  'Corticoides',
+];
+
+const INITIAL_PHARMACOLOGICAL_CATALOG = [
+  ...PHARMACOLOGICAL_FREQUENT,
+  'Ibuprofeno',
+  'Diclofenac',
+  'Naproxeno',
+  'Meloxicam',
+  'Ketoprofeno',
+  'Celecoxib',
+  'Etoricoxib',
+  'Paracetamol / Acetaminofén',
+  'Tramadol',
+  'Codeína',
+  'Pregabalina',
+  'Gabapentina',
+  'Ciclobenzaprina',
+  'Tiocolchicósido',
+  'Metocarbamol',
+  'Tizanidina',
+  'Prednisona',
+  'Dexametasona',
+  'Betametasona',
+  'Warfarina',
+  'Rivaroxabán',
+  'Apixabán',
+  'Ácido acetilsalicílico (AAS)',
+  'Clopidogrel',
+  'Losartán',
+  'Enalapril',
+  'Amlodipino',
+  'Metformina',
+  'Insulina',
+  'Levotiroxina',
+  'Omeprazol / Protectores gástricos',
+  'Complejo B / Neurobión',
+  'Calcio + Vitamina D',
+  'Glucosamina / Condroitina',
+  'Colágeno hidrolizado',
+];
+
 function createInitialCatalogs(): PersistedCatalogs {
   return {
     diagnoses: [...DIAGNOSIS_QUICK_CHIPS],
@@ -68,6 +154,10 @@ export class EvaluationCatalogService {
   readonly amaMovements = () => this.state().amaMovements;
   readonly specialTests = () => this.state().specialTests;
   readonly referringDoctors = () => this.state().referringDoctors;
+  readonly personalHistoryFrequent = () => PERSONAL_HISTORY_FREQUENT;
+  readonly personalHistoryCatalog = () => INITIAL_PERSONAL_HISTORY_CATALOG;
+  readonly pharmacologicalFrequent = () => PHARMACOLOGICAL_FREQUENT;
+  readonly pharmacologicalCatalog = () => INITIAL_PHARMACOLOGICAL_CATALOG;
 
   constructor() {
     effect(() => {

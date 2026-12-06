@@ -69,7 +69,7 @@ export class AuthService {
   private readonly _user = signal<User | null>(null);
   private readonly _profile = signal<StaffProfile | null>(null);
   private readonly _demoProfile = signal<StaffProfile | null>(this.loadDemoProfile());
-  private readonly _loading = signal(environment.useSupabase);
+  private readonly _loading = signal<boolean>(environment.useSupabase);
 
   private readonly readyPromise: Promise<void>;
 

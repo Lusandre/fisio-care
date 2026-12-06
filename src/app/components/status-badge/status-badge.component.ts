@@ -13,15 +13,7 @@ const STATUS_STYLE_MAP: Record<AppointmentStatus, string> = {
 @Component({
   selector: 'app-status-badge',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    <span
-      [class]="badgeClasses()"
-      class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap"
-    >
-      <span class="size-1.5 rounded-full bg-current opacity-75" aria-hidden="true"></span>
-      {{ status() }}
-    </span>
-  `,
+  templateUrl: './status-badge.component.html',
 })
 export class StatusBadgeComponent {
   readonly status = input.required<AppointmentStatus>();

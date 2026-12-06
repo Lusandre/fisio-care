@@ -3,6 +3,14 @@ export type CedulaPrefix = 'V-' | 'E-';
 export type PainDepth = 'Superficial' | 'Profundo';
 export type PainPhase = 'Aguda' | 'Crónica';
 export type BodyView = 'anterior' | 'posterior';
+export type HistoryKind = 'general' | 'hombro';
+export type AffectedShoulderSide = 'Derecho' | 'Izquierdo' | 'Bilateral';
+
+export interface ShoulderSpecificData {
+  affectedSide: AffectedShoulderSide;
+  painfulArc60To120: boolean;
+  scapularFindings: string[];
+}
 
 export interface BodyZoneDefinition {
   id: string;
@@ -24,6 +32,8 @@ export interface SpecialTestItem {
 }
 
 export interface InitialEvaluationRecord {
+  historyKind?: HistoryKind;
+  shoulderData?: ShoulderSpecificData;
   historyNumber: string;
   admissionDate: string;
   fullName: string;
@@ -161,6 +171,70 @@ export const NEUROLOGICAL_CHIPS = [
   'Sensibilidad conservada',
   'Fuerza distal conservada',
   'Signos radiculares (+)',
+];
+
+export const SHOULDER_DIAGNOSIS_CHIPS = [
+  'Tendinopatía del supraespinoso',
+  'Síndrome de pinzamiento subacromial',
+  'Capsulitis adhesiva (Hombro congelado)',
+  'Lesión SLAP / Labrum',
+  'Luxación / Inestabilidad glenohumeral',
+  'Rotura parcial manguito rotador',
+  'Bursitis subacromial',
+];
+
+export const SHOULDER_ZONE_CHIPS = [
+  'Cara anterior (Corredera bicipital)',
+  'Cara lateral (Deltoides / Subacromial)',
+  'Cara posterior',
+  'Articulación Acromioclavicular (AC)',
+  'Escápula / Trapecio superior',
+  'Irradiación a brazo / codo',
+];
+
+export const SHOULDER_AGGRAVATING_CHIPS = [
+  'Elevar brazo sobre la cabeza',
+  'Llevar mano detrás de la espalda',
+  'Cargar peso',
+  'Dormir de lado',
+  'Movimientos repetitivos overhead',
+];
+
+export const SHOULDER_LIMITATION_CHIPS = [
+  'Peinarse',
+  'Abrocharse detrás',
+  'Alcanzar estante alto',
+  'Vestirse',
+  'Cargar bolsas',
+  'Deporte / Natación',
+];
+
+export const SHOULDER_SCAPULAR_CHIPS = [
+  'Discinesia escapular',
+  'Asimetría de hombros',
+  'Escápula alada',
+  'Crepitación subacromial',
+  'Signo del surco (+)',
+];
+
+export const SHOULDER_SPECIAL_TESTS_PRESET = [
+  'Test de Neer (Pinzamiento)',
+  'Test de Hawkins-Kennedy (Pinzamiento)',
+  'Test de Jobe / Empty Can (Supraespinoso)',
+  'Test de Patte (Infraespinoso)',
+  'Lift-off / Gerber (Subescapular)',
+  'Test de Speed / Yergason (Bíceps)',
+  'Aprensión Anterior (Inestabilidad)',
+  'Cross-Body Adduction (Art. AC)',
+];
+
+export const SHOULDER_DEFAULT_MOVEMENTS = [
+  'Flexión Hombro',
+  'Extensión Hombro',
+  'Abducción Hombro',
+  'Aducción Hombro',
+  'Rotación Interna Hombro',
+  'Rotación Externa Hombro',
 ];
 
 export interface TherapySuggestionOption {

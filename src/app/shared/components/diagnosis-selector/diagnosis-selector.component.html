@@ -1,0 +1,212 @@
+<div class="space-y-2.5">
+  <hlm-popover [sideOffset]="6" align="start">
+    <button
+      [id]="inputId()"
+      type="button"
+      hlmPopoverTrigger
+      [disabled]="disabled()"
+      class="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-left text-sm shadow-xs transition-colors hover:border-slate-400 focus:border-[#0F766E] focus:outline-none focus:ring-2 focus:ring-[#0F766E]/20 disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      <span
+        [class]="
+          selectedItems().length > 0 ? 'font-medium text-slate-900' : 'text-slate-500'
+        "
+      >
+        @if (selectedItems().length > 0) {
+          {{ selectedItems().length }}
+          {{ selectedItems().length === 1 ? 'diagnóstico seleccionado' : 'diagnósticos seleccionados' }}
+          — agregar otro...
+        } @else {
+          {{ placeholder() }}
+        }
+      </span>
+      <svg
+        class="h-4 w-4 shrink-0 text-slate-400"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
+        <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
+      </svg>
+    </button>
+
+    <div
+      *hlmPopoverPortal="let ctx"
+      hlmPopoverContent
+      class="w-80 rounded-xl border border-slate-200 bg-white p-2 shadow-lg sm:w-96"
+    >
+      <div class="mb-2">
+        <input
+          type="search"
+          [value]="searchQuery()"
+          (input)="onSearchInput($event)"
+          placeholder="Buscar diagnóstico o motivo..."
+          aria-label="Buscar diagnóstico o motivo"
+          class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-900 focus:border-[#0F766E] focus:bg-white focus:outline-none"
+        />
+      </div>
+
+      <div class="max-h-56 space-y-0.5 overflow-y-auto">
+        @for (opt of availableOptions(); track opt) {
+          <button
+            type="button"
+            (click)="selectOption(opt, ctx.close)"
+            class="flex min-h-10 w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-teal-50 hover:text-[#0F766E]"
+          >
+            <span>{{ opt }}</span>
+            <span class="text-[11px] font-semibold text-slate-400">Elegir</span>
+          </button>
+        } @empty {
+          <p class="py-3 text-center text-xs text-slate-400">
+            No hay más diagnósticos disponibles con ese filtro.
+          </p>
+        }
+      </div>
+
+      <div class="mt-2 border-t border-slate-100 pt-2">
+        <button
+          type="button"
+          (click)="openAddFromDropdown(ctx.close)"
+          class="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-teal-50 px-3 py-2 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-teal-100"
+        >
+          <svg
+            class="h-3.5 w-3.5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            aria-hidden="true"
+          >
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14" />
+          </svg>
+          <span>{{ addOptionLabel() }}</span>
+        </button>
+      </div>
+    </div>
+  </hlm-popover>
+
+  @if (selectedItems().length > 0) {
+    <div
+      class="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-slate-50/80 p-2.5"
+      aria-label="Diagnósticos seleccionados"
+    >
+      @for (item of selectedItems(); track item) {
+        <span
+          class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-[#0F766E]"
+        >
+          <span>{{ item }}</span>
+          <button
+            type="button"
+            (click)="removeItem(item)"
+            [disabled]="disabled()"
+            [attr.aria-label]="'Quitar ' + item"
+            class="inline-flex h-5 w-5 items-center justify-center rounded-md text-[#0F766E] transition-colors hover:bg-teal-100 hover:text-teal-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]"
+          >
+            <svg
+              class="h-3.5 w-3.5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              aria-hidden="true"
+            >
+              <path stroke-linecap="round" stroke-linejoin="round" d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </span>
+      }
+    </div>
+  }
+</div>
+
+@if (isAddModalOpen()) {
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+    (click)="closeAddModal()"
+    (keydown.escape)="closeAddModal()"
+  >
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="add-dx-modal-title"
+      class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="mb-4 flex items-start justify-between gap-3">
+        <div>
+          <h3 id="add-dx-modal-title" class="text-base font-bold text-slate-900">
+            Registrar nuevo diagnóstico / motivo
+          </h3>
+          <p class="mt-0.5 text-xs text-slate-500">
+            Se agregará al catálogo y quedará seleccionado en la evaluación.
+          </p>
+        </div>
+        <button
+          type="button"
+          (click)="closeAddModal()"
+          aria-label="Cerrar modal"
+          class="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+        >
+          <svg
+            class="h-4 w-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <path stroke-linecap="round" stroke-linejoin="round" d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <div hlmField class="gap-1.5">
+          <label
+            hlmFieldLabel
+            for="new-dx-input"
+            class="text-xs font-semibold uppercase tracking-wide text-slate-600"
+          >
+            Nombre del diagnóstico o motivo *
+          </label>
+          <input
+            hlmInput
+            id="new-dx-input"
+            type="text"
+            [value]="newDiagnosisText()"
+            (input)="onNewDiagnosisInput($event)"
+            (keydown.enter)="submitNewDiagnosis($event)"
+            placeholder="Ej. Tendinitis rotuliana / Esguince de tobillo"
+            class="min-h-11 w-full rounded-xl border-slate-300 bg-white text-sm"
+            autofocus
+          />
+          @if (modalError()) {
+            <hlm-field-error class="text-xs">{{ modalError() }}</hlm-field-error>
+          }
+        </div>
+
+        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            hlmBtn
+            variant="outline"
+            (click)="closeAddModal()"
+            class="min-h-11 rounded-xl"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            hlmBtn
+            (click)="submitNewDiagnosis()"
+            class="min-h-11 rounded-xl bg-[#0F766E] text-white hover:bg-[#0D655E]"
+          >
+            Registrar y seleccionar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}
