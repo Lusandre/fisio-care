@@ -10,19 +10,43 @@
       </p>
     </div>
 
-    <div class="flex items-center gap-2.5 rounded-2xl border border-teal-200 bg-white px-4 py-2.5 shadow-xs">
-      <label for="bcv-rate" class="text-xs font-semibold uppercase tracking-wide text-slate-600">
-        Tasa BCV (Bs/USD):
-      </label>
-      <input
-        id="bcv-rate"
-        type="number"
-        step="0.01"
-        min="1"
-        [ngModel]="state.bcvRate()"
-        (ngModelChange)="onBcvRateChange($event)"
-        class="w-24 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-right text-sm font-bold text-[#0F766E] focus:border-[#0F766E] focus:bg-white focus:outline-none"
-      />
+    <div class="flex flex-col items-end gap-1 rounded-2xl border border-teal-200 bg-white px-4 py-2.5 shadow-xs">
+      <div class="flex items-center gap-2.5">
+        <label for="bcv-rate" class="text-xs font-semibold uppercase tracking-wide text-slate-600">
+          Tasa BCV (Bs/USD):
+        </label>
+        @if (canEditBcv()) {
+          <input
+            id="bcv-rate"
+            type="number"
+            step="0.01"
+            min="0.01"
+            [ngModel]="bcvDraft()"
+            (ngModelChange)="bcvDraft.set(+$event)"
+            (blur)="commitBcvRate()"
+            (keydown.enter)="commitBcvRate()"
+            class="min-h-11 w-28 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-right text-sm font-bold text-[#0F766E] focus:border-[#0F766E] focus:bg-white focus:outline-none"
+          />
+        } @else {
+          <span class="text-sm font-bold text-[#0F766E]">
+            {{ state.bcvRate() | number: '1.2-4' }}
+          </span>
+        }
+      </div>
+      <div class="flex items-center gap-1.5 text-[11px] text-slate-500">
+        <span
+          class="inline-flex rounded-full px-1.5 py-0.5 font-medium"
+          [class.bg-emerald-50]="state.bcvSource() === 'dolarapi'"
+          [class.text-emerald-700]="state.bcvSource() === 'dolarapi'"
+          [class.bg-slate-100]="state.bcvSource() === 'manual'"
+          [class.text-slate-600]="state.bcvSource() === 'manual'"
+        >
+          {{ state.bcvSource() === 'dolarapi' ? 'Automática (BCV)' : 'Manual' }}
+        </span>
+        @if (state.bcvUpdatedAt(); as updatedAt) {
+          <span>· {{ updatedAt | date: 'dd/MM HH:mm' }}</span>
+        }
+      </div>
     </div>
   </div>
 
@@ -245,12 +269,15 @@
                 <td class="py-3 pr-3 text-xs text-slate-500 whitespace-nowrap">
                   {{ pay.reference ?? '—' }}
                 </td>
-                <td class="py-3 text-right font-bold whitespace-nowrap">
+                <td class="py-3 text-right whitespace-nowrap">
                   @if (pay.currency === 'USD') {
-                    <span class="text-emerald-700">\${{ pay.amountUsd | number: '1.2-2' }}</span>
+                    <span class="block font-bold text-emerald-700">\${{ pay.amountUsd | number: '1.2-2' }}</span>
                   } @else {
-                    <span class="text-sky-700">Bs {{ pay.amountBs | number: '1.2-2' }}</span>
+                    <span class="block font-bold text-sky-700">Bs {{ pay.amountBs | number: '1.2-2' }}</span>
                   }
+                  <span class="text-[11px] font-normal text-slate-400">
+                    Tasa: {{ pay.exchangeRate | number: '1.2-2' }} Bs/$
+                  </span>
                 </td>
               </tr>
             } @empty {

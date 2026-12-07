@@ -9,129 +9,290 @@
 <aside
   [class.translate-x-0]="mobileOpen()"
   [class.-translate-x-full]="!mobileOpen()"
+  [class.lg:w-20]="collapsed()"
+  [class.lg:w-64]="!collapsed()"
   aria-label="Navegación principal"
-  class="fixed inset-y-0 left-0 z-40 flex h-full w-64 flex-col border-r border-slate-200 bg-white transition-transform duration-200 ease-out lg:static lg:translate-x-0"
+  class="fixed inset-y-0 left-0 z-40 flex h-full w-64 flex-col border-r border-slate-200 bg-white transition-all duration-200 ease-out lg:static lg:translate-x-0"
 >
-  <!-- Brand -->
-  <div class="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 px-5">
-    <div class="flex items-center gap-2.5">
-      <div
-        class="flex size-9 items-center justify-center rounded-lg bg-[#0F766E] text-white shadow-xs"
-        aria-hidden="true"
-      >
-        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-        </svg>
-      </div>
-      <div>
-        <p class="text-sm font-bold tracking-tight text-slate-900">FisioCare</p>
-        <p class="text-[11px] font-medium text-teal-700">Control Clínico</p>
-      </div>
-    </div>
+  <!-- Cabecera móvil (cerrar drawer) -->
+  <div class="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 px-4 lg:hidden">
+    <span class="text-xs font-semibold tracking-wider text-slate-500 uppercase">Menú</span>
     <button
       type="button"
-      class="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 lg:hidden"
+      class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
       aria-label="Cerrar menú lateral"
       (click)="closeMobile.emit()"
     >
-      <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-      </svg>
+      <ng-icon name="lucideX" size="20" aria-hidden="true" />
     </button>
   </div>
 
-  <!-- Navigation (filtrada por rol) -->
-  <nav class="flex-1 space-y-1 overflow-y-auto p-3">
-    @for (item of visibleNavItems(); track item.route) {
-      <a
-        [routerLink]="item.route"
-        routerLinkActive="bg-teal-50 text-[#0F766E] border-teal-200"
-        (click)="closeMobile.emit()"
-        class="group flex items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900"
-      >
-        <span class="shrink-0 text-slate-400 group-hover:text-slate-600">
-          @switch (item.icon) {
-            @case ('calendar') {
-              <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <rect x="3" y="4" width="18" height="18" rx="2" />
-                <path d="M16 2v4M8 2v4M3 10h18" />
-              </svg>
+  <!-- Control de colapsar/expandir en desktop -->
+  <div
+    class="hidden shrink-0 items-center border-b border-slate-100 px-3 py-2 lg:flex"
+    [class.justify-between]="!collapsed()"
+    [class.justify-center]="collapsed()"
+  >
+    @if (!collapsed()) {
+      <span class="px-1 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+        Navegación
+      </span>
+    }
+    <button
+      type="button"
+      (click)="toggleCollapse()"
+      [attr.aria-label]="collapsed() ? 'Expandir menú' : 'Colapsar menú'"
+      [attr.aria-expanded]="!collapsed()"
+      [title]="collapsed() ? 'Expandir menú' : 'Colapsar menú'"
+      class="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
+    >
+      <ng-icon
+        name="lucideChevronLeft"
+        size="18"
+        class="transition-transform duration-200"
+        [class.rotate-180]="collapsed()"
+        aria-hidden="true"
+      />
+    </button>
+  </div>
+
+  <!-- Navigation (agrupada por secciones y filtrada por rol) -->
+  <nav class="flex-1 space-y-4 overflow-y-auto p-3" [class.lg:px-2]="collapsed()" aria-label="Menú principal">
+    @for (section of visibleSections(); track section.id) {
+      <div class="space-y-1">
+        <p
+          class="px-3 pb-1 text-[11px] font-semibold tracking-wider text-slate-400 uppercase"
+          [class.lg:hidden]="collapsed()"
+        >
+          {{ section.label }}
+        </p>
+
+        @if (!$first) {
+          <div
+            class="hidden border-t border-slate-200/80 pb-1"
+            [class.lg:block]="collapsed()"
+            aria-hidden="true"
+          ></div>
+        }
+
+        @for (item of section.items; track item.route) {
+          <a
+            [routerLink]="item.route"
+            routerLinkActive="is-active bg-teal-50 text-[#0F766E] border-teal-200"
+            (click)="closeMobile.emit()"
+            [title]="collapsed() ? item.label : null"
+            [class.lg:justify-center]="collapsed()"
+            [class.lg:px-2]="collapsed()"
+            class="group flex min-h-11 items-center gap-3 rounded-lg border border-transparent px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
+          >
+            <span
+              class="relative flex size-5 shrink-0 items-center justify-center text-slate-400 transition-colors group-hover:text-slate-600 group-[.is-active]:text-[#0F766E]"
+              aria-hidden="true"
+            >
+              <ng-icon [name]="item.icon" size="20" />
+
+              @if (item.badgeKey === 'agenda' && todayPendingCount() > 0) {
+                <span
+                  class="hidden lg:absolute lg:-top-1.5 lg:-right-2 lg:min-w-4 lg:items-center lg:justify-center lg:rounded-full lg:bg-[#0F766E] lg:px-1 lg:text-[10px] lg:leading-4 lg:font-bold lg:text-white"
+                  [class.lg:inline-flex]="collapsed()"
+                >
+                  {{ todayPendingCount() }}
+                </span>
+              }
+
+              @if (item.badgeKey === 'station' && activeStationCount() > 0) {
+                <span
+                  class="hidden lg:absolute lg:-top-1.5 lg:-right-2 lg:min-w-4 lg:items-center lg:justify-center lg:rounded-full lg:bg-emerald-600 lg:px-1 lg:text-[10px] lg:leading-4 lg:font-bold lg:text-white"
+                  [class.lg:inline-flex]="collapsed()"
+                >
+                  {{ activeStationCount() }}
+                </span>
+              }
+            </span>
+
+            <div class="min-w-0 flex-1" [class.lg:hidden]="collapsed()">
+              <p class="truncate leading-tight">{{ item.label }}</p>
+              <p
+                class="truncate text-[11px] font-normal text-slate-500 transition-colors group-[.is-active]:text-teal-700/80"
+              >
+                {{ item.description }}
+              </p>
+            </div>
+
+            @if (item.badgeKey === 'agenda') {
+              <span
+                [class.lg:hidden]="collapsed()"
+                class="ml-auto inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600 transition-colors group-[.is-active]:bg-teal-100 group-[.is-active]:text-[#0F766E]"
+                [attr.aria-label]="todayPendingCount() + ' citas pendientes hoy'"
+              >
+                {{ todayPendingCount() }}
+              </span>
             }
-            @case ('users') {
-              <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-              </svg>
+
+            @if (item.badgeKey === 'station') {
+              <span
+                [class.lg:hidden]="collapsed()"
+                class="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-semibold transition-colors"
+                [class.bg-emerald-50]="activeStationCount() > 0"
+                [class.text-emerald-700]="activeStationCount() > 0"
+                [class.bg-slate-100]="activeStationCount() === 0"
+                [class.text-slate-500]="activeStationCount() === 0"
+                [attr.aria-label]="activeStationCount() + ' pacientes en camilla'"
+              >
+                @if (activeStationCount() > 0) {
+                  <span class="size-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
+                }
+                {{ activeStationCount() }}
+              </span>
             }
-            @case ('activity') {
-              <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-7 4 14 3-7h4" />
-              </svg>
-            }
-            @case ('wallet') {
-              <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <rect x="2" y="5" width="20" height="14" rx="2" />
-                <path d="M2 10h20M16 14h2" />
-              </svg>
-            }
-            @case ('shield') {
-              <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 3v6c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6l7-3z" />
-              </svg>
-            }
-          }
-        </span>
-        <div class="min-w-0">
-          <p class="truncate leading-tight">{{ item.label }}</p>
-          <p class="truncate text-[11px] font-normal text-slate-500">{{ item.description }}</p>
-        </div>
-      </a>
+          </a>
+        }
+      </div>
     }
   </nav>
 
-  <!-- Footer: Usuario + Tasa BCV + Reset + Cerrar sesión -->
-  <div class="border-t border-slate-200 p-3 space-y-2.5">
-    @if (auth.profile(); as prof) {
-      <div class="flex items-center gap-2.5 rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2">
-        <div class="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#0F766E] text-xs font-bold text-white">
-          {{ prof.avatarInitials }}
+  <!-- Footer: Tasa BCV y Reset protegido -->
+  <div class="space-y-2 border-t border-slate-200 p-3" [class.lg:px-2]="collapsed()">
+    @if (editingBcv()) {
+      <form
+        (ngSubmit)="saveBcvRate()"
+        class="rounded-lg border border-teal-300 bg-teal-50/40 p-2"
+        [class.lg:p-1.5]="collapsed()"
+      >
+        <label
+          for="sidebar-bcv-input"
+          class="mb-1 block text-[11px] font-semibold text-slate-700"
+          [class.lg:text-center]="collapsed()"
+          [class.lg:text-[10px]]="collapsed()"
+        >
+          Tasa BCV
+        </label>
+        <div class="flex items-center gap-1" [class.lg:flex-col]="collapsed()">
+          <input
+            id="sidebar-bcv-input"
+            type="number"
+            step="0.01"
+            min="0.01"
+            [formControl]="bcvControl"
+            class="min-h-11 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-900 focus:border-[#0F766E] focus:outline-none"
+            [class.lg:px-1]="collapsed()"
+            [class.lg:text-center]="collapsed()"
+          />
+          <div class="flex shrink-0 items-center gap-1" [class.lg:w-full]="collapsed()">
+            <button
+              type="submit"
+              [disabled]="bcvControl.invalid"
+              aria-label="Guardar tasa BCV"
+              title="Guardar"
+              class="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md bg-[#0F766E] text-white transition-colors hover:bg-teal-800 disabled:opacity-50"
+              [class.lg:min-w-0]="collapsed()"
+              [class.lg:flex-1]="collapsed()"
+            >
+              <ng-icon name="lucideCheck" size="16" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              (click)="cancelEditingBcv()"
+              aria-label="Cancelar edición de tasa BCV"
+              title="Cancelar"
+              class="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100"
+              [class.lg:min-w-0]="collapsed()"
+              [class.lg:flex-1]="collapsed()"
+            >
+              <ng-icon name="lucideX" size="16" aria-hidden="true" />
+            </button>
+          </div>
         </div>
-        <div class="min-w-0 flex-1">
-          <p class="truncate text-xs font-semibold text-slate-900">{{ prof.fullName }}</p>
-          <p class="truncate text-[11px] font-medium text-[#0F766E]">{{ auth.roleLabel() }}</p>
-        </div>
+      </form>
+    } @else if (canEditBcv()) {
+      <button
+        type="button"
+        (click)="startEditingBcv()"
+        aria-label="Editar tasa BCV"
+        [title]="collapsed() ? 'Tasa BCV: ' + state.bcvRate() + ' Bs/$' : 'Clic para editar la tasa BCV'"
+        [class.lg:justify-center]="collapsed()"
+        [class.lg:px-1.5]="collapsed()"
+        class="flex min-h-11 w-full items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-2 text-xs transition-colors hover:border-teal-300 hover:bg-teal-50/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
+      >
+        <span class="font-medium text-slate-600" [class.lg:hidden]="collapsed()">Tasa BCV</span>
+        <span
+          class="flex items-center gap-1.5 font-semibold text-[#0F766E]"
+          [class.lg:hidden]="collapsed()"
+        >
+          {{ state.bcvRate() }} Bs/$
+          <ng-icon name="lucidePencil" size="13" aria-hidden="true" />
+        </span>
+        <span
+          class="hidden flex-col items-center leading-tight text-[#0F766E]"
+          [class.lg:flex]="collapsed()"
+        >
+          <ng-icon name="lucideCoins" size="15" aria-hidden="true" />
+          <span class="mt-0.5 text-[10px] font-bold">{{ state.bcvRate() }}</span>
+        </span>
+      </button>
+    } @else {
+      <div
+        [title]="collapsed() ? 'Tasa BCV: ' + state.bcvRate() + ' Bs/$' : null"
+        [class.lg:justify-center]="collapsed()"
+        [class.lg:px-1.5]="collapsed()"
+        class="flex min-h-11 items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-2 text-xs"
+      >
+        <span class="font-medium text-slate-600" [class.lg:hidden]="collapsed()">Tasa BCV</span>
+        <span class="font-semibold text-[#0F766E]" [class.lg:hidden]="collapsed()">
+          {{ state.bcvRate() }} Bs/$
+        </span>
+        <span
+          class="hidden flex-col items-center leading-tight text-[#0F766E]"
+          [class.lg:flex]="collapsed()"
+        >
+          <ng-icon name="lucideCoins" size="15" aria-hidden="true" />
+          <span class="mt-0.5 text-[10px] font-bold">{{ state.bcvRate() }}</span>
+        </span>
       </div>
     }
-
-    <div class="rounded-lg bg-slate-50 border border-slate-200/80 px-3 py-2">
-      <div class="flex items-center justify-between text-xs">
-        <span class="font-medium text-slate-600">Tasa BCV</span>
-        <span class="font-semibold text-[#0F766E]">{{ state.bcvRate() }} Bs/$</span>
-      </div>
-    </div>
 
     <button
       type="button"
       (click)="handleReset()"
-      class="flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-amber-200 hover:bg-amber-50 hover:text-amber-800"
+      [attr.aria-label]="
+        justReset()
+          ? 'Datos restaurados'
+          : confirmingReset()
+            ? '¿Seguro? Clic para confirmar'
+            : 'Reiniciar datos de demo'
+      "
+      [title]="
+        collapsed()
+          ? justReset()
+            ? 'Datos restaurados'
+            : confirmingReset()
+              ? '¿Seguro? Clic para confirmar'
+              : 'Reiniciar datos de demo'
+          : null
+      "
+      [class.lg:px-1.5]="collapsed()"
+      class="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
+      [class.border-transparent]="!confirmingReset() && !justReset()"
+      [class.text-slate-500]="!confirmingReset() && !justReset()"
+      [class.hover:bg-slate-100]="!confirmingReset() && !justReset()"
+      [class.hover:text-slate-700]="!confirmingReset() && !justReset()"
+      [class.border-amber-200]="confirmingReset()"
+      [class.bg-amber-50]="confirmingReset()"
+      [class.text-amber-800]="confirmingReset()"
+      [class.border-emerald-200]="justReset()"
+      [class.bg-emerald-50]="justReset()"
+      [class.text-emerald-700]="justReset()"
     >
-      <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5" />
-      </svg>
-      @if (justReset()) {
-        Datos restaurados
-      } @else {
-        Reiniciar datos de demo
-      }
-    </button>
-
-    <button
-      type="button"
-      (click)="auth.signOut()"
-      class="flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
-    >
-      Cerrar sesión
+      <ng-icon name="lucideRotateCcw" size="14" aria-hidden="true" />
+      <span [class.lg:hidden]="collapsed()">
+        @if (justReset()) {
+          Datos restaurados
+        } @else if (confirmingReset()) {
+          ¿Seguro? Clic para confirmar
+        } @else {
+          Reiniciar datos de demo
+        }
+      </span>
     </button>
   </div>
 </aside>

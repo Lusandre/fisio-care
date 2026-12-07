@@ -9,6 +9,8 @@ import {
   ClinicalAssessment,
   ClinicPersistedState,
   CurrencyCode,
+  ExchangeRateRecord,
+  ExchangeRateSource,
   MobilityLevel,
   Patient,
   PatientPackage,
@@ -57,8 +59,9 @@ export class SupabaseClinicRepository implements ClinicRepository {
       this.supabase.from('payments').select('*').order('created_at', { ascending: false }),
       this.supabase
         .from('exchange_rates')
-        .select('rate_bs_per_usd')
-        .order('created_at', { ascending: false })
+        .select('id, currency, rate, source, recorded_at')
+        .eq('currency', 'USD_BCV')
+        .order('recorded_at', { ascending: false })
         .limit(1),
     ]);
 
@@ -157,8 +160,12 @@ export class SupabaseClinicRepository implements ClinicRepository {
       reference: (pay.reference as string | null) ?? undefined,
     }));
 
-    const latestRate = ratesRes.data?.[0]?.rate_bs_per_usd;
-    const bcvRate = latestRate ? Number(latestRate) : 52.45;
+    const latestRow = ratesRes.data?.[0];
+    const parsedRate = latestRow?.rate ? Number(latestRow.rate) : NaN;
+    const bcvRate = Number.isFinite(parsedRate) && parsedRate > 0 ? parsedRate : 52.45;
+    const bcvUpdatedAt = (latestRow?.recorded_at as string | undefined) ?? null;
+    const bcvSource: ExchangeRateSource =
+      latestRow?.source === 'dolarapi' ? 'dolarapi' : 'manual';
 
     return {
       patients,
@@ -167,6 +174,8 @@ export class SupabaseClinicRepository implements ClinicRepository {
       evolutions,
       payments,
       bcvRate,
+      bcvUpdatedAt,
+      bcvSource,
     };
   }
 
@@ -359,10 +368,62 @@ export class SupabaseClinicRepository implements ClinicRepository {
     };
   }
 
-  async updateBcvRate(rate: number): Promise<void> {
-    const { error } = await this.supabase
+  async getLatestExchangeRate(currency = 'USD_BCV'): Promise<ExchangeRateRecord | null> {
+    const { data, error } = await this.supabase
       .from('exchange_rates')
-      .insert({ rate_bs_per_usd: rate });
-    if (error) throw new Error(error.message);
+      .select('id, currency, rate, source, recorded_at')
+      .eq('currency', currency)
+      .order('recorded_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error || !data) return null;
+
+    const rate = Number(data.rate);
+    if (!Number.isFinite(rate) || rate <= 0) return null;
+
+    return {
+      id: data.id as string,
+      currency: data.currency as string,
+      rate,
+      source: data.source === 'dolarapi' ? 'dolarapi' : 'manual',
+      recordedAt: data.recorded_at as string,
+    };
+  }
+
+  async insertManualExchangeRate(
+    rate: number,
+    currency = 'USD_BCV',
+  ): Promise<ExchangeRateRecord> {
+    if (!Number.isFinite(rate) || rate <= 0) {
+      throw new Error('La tasa de cambio debe ser un número mayor a 0.');
+    }
+
+    const normalized = Number(rate.toFixed(4));
+    const { data, error } = await this.supabase
+      .from('exchange_rates')
+      .insert({
+        currency,
+        rate: normalized,
+        source: 'manual',
+      })
+      .select('id, currency, rate, source, recorded_at')
+      .single();
+
+    if (error || !data) {
+      throw new Error(error?.message ?? 'No se pudo guardar la tasa manual.');
+    }
+
+    return {
+      id: data.id as string,
+      currency: data.currency as string,
+      rate: Number(data.rate),
+      source: data.source === 'dolarapi' ? 'dolarapi' : 'manual',
+      recordedAt: data.recorded_at as string,
+    };
+  }
+
+  async updateBcvRate(rate: number): Promise<void> {
+    await this.insertManualExchangeRate(rate, 'USD_BCV');
   }
 }

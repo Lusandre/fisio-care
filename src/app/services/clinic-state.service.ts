@@ -1,4 +1,7 @@
-import { Injectable, computed, effect, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { environment } from '../../environments/environment';
+import { AuthService } from '../core/auth/auth.service';
+import { CLINIC_REPOSITORY } from '../core/repositories/clinic.repository';
 import {
   ANATOMICAL_ZONES,
   EXERCISE_CATALOG,
@@ -14,6 +17,7 @@ import {
   ClinicalAssessment,
   ClinicPersistedState,
   CurrencyCode,
+  ExchangeRateSource,
   MobilityLevel,
   Patient,
   PaymentMethodName,
@@ -28,6 +32,9 @@ const STORAGE_KEY = 'fisio_clinic_demo_v1';
   providedIn: 'root',
 })
 export class ClinicStateService {
+  private readonly clinicRepo = inject(CLINIC_REPOSITORY, { optional: true });
+  private readonly auth = inject(AuthService);
+
   private readonly state = signal<ClinicPersistedState>(this.loadInitialState());
 
   readonly patients = computed(() => this.state().patients);
@@ -36,6 +43,8 @@ export class ClinicStateService {
   readonly evolutions = computed(() => this.state().evolutions);
   readonly payments = computed(() => this.state().payments);
   readonly bcvRate = computed(() => this.state().bcvRate);
+  readonly bcvUpdatedAt = computed<string | null>(() => this.state().bcvUpdatedAt ?? null);
+  readonly bcvSource = computed<ExchangeRateSource>(() => this.state().bcvSource ?? 'manual');
 
   readonly anatomicalZones = ANATOMICAL_ZONES;
   readonly exerciseCatalog = EXERCISE_CATALOG;
@@ -71,6 +80,30 @@ export class ClinicStateService {
         // Ignorar errores de cuota/privacidad en entornos restringidos
       }
     });
+
+    effect(() => {
+      if (environment.useSupabase && this.auth.isAuthenticated()) {
+        void this.refreshLatestBcvRate();
+      }
+    });
+  }
+
+  /** Consulta el último registro válido de USD_BCV (con fallback automático en fines de semana/feriados). */
+  async refreshLatestBcvRate(): Promise<void> {
+    if (!environment.useSupabase || !this.clinicRepo) return;
+    try {
+      const latest = await this.clinicRepo.getLatestExchangeRate('USD_BCV');
+      if (latest && Number.isFinite(latest.rate) && latest.rate > 0) {
+        this.state.update((s) => ({
+          ...s,
+          bcvRate: latest.rate,
+          bcvUpdatedAt: latest.recordedAt,
+          bcvSource: latest.source,
+        }));
+      }
+    } catch {
+      // Mantiene el valor actual en caché/fallback si no hay conexión o sesión Supabase
+    }
   }
 
   private loadInitialState(): ClinicPersistedState {
@@ -97,8 +130,38 @@ export class ClinicStateService {
   }
 
   setBcvRate(rate: number): void {
-    if (!Number.isFinite(rate) || rate <= 0) return;
-    this.state.update((s) => ({ ...s, bcvRate: Number(rate.toFixed(2)) }));
+    void this.updateManualBcvRate(rate);
+  }
+
+  /** Actualiza la tasa BCV manualmente, registra el respaldo en exchange_rates y refresca los Signals al instante. */
+  async updateManualBcvRate(newRate: number): Promise<boolean> {
+    if (!Number.isFinite(newRate) || newRate <= 0) return false;
+
+    const normalized = Number(newRate.toFixed(4));
+    const optimisticTimestamp = new Date().toISOString();
+
+    this.state.update((s) => ({
+      ...s,
+      bcvRate: normalized,
+      bcvUpdatedAt: optimisticTimestamp,
+      bcvSource: 'manual',
+    }));
+
+    if (environment.useSupabase && this.clinicRepo && this.auth.user()) {
+      try {
+        const saved = await this.clinicRepo.insertManualExchangeRate(normalized, 'USD_BCV');
+        this.state.update((s) => ({
+          ...s,
+          bcvRate: saved.rate,
+          bcvUpdatedAt: saved.recordedAt,
+          bcvSource: saved.source,
+        }));
+      } catch {
+        // Conserva el valor local en modo demo o si la sesión remota no tiene permisos
+      }
+    }
+
+    return true;
   }
 
   updateAppointmentStatus(appointmentId: string, newStatus: AppointmentStatus): void {
@@ -347,6 +410,13 @@ export class ClinicStateService {
       now.getMinutes(),
     ).padStart(2, '0')}`;
 
+    const frozenRate =
+      Number.isFinite(payload.exchangeRate) && payload.exchangeRate > 0
+        ? Number(payload.exchangeRate.toFixed(4))
+        : this.bcvRate();
+    const frozenUsd = Number(payload.amountUsd.toFixed(2));
+    const frozenBs = Number((frozenUsd * frozenRate).toFixed(2));
+
     const record: PaymentRecord = {
       id: `pay-${Date.now()}`,
       date: this.todayIso,
@@ -358,9 +428,9 @@ export class ClinicStateService {
       methodId: payload.methodId,
       methodName: payload.methodName,
       currency: payload.currency,
-      amountUsd: Number(payload.amountUsd.toFixed(2)),
-      amountBs: Number(payload.amountBs.toFixed(2)),
-      exchangeRate: payload.exchangeRate,
+      amountUsd: frozenUsd,
+      amountBs: frozenBs,
+      exchangeRate: frozenRate,
       reference: payload.reference?.trim() || undefined,
     };
 

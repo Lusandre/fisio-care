@@ -1,4 +1,4 @@
-import { DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,18 +8,27 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { AuthService } from '../../core/auth/auth.service';
 import { ClinicStateService } from '../../services/clinic-state.service';
 
 type ConceptType = 'Cita individual' | 'Paquete 10 sesiones';
 
 @Component({
   selector: 'app-cashier',
-  imports: [FormsModule, DecimalPipe],
+  imports: [FormsModule, DecimalPipe, DatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './cashier.component.html',
 })
 export class CashierComponent {
   protected readonly state = inject(ClinicStateService);
+  private readonly auth = inject(AuthService);
+
+  protected readonly canEditBcv = computed(() => {
+    const role = this.auth.role();
+    return role === 'admin' || role === 'recepcion';
+  });
+
+  protected readonly bcvDraft = linkedSignal(() => this.state.bcvRate());
 
   protected readonly selectedPatientId = signal(this.state.patients()[0]?.id ?? '');
   protected readonly conceptType = signal<ConceptType>('Cita individual');
@@ -47,8 +56,16 @@ export class CashierComponent {
       this.state.paymentMethods[0],
   );
 
-  protected onBcvRateChange(value: number): void {
-    this.state.setBcvRate(Number(value));
+  protected commitBcvRate(): void {
+    if (!this.canEditBcv()) return;
+    const parsed = Number(this.bcvDraft());
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      this.bcvDraft.set(this.state.bcvRate());
+      return;
+    }
+    if (parsed !== this.state.bcvRate()) {
+      void this.state.updateManualBcvRate(parsed);
+    }
   }
 
   protected submitPayment(): void {

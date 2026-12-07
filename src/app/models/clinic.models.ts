@@ -155,6 +155,16 @@ export interface PaymentRecord {
   reference?: string;
 }
 
+export type ExchangeRateSource = 'dolarapi' | 'manual';
+
+export interface ExchangeRateRecord {
+  id: string;
+  currency: string;
+  rate: number;
+  source: ExchangeRateSource;
+  recordedAt: string;
+}
+
 export interface ClinicPersistedState {
   patients: Patient[];
   therapists: Therapist[];
@@ -162,4 +172,6 @@ export interface ClinicPersistedState {
   evolutions: SessionEvolution[];
   payments: PaymentRecord[];
   bcvRate: number;
+  bcvUpdatedAt?: string | null;
+  bcvSource?: ExchangeRateSource;
 }

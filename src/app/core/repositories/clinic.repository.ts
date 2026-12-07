@@ -7,6 +7,7 @@ import {
   ClinicalAssessment,
   ClinicPersistedState,
   CurrencyCode,
+  ExchangeRateRecord,
   MobilityLevel,
   Patient,
   PaymentMethodName,
@@ -70,6 +71,8 @@ export interface ClinicRepository {
   ): Promise<{ packageDeducted: boolean }>;
   saveEvolution(dto: CreateEvolutionDto): Promise<SessionEvolution>;
   recordPayment(dto: CreatePaymentDto): Promise<PaymentRecord>;
+  getLatestExchangeRate(currency?: string): Promise<ExchangeRateRecord | null>;
+  insertManualExchangeRate(rate: number, currency?: string): Promise<ExchangeRateRecord>;
   updateBcvRate(rate: number): Promise<void>;
 }
 
