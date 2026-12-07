@@ -71,11 +71,12 @@ export class AgendaComponent {
   private readonly calendarRef = viewChild(FullCalendarComponent);
 
   private readonly initialViewMode: CalendarViewType =
-    typeof window !== 'undefined' && window.innerWidth < 768 ? 'timeGridDay' : 'workWeek';
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'timeGridDay' : 'timeGridWeek';
 
   protected readonly currentView = signal<CalendarViewType>(this.initialViewMode);
   protected readonly calendarTitle = signal<string>('Agenda Clínica');
   protected readonly selectedTherapistId = signal<string>('all');
+  protected readonly selectedStatusFilter = signal<AppointmentStatus | null>(null);
   protected readonly visibleRange = signal<{ start: string; end: string } | null>(null);
   protected readonly rescheduleError = signal<string | null>(null);
 
@@ -93,6 +94,7 @@ export class AgendaComponent {
   protected readonly calendarEvents = computed<EventInput[]>(() => {
     const range = this.visibleRange();
     const therapists = this.state.therapists();
+    const statusFilter = this.selectedStatusFilter();
 
     return this.filteredAppointments()
       .filter((apt) => !range || (apt.date >= range.start && apt.date <= range.end))
@@ -103,6 +105,8 @@ export class AgendaComponent {
         const duration = apt.durationMinutes ?? 60;
         const endTime = addMinutesToTime(apt.time, duration);
         const isCanceled = apt.status === 'Cancelada';
+        const isDimmedByFilter = statusFilter !== null && apt.status !== statusFilter;
+        const useMutedStyle = isCanceled || isDimmedByFilter;
 
         const pkg = patient?.activePackage;
         const sessionCounter = pkg
@@ -120,15 +124,19 @@ export class AgendaComponent {
           dotColor: colors.dot,
         };
 
+        const classNames: string[] = [];
+        if (isCanceled) classNames.push('line-through');
+        if (useMutedStyle) classNames.push('opacity-55');
+
         return {
           id: apt.id,
           title: extendedProps.patientName,
           start: `${apt.date}T${apt.time}:00`,
           end: `${apt.date}T${endTime}:00`,
-          backgroundColor: isCanceled ? 'var(--muted)' : colors.bg,
-          borderColor: isCanceled ? 'var(--border)' : colors.border,
-          textColor: isCanceled ? 'var(--muted-foreground)' : colors.text,
-          classNames: isCanceled ? ['opacity-65', 'line-through'] : [],
+          backgroundColor: useMutedStyle ? 'var(--muted)' : colors.bg,
+          borderColor: useMutedStyle ? 'var(--border)' : colors.border,
+          textColor: useMutedStyle ? 'var(--muted-foreground)' : colors.text,
+          classNames,
           extendedProps,
         };
       });
@@ -139,12 +147,6 @@ export class AgendaComponent {
     locale: esLocale,
     initialView: this.initialViewMode,
     headerToolbar: false,
-    views: {
-      workWeek: {
-        type: 'timeGridWeek',
-        hiddenDays: [0, 6],
-      },
-    },
     slotMinTime: '07:00:00',
     slotMaxTime: '16:00:00',
     slotDuration: '00:30:00',
@@ -170,6 +172,14 @@ export class AgendaComponent {
 
   protected countTodayByStatus(status: AppointmentStatus): number {
     return this.todayAppointments().filter((a) => a.status === status).length;
+  }
+
+  protected toggleStatusFilter(status: AppointmentStatus | null): void {
+    if (status === null) {
+      this.selectedStatusFilter.set(null);
+      return;
+    }
+    this.selectedStatusFilter.update((current) => (current === status ? null : status));
   }
 
   protected onGoToday(): void {
@@ -232,7 +242,6 @@ export class AgendaComponent {
     this.calendarTitle.set(arg.view.title);
     const viewType = arg.view.type as CalendarViewType;
     if (
-      viewType === 'workWeek' ||
       viewType === 'timeGridWeek' ||
       viewType === 'timeGridDay' ||
       viewType === 'dayGridMonth'

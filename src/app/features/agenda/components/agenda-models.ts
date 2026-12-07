@@ -1,6 +1,6 @@
 import { AppointmentStatus, Therapist } from '../../../models/clinic.models';
 
-export type CalendarViewType = 'workWeek' | 'timeGridWeek' | 'timeGridDay' | 'dayGridMonth';
+export type CalendarViewType = 'timeGridWeek' | 'timeGridDay' | 'dayGridMonth';
 
 export interface CalendarViewOption {
   id: CalendarViewType;
@@ -9,8 +9,7 @@ export interface CalendarViewOption {
 }
 
 export const CALENDAR_VIEW_OPTIONS: readonly CalendarViewOption[] = [
-  { id: 'workWeek', label: 'L-V', ariaLabel: 'Vista Lunes a Viernes' },
-  { id: 'timeGridWeek', label: 'Semana', ariaLabel: 'Vista semanal completa' },
+  { id: 'timeGridWeek', label: 'Semana', ariaLabel: 'Vista semanal' },
   { id: 'timeGridDay', label: 'Día', ariaLabel: 'Vista diaria' },
   { id: 'dayGridMonth', label: 'Mes', ariaLabel: 'Vista mensual' },
 ];

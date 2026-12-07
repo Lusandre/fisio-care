@@ -7,39 +7,96 @@
     </p>
   </div>
 
-  <!-- Resumen rápido de hoy (Spartan Cards compactas) -->
-  <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-    <div hlmCard class="py-2.5">
-      <div hlmCardContent class="flex items-center justify-between gap-2 px-4">
+  <!-- Resumen rápido de hoy (Spartan Cards compactas interactivas como filtro visual) -->
+  <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5" role="group" aria-label="Resumen y filtro por estado">
+    <button
+      type="button"
+      hlmCard
+      (click)="toggleStatusFilter(null)"
+      [attr.aria-pressed]="selectedStatusFilter() === null"
+      [class.border-[#0F766E]]="selectedStatusFilter() === null"
+      [class.bg-teal-50/50]="selectedStatusFilter() === null"
+      class="hover:bg-accent/70 hover:border-[#0F766E]/50 min-h-11 cursor-pointer py-2.5 text-left transition-colors"
+    >
+      <div hlmCardContent class="flex w-full items-center justify-between gap-2 px-4">
         <span class="text-muted-foreground text-xs font-medium">Citas hoy</span>
         <span class="text-foreground text-lg font-bold">{{ todayAppointments().length }}</span>
       </div>
-    </div>
+    </button>
 
-    <div hlmCard class="py-2.5">
-      <div hlmCardContent class="flex items-center justify-between gap-2 px-4">
+    <button
+      type="button"
+      hlmCard
+      (click)="toggleStatusFilter('Pendiente')"
+      [attr.aria-pressed]="selectedStatusFilter() === 'Pendiente'"
+      [class.border-amber-500]="selectedStatusFilter() === 'Pendiente'"
+      [class.bg-amber-50/70]="selectedStatusFilter() === 'Pendiente'"
+      [class.ring-1]="selectedStatusFilter() === 'Pendiente'"
+      [class.ring-amber-500/30]="selectedStatusFilter() === 'Pendiente'"
+      class="min-h-11 cursor-pointer py-2.5 text-left transition-colors hover:border-amber-400 hover:bg-amber-50/50"
+    >
+      <div hlmCardContent class="flex w-full items-center justify-between gap-2 px-4">
+        <span class="text-muted-foreground text-xs font-medium">Por confirmar</span>
+        <span class="text-lg font-bold text-amber-700">
+          {{ countTodayByStatus('Pendiente') }}
+        </span>
+      </div>
+    </button>
+
+    <button
+      type="button"
+      hlmCard
+      (click)="toggleStatusFilter('Confirmada')"
+      [attr.aria-pressed]="selectedStatusFilter() === 'Confirmada'"
+      [class.border-sky-600]="selectedStatusFilter() === 'Confirmada'"
+      [class.bg-sky-50/70]="selectedStatusFilter() === 'Confirmada'"
+      [class.ring-1]="selectedStatusFilter() === 'Confirmada'"
+      [class.ring-sky-600/30]="selectedStatusFilter() === 'Confirmada'"
+      class="min-h-11 cursor-pointer py-2.5 text-left transition-colors hover:border-sky-400 hover:bg-sky-50/50"
+    >
+      <div hlmCardContent class="flex w-full items-center justify-between gap-2 px-4">
+        <span class="text-muted-foreground text-xs font-medium">Confirmadas</span>
+        <span class="text-lg font-bold text-sky-700">
+          {{ countTodayByStatus('Confirmada') }}
+        </span>
+      </div>
+    </button>
+
+    <button
+      type="button"
+      hlmCard
+      (click)="toggleStatusFilter('En sala')"
+      [attr.aria-pressed]="selectedStatusFilter() === 'En sala'"
+      [class.border-[#0F766E]]="selectedStatusFilter() === 'En sala'"
+      [class.bg-teal-50/70]="selectedStatusFilter() === 'En sala'"
+      [class.ring-1]="selectedStatusFilter() === 'En sala'"
+      [class.ring-[#0F766E]/30]="selectedStatusFilter() === 'En sala'"
+      class="min-h-11 cursor-pointer py-2.5 text-left transition-colors hover:border-[#0F766E]/60 hover:bg-teal-50/50"
+    >
+      <div hlmCardContent class="flex w-full items-center justify-between gap-2 px-4">
         <span class="text-muted-foreground text-xs font-medium">En sala</span>
         <span class="text-lg font-bold text-[#0F766E]">{{ countTodayByStatus('En sala') }}</span>
       </div>
-    </div>
+    </button>
 
-    <div hlmCard class="py-2.5">
-      <div hlmCardContent class="flex items-center justify-between gap-2 px-4">
-        <span class="text-muted-foreground text-xs font-medium">Confirm. / Pend.</span>
-        <span class="text-lg font-bold text-sky-700">
-          {{ countTodayByStatus('Confirmada') + countTodayByStatus('Pendiente') }}
-        </span>
-      </div>
-    </div>
-
-    <div hlmCard class="py-2.5">
-      <div hlmCardContent class="flex items-center justify-between gap-2 px-4">
+    <button
+      type="button"
+      hlmCard
+      (click)="toggleStatusFilter('Completada')"
+      [attr.aria-pressed]="selectedStatusFilter() === 'Completada'"
+      [class.border-emerald-600]="selectedStatusFilter() === 'Completada'"
+      [class.bg-emerald-50/70]="selectedStatusFilter() === 'Completada'"
+      [class.ring-1]="selectedStatusFilter() === 'Completada'"
+      [class.ring-emerald-600/30]="selectedStatusFilter() === 'Completada'"
+      class="col-span-2 min-h-11 cursor-pointer py-2.5 text-left transition-colors hover:border-emerald-400 hover:bg-emerald-50/50 sm:col-span-1"
+    >
+      <div hlmCardContent class="flex w-full items-center justify-between gap-2 px-4">
         <span class="text-muted-foreground text-xs font-medium">Completadas</span>
         <span class="text-lg font-bold text-emerald-700">
           {{ countTodayByStatus('Completada') }}
         </span>
       </div>
-    </div>
+    </button>
   </div>
 
   <!-- Alerta si falla reprogramación por drag & drop -->
