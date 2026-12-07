@@ -9,9 +9,28 @@
           Nueva Historia Clínica
         }
       </h1>
-      <p class="text-sm text-slate-500">
-        Evaluación inicial fisioterapéutica en 4 pasos
-      </p>
+      <p class="text-sm text-slate-500">Evaluación inicial fisioterapéutica en 5 pasos</p>
+      @if (lastDraftSavedAt(); as savedTime) {
+        <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+          <span
+            class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 border border-emerald-200"
+          >
+            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
+            @if (draftRestored()) {
+              Borrador restaurado ({{ savedTime }})
+            } @else {
+              Borrador autoguardado · {{ savedTime }}
+            }
+          </span>
+          <button
+            type="button"
+            (click)="discardDraft()"
+            class="font-semibold text-slate-500 underline decoration-slate-300 underline-offset-2 hover:text-rose-700 hover:decoration-rose-300"
+          >
+            Descartar borrador
+          </button>
+        </div>
+      }
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -34,12 +53,17 @@
 
   <!-- Resumen persistente en Desktop (> 1024px) -->
   @if (step1Values().fullName) {
-    <div class="hidden rounded-2xl border border-teal-200 bg-teal-50/50 px-5 py-3 lg:flex lg:items-center lg:justify-between">
+    <div
+      class="hidden rounded-2xl border border-teal-200 bg-teal-50/50 px-5 py-3 lg:flex lg:items-center lg:justify-between"
+    >
       <div class="flex flex-wrap items-center gap-4 text-xs text-slate-700">
         <span class="font-bold text-[#0F766E]">{{ step1Form.controls.historyNumber.value }}</span>
         <span><strong>Paciente:</strong> {{ step1Values().fullName }}</span>
         @if (step1Values().cedulaNumber) {
-          <span><strong>C.I.:</strong> {{ step1Values().cedulaPrefix }}{{ step1Values().cedulaNumber }}</span>
+          <span
+            ><strong>C.I.:</strong> {{ step1Values().cedulaPrefix
+            }}{{ step1Values().cedulaNumber }}</span
+          >
         }
         @if (computedAge() > 0) {
           <span><strong>Edad:</strong> {{ computedAge() }} años</span>
@@ -48,26 +72,27 @@
           <span><strong>Tel:</strong> {{ step1Values().mobilePhone }}</span>
         }
       </div>
-      <span class="text-xs font-semibold text-[#0F766E]">
-        Paso {{ currentStep() }} de 4
-      </span>
+      <span class="text-xs font-semibold text-[#0F766E]"> Paso {{ currentStep() }} de 5 </span>
     </div>
   }
 
   <!-- Stepper Bar -->
-  <nav aria-label="Progreso de evaluación" class="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
+  <nav
+    aria-label="Progreso de evaluación"
+    class="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs"
+  >
     <div class="flex items-center justify-between md:hidden">
-      <span class="text-xs font-bold text-[#0F766E]">Paso {{ currentStep() }} de 4</span>
+      <span class="text-xs font-bold text-[#0F766E]">Paso {{ currentStep() }} de 5</span>
       <span class="text-xs font-semibold text-slate-700">{{ stepTitles[currentStep() - 1] }}</span>
     </div>
     <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 md:hidden">
       <div
         class="h-full rounded-full bg-[#0F766E] transition-all duration-200"
-        [style.width.%]="(currentStep() / 4) * 100"
+        [style.width.%]="(currentStep() / 5) * 100"
       ></div>
     </div>
 
-    <ol class="hidden grid-cols-4 gap-2 md:grid">
+    <ol class="hidden grid-cols-5 gap-2 md:grid">
       @for (title of stepTitles; track $index) {
         @let stepNum = $index + 1;
         <li>
@@ -112,7 +137,10 @@
 
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div>
-          <label for="ev-hist" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <label
+            for="ev-hist"
+            class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+          >
             N° Historia
           </label>
           <input
@@ -125,7 +153,10 @@
         </div>
 
         <div>
-          <label for="ev-adm" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <label
+            for="ev-adm"
+            class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+          >
             Fecha de Ingreso *
           </label>
           <input
@@ -142,7 +173,10 @@
         </div>
 
         <div>
-          <label for="ev-name" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <label
+            for="ev-name"
+            class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+          >
             Nombres y Apellidos *
           </label>
           <input
@@ -161,7 +195,10 @@
 
         <!-- Cédula -->
         <div>
-          <label for="ev-ci" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <label
+            for="ev-ci"
+            class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+          >
             Cédula de Identidad *
           </label>
           <div class="flex gap-2">
@@ -191,25 +228,32 @@
         </div>
 
         <!-- Fecha Nacimiento + Edad -->
-        <div>
-          <label for="ev-birth" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+        <div hlmField class="gap-1">
+          <label
+            hlmFieldLabel
+            for="ev-birth"
+            class="text-xs font-semibold uppercase tracking-wide text-slate-600"
+          >
             Fecha de Nacimiento *
           </label>
           <div class="flex items-center gap-2">
-            <input
-              id="ev-birth"
-              type="date"
+            <app-date-input-es
+              class="flex-1"
+              inputId="ev-birth"
               formControlName="birthDate"
-              class="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0F766E] focus:outline-none"
+              [max]="todayIso"
+              placeholder="DD/MM/AAAA"
             />
-            <span class="shrink-0 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2.5 text-xs font-bold text-[#0F766E]">
+            <span
+              class="shrink-0 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2.5 text-xs font-bold text-[#0F766E]"
+            >
               {{ computedAge() }} años
             </span>
           </div>
           @if (showError(step1Form.controls.birthDate)) {
-            <p class="mt-1 text-xs font-medium text-rose-700">
-              Fecha válida requerida (máx. 110 años, no futura).
-            </p>
+            <hlm-field-error class="text-xs">
+              Ingresa una fecha válida en formato DD/MM/AAAA (no futura).
+            </hlm-field-error>
           }
         </div>
 
@@ -237,7 +281,10 @@
         </div>
 
         <div>
-          <label for="ev-occ" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <label
+            for="ev-occ"
+            class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+          >
             Profesión / Oficio *
           </label>
           <input
@@ -248,30 +295,37 @@
             class="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0F766E] focus:outline-none"
           />
           @if (showError(step1Form.controls.occupation)) {
-            <p class="mt-1 text-xs font-medium text-rose-700">
-              Requerido (mínimo 2 caracteres).
-            </p>
+            <p class="mt-1 text-xs font-medium text-rose-700">Requerido (mínimo 2 caracteres).</p>
           }
         </div>
 
         <div hlmField class="gap-1">
-          <label hlmFieldLabel for="ev-mobile" class="text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <label
+            hlmFieldLabel
+            for="ev-mobile"
+            class="text-xs font-semibold uppercase tracking-wide text-slate-600"
+          >
             Teléfono Celular *
           </label>
           <app-phone-number-picker inputId="ev-mobile" formControlName="mobilePhone" />
           @if (showError(step1Form.controls.mobilePhone)) {
             <hlm-field-error class="text-xs">
               @if (step1Form.controls.mobilePhone.hasError('invalidIntlPhone')) {
-                Ingresa un número de teléfono internacional válido (solo dígitos, entre 7 y 15 en total).
+                Ingresa un número de teléfono internacional válido (solo dígitos, entre 7 y 15 en
+                total).
               } @else {
-                Ingresa un teléfono válido (en +58 operadoras 0412/0414/0416/0422/0424/0426 o código de área 02xx).
+                Ingresa un teléfono válido (en +58 operadoras 0412/0414/0416/0422/0424/0426 o código
+                de área 02xx).
               }
             </hlm-field-error>
           }
         </div>
 
         <div>
-          <label for="ev-home-phone" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <label
+            for="ev-home-phone"
+            class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+          >
             Teléfono Habitación (Opcional)
           </label>
           <input
@@ -282,14 +336,15 @@
             class="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0F766E] focus:outline-none"
           />
           @if (showError(step1Form.controls.homePhone)) {
-            <p class="mt-1 text-xs font-medium text-rose-700">
-              Formato nacional 02XX-XXXXXXX.
-            </p>
+            <p class="mt-1 text-xs font-medium text-rose-700">Formato nacional 02XX-XXXXXXX.</p>
           }
         </div>
 
         <div class="sm:col-span-2">
-          <label for="ev-addr" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <label
+            for="ev-addr"
+            class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+          >
             Dirección de Habitación *
           </label>
           <input
@@ -300,14 +355,15 @@
             class="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0F766E] focus:outline-none"
           />
           @if (showError(step1Form.controls.address)) {
-            <p class="mt-1 text-xs font-medium text-rose-700">
-              Requerida (mínimo 5 caracteres).
-            </p>
+            <p class="mt-1 text-xs font-medium text-rose-700">Requerida (mínimo 5 caracteres).</p>
           }
         </div>
 
         <div>
-          <label for="ev-email" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <label
+            for="ev-email"
+            class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+          >
             E-mail (Opcional)
           </label>
           <input
@@ -325,7 +381,11 @@
         </div>
 
         <div hlmField class="gap-1.5 sm:col-span-2 lg:col-span-3">
-          <label hlmFieldLabel for="ev-ref" class="text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <label
+            hlmFieldLabel
+            for="ev-ref"
+            class="text-xs font-semibold uppercase tracking-wide text-slate-600"
+          >
             Referido por (Opcional)
           </label>
           <app-referral-combobox inputId="ev-ref" formControlName="referredBy" />
@@ -343,7 +403,11 @@
       <h2 class="text-lg font-bold text-slate-900">2. Subjetivo (Motivo y Anamnesis)</h2>
 
       <div hlmField class="gap-1.5">
-        <label hlmFieldLabel for="ev-dx" class="text-xs font-semibold uppercase tracking-wide text-slate-600">
+        <label
+          hlmFieldLabel
+          for="ev-dx"
+          class="text-xs font-semibold uppercase tracking-wide text-slate-600"
+        >
           DX Médico / Motivo de Consulta *
         </label>
         <app-diagnosis-selector
@@ -353,9 +417,7 @@
           (optionAdded)="catalogService.addDiagnosis($event)"
         />
         @if (showError(step2Form.controls.medicalDiagnosis)) {
-          <hlm-field-error class="text-xs">
-            Requerido (mínimo 5 caracteres).
-          </hlm-field-error>
+          <hlm-field-error class="text-xs"> Requerido (mínimo 5 caracteres). </hlm-field-error>
         }
       </div>
 
@@ -385,7 +447,8 @@
           ></textarea>
           @if (showError(step2Form.controls.personalHistoryNotes)) {
             <hlm-field-error class="text-xs">
-              Debes especificar los detalles para Alergias, Cirugías previas o Marcapasos / Implantes.
+              Debes especificar los detalles para Alergias, Cirugías previas o Marcapasos /
+              Implantes.
             </hlm-field-error>
           }
         }
@@ -417,7 +480,11 @@
 
       <!-- Anamnesis -->
       <div hlmField class="gap-1.5">
-        <label hlmFieldLabel for="ev-anam" class="text-xs font-semibold uppercase tracking-wide text-slate-600">
+        <label
+          hlmFieldLabel
+          for="ev-anam"
+          class="text-xs font-semibold uppercase tracking-wide text-slate-600"
+        >
           Anamnesis *
         </label>
         <textarea
@@ -429,9 +496,7 @@
           class="min-h-28 w-full rounded-xl border-slate-300 bg-white px-3 py-2 text-sm focus-visible:border-[#0F766E] focus-visible:ring-[#0F766E]/20"
         ></textarea>
         @if (showError(step2Form.controls.anamnesis)) {
-          <hlm-field-error class="text-xs">
-            Requerida (mínimo 15 caracteres).
-          </hlm-field-error>
+          <hlm-field-error class="text-xs"> Requerida (mínimo 15 caracteres). </hlm-field-error>
         }
       </div>
     </section>
@@ -443,14 +508,9 @@
       <!-- Izquierda (Tablet/Desktop): Silueta SVG fija -->
       <div class="md:sticky md:top-4 md:col-span-5">
         <app-body-map-svg
-          [selectedZones]="affectedZones()"
+          [selectedZones]="step3Form.controls.affectedZones.value"
           (toggleZone)="toggleAffectedZone($event)"
         />
-        @if (step3Attempted() && affectedZones().length === 0) {
-          <p role="alert" class="mt-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
-            Debes marcar al menos 1 zona afectada en el mapa corporal.
-          </p>
-        }
       </div>
 
       <!-- Derecha: Semiología del Dolor -->
@@ -461,14 +521,14 @@
         <h2 class="text-lg font-bold text-slate-900">3. Semiología del Dolor</h2>
 
         <!-- EVA 0-10 -->
-        <div class="space-y-2">
+        <div hlmField class="gap-2">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-bold uppercase tracking-wide text-slate-600">
+            <span hlmFieldLabel class="text-xs font-bold uppercase tracking-wide text-slate-600">
               Intensidad (Escala EVA 0–10) *
             </span>
-            @if (evaIntensity() !== null) {
+            @if (step3Form.controls.evaIntensity.value !== null) {
               <span class="text-xs font-bold text-slate-900">
-                Seleccionado: {{ evaIntensity() }} / 10
+                Seleccionado: {{ step3Form.controls.evaIntensity.value }} / 10
               </span>
             }
           </div>
@@ -476,33 +536,36 @@
             @for (n of evaScale; track n) {
               <button
                 type="button"
-                (click)="evaIntensity.set(n)"
-                [class]="evaButtonClass(n, evaIntensity() === n)"
+                (click)="setEvaIntensity(n)"
+                [class]="evaButtonClass(n, step3Form.controls.evaIntensity.value === n)"
                 class="min-h-11 rounded-xl border text-sm font-bold transition-all"
               >
                 {{ n }}
               </button>
             }
           </div>
-          @if (step3Attempted() && evaIntensity() === null) {
-            <p class="text-xs font-medium text-rose-700">
+          @if (showError(step3Form.controls.evaIntensity)) {
+            <hlm-field-error class="text-xs">
               Selecciona un valor en la escala EVA (0–10).
-            </p>
+            </hlm-field-error>
           }
         </div>
 
         <!-- Profundidad y Fase -->
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <div hlmField class="gap-1.5">
+            <span
+              hlmFieldLabel
+              class="text-xs font-semibold uppercase tracking-wide text-slate-600"
+            >
               Profundidad
             </span>
             <div class="grid grid-cols-2 gap-1.5">
               @for (d of ['Superficial', 'Profundo']; track d) {
                 <button
                   type="button"
-                  (click)="painDepth.set($any(d))"
-                  [class]="chipClass(painDepth() === d)"
+                  (click)="togglePainDepth($any(d))"
+                  [class]="chipClass(step3Form.controls.painDepth.value === d)"
                   class="min-h-11 rounded-xl border px-3 py-2 text-xs font-semibold"
                 >
                   {{ d }}
@@ -511,16 +574,19 @@
             </div>
           </div>
 
-          <div>
-            <span class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <div hlmField class="gap-1.5">
+            <span
+              hlmFieldLabel
+              class="text-xs font-semibold uppercase tracking-wide text-slate-600"
+            >
               Fase del Dolor
             </span>
             <div class="grid grid-cols-2 gap-1.5">
               @for (ph of ['Aguda', 'Crónica']; track ph) {
                 <button
                   type="button"
-                  (click)="painPhase.set($any(ph))"
-                  [class]="chipClass(painPhase() === ph)"
+                  (click)="togglePainPhase($any(ph))"
+                  [class]="chipClass(step3Form.controls.painPhase.value === ph)"
                   class="min-h-11 rounded-xl border px-3 py-2 text-xs font-semibold"
                 >
                   {{ ph }}
@@ -531,16 +597,16 @@
         </div>
 
         <!-- Tipo de Dolor -->
-        <div class="space-y-1.5">
-          <span class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+        <div hlmField class="gap-1.5">
+          <span hlmFieldLabel class="text-xs font-semibold uppercase tracking-wide text-slate-600">
             Tipo de Dolor
           </span>
           <div class="flex flex-wrap gap-1.5">
             @for (t of painTypeChips; track t) {
               <button
                 type="button"
-                (click)="toggleSignalChip(painTypes, t)"
-                [class]="chipClass(painTypes().includes(t))"
+                (click)="toggleArrayControlChip(step3Form.controls.painTypes, t)"
+                [class]="chipClass(step3Form.controls.painTypes.value.includes(t))"
                 class="min-h-11 rounded-xl border px-3 py-1.5 text-xs font-semibold"
               >
                 {{ t }}
@@ -550,16 +616,16 @@
         </div>
 
         <!-- Sensaciones Anómalas -->
-        <div class="space-y-1.5">
-          <span class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+        <div hlmField class="gap-1.5">
+          <span hlmFieldLabel class="text-xs font-semibold uppercase tracking-wide text-slate-600">
             Sensaciones Anómalas
           </span>
           <div class="flex flex-wrap gap-1.5">
             @for (s of anomalousChips; track s) {
               <button
                 type="button"
-                (click)="toggleSignalChip(anomalousSensations, s)"
-                [class]="chipClass(anomalousSensations().includes(s))"
+                (click)="toggleAnomalousSensation(s)"
+                [class]="chipClass(step3Form.controls.anomalousSensations.value.includes(s))"
                 class="min-h-11 rounded-xl border px-3 py-1.5 text-xs font-semibold"
               >
                 {{ s }}
@@ -569,16 +635,16 @@
         </div>
 
         <!-- Comportamiento -->
-        <div class="space-y-1.5">
-          <span class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+        <div hlmField class="gap-1.5">
+          <span hlmFieldLabel class="text-xs font-semibold uppercase tracking-wide text-slate-600">
             Comportamiento del Dolor
           </span>
           <div class="flex flex-wrap gap-1.5">
             @for (b of painBehaviorChips; track b) {
               <button
                 type="button"
-                (click)="toggleSignalChip(painBehaviorTags, b)"
-                [class]="chipClass(painBehaviorTags().includes(b))"
+                (click)="toggleArrayControlChip(step3Form.controls.painBehaviorTags, b)"
+                [class]="chipClass(step3Form.controls.painBehaviorTags.value.includes(b))"
                 class="min-h-11 rounded-xl border px-3 py-1.5 text-xs font-semibold"
               >
                 {{ b }}
@@ -586,130 +652,97 @@
             }
           </div>
           <input
+            hlmInput
             type="text"
             formControlName="painBehaviorNotes"
             placeholder="Notas cortas de comportamiento (ej. empeora al final de la tarde)"
             aria-label="Notas de comportamiento del dolor"
-            class="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:border-[#0F766E] focus:outline-none"
+            class="min-h-11 w-full rounded-xl border-slate-300 bg-white px-3 py-2 text-xs focus-visible:border-[#0F766E] focus-visible:ring-[#0F766E]/20"
           />
         </div>
 
         <!-- Noche / Sueño -->
-        <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-slate-800">
+        <div hlmField class="gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <span hlmFieldLabel class="text-xs font-semibold text-slate-800">
               Noche / Sueño: ¿Interrumpe el sueño?
             </span>
             <div class="flex gap-1.5">
               <button
                 type="button"
-                (click)="interruptsSleep.set(false)"
-                [class]="chipClass(!interruptsSleep())"
+                (click)="setInterruptsSleep(false)"
+                [class]="chipClass(!step3Form.controls.interruptsSleep.value)"
                 class="min-h-11 rounded-lg border px-3 py-1 text-xs font-semibold"
               >
                 No
               </button>
               <button
                 type="button"
-                (click)="interruptsSleep.set(true)"
-                [class]="chipClass(interruptsSleep())"
+                (click)="setInterruptsSleep(true)"
+                [class]="chipClass(step3Form.controls.interruptsSleep.value)"
                 class="min-h-11 rounded-lg border px-3 py-1 text-xs font-semibold"
               >
                 Sí
               </button>
             </div>
           </div>
-          @if (interruptsSleep()) {
+          @if (step3Form.controls.interruptsSleep.value) {
             <input
+              hlmInput
               type="text"
               formControlName="sleepNotes"
-              placeholder="Especifica en qué postura o momento despierta al paciente *"
-              class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:border-[#0F766E] focus:outline-none"
+              placeholder="Especifica en qué postura o momento despierta al paciente (opcional)"
+              class="min-h-11 w-full rounded-xl border-slate-300 bg-white px-3 py-2 text-xs focus-visible:border-[#0F766E] focus-visible:ring-[#0F766E]/20"
             />
-            @if (step3Attempted() && !step3Form.controls.sleepNotes.value.trim()) {
-              <p class="text-xs font-medium text-rose-700">
-                Especifica cómo interrumpe el sueño.
-              </p>
-            }
           }
         </div>
 
         <!-- Agravantes y Mitigantes -->
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div class="space-y-1.5">
-            <span class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <div hlmField class="gap-1.5">
+            <span
+              hlmFieldLabel
+              class="text-xs font-semibold uppercase tracking-wide text-slate-600"
+            >
               Agravantes
             </span>
-            <div class="flex flex-wrap gap-1.5">
-              @for (ag of aggravatingChips; track ag) {
-                <button
-                  type="button"
-                  (click)="toggleSignalChip(aggravatingFactors, ag)"
-                  [class]="chipClass(aggravatingFactors().includes(ag))"
-                  class="min-h-11 rounded-xl border px-2.5 py-1.5 text-xs font-semibold"
-                >
-                  {{ ag }}
-                </button>
-              }
-            </div>
-            <input
-              type="text"
-              formControlName="aggravatingNotes"
-              placeholder="Otro agravante..."
-              aria-label="Otro agravante"
-              class="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs focus:border-[#0F766E] focus:outline-none"
+            <app-hybrid-tag-selector
+              formControlName="aggravatingFactors"
+              [frequentOptions]="catalogService.aggravatingFrequent()"
+              [catalogOptions]="catalogService.aggravatingCatalog()"
+              [noneOption]="null"
+              placeholder="Buscar o agregar agravante..."
             />
           </div>
 
-          <div class="space-y-1.5">
-            <span class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <div hlmField class="gap-1.5">
+            <span
+              hlmFieldLabel
+              class="text-xs font-semibold uppercase tracking-wide text-slate-600"
+            >
               Mitigantes
             </span>
-            <div class="flex flex-wrap gap-1.5">
-              @for (mt of mitigatingChips; track mt) {
-                <button
-                  type="button"
-                  (click)="toggleSignalChip(mitigatingFactors, mt)"
-                  [class]="chipClass(mitigatingFactors().includes(mt))"
-                  class="min-h-11 rounded-xl border px-2.5 py-1.5 text-xs font-semibold"
-                >
-                  {{ mt }}
-                </button>
-              }
-            </div>
-            <input
-              type="text"
-              formControlName="mitigatingNotes"
-              placeholder="Otro mitigante..."
-              aria-label="Otro mitigante"
-              class="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs focus:border-[#0F766E] focus:outline-none"
+            <app-hybrid-tag-selector
+              formControlName="mitigatingFactors"
+              [frequentOptions]="catalogService.mitigatingFrequent()"
+              [catalogOptions]="catalogService.mitigatingCatalog()"
+              [noneOption]="null"
+              placeholder="Buscar o agregar mitigante..."
             />
           </div>
         </div>
 
         <!-- Limitaciones Funcionales -->
-        <div class="space-y-1.5">
-          <span class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+        <div hlmField class="gap-1.5">
+          <span hlmFieldLabel class="text-xs font-semibold uppercase tracking-wide text-slate-600">
             Limitaciones Funcionales
           </span>
-          <div class="flex flex-wrap gap-1.5">
-            @for (lim of limitationChips; track lim) {
-              <button
-                type="button"
-                (click)="toggleSignalChip(functionalLimitations, lim)"
-                [class]="chipClass(functionalLimitations().includes(lim))"
-                class="min-h-11 rounded-xl border px-3 py-1.5 text-xs font-semibold"
-              >
-                {{ lim }}
-              </button>
-            }
-          </div>
-          <input
-            type="text"
-            formControlName="functionalLimitationsNotes"
-            placeholder="Detalle funcional adicional..."
-            aria-label="Detalle de limitaciones funcionales"
-            class="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:border-[#0F766E] focus:outline-none"
+          <app-hybrid-tag-selector
+            formControlName="functionalLimitations"
+            [frequentOptions]="catalogService.functionalLimitationFrequent()"
+            [catalogOptions]="catalogService.functionalLimitationCatalog()"
+            noneOption="Ninguna"
+            placeholder="Buscar o agregar limitación funcional..."
           />
         </div>
       </section>
@@ -722,10 +755,10 @@
       [formGroup]="step4Form"
       class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-6"
     >
-      <div class="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <h2 class="text-lg font-bold text-slate-900">
-          4. Objetivo, Evaluación Funcional y Plan
-        </h2>
+      <div
+        class="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <h2 class="text-lg font-bold text-slate-900">4. Objetivo y Examen Físico</h2>
         <button
           type="button"
           (click)="autocompleteNormalFindings()"
@@ -735,403 +768,472 @@
         </button>
       </div>
 
-      <!-- Paraclínicos -->
-      <div class="space-y-2">
-        <span class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+      <!-- Estudios Paraclínicos -->
+      <div hlmField class="gap-2">
+        <span hlmFieldLabel class="text-xs font-semibold uppercase tracking-wide text-slate-600">
           Pruebas / Estudios Paraclínicos
         </span>
-        <div class="flex flex-wrap gap-1.5">
-          @for (p of paraclinicalChips; track p) {
-            <button
-              type="button"
-              (click)="toggleSignalChip(paraclinicalTags, p)"
-              [class]="chipClass(paraclinicalTags().includes(p))"
-              class="min-h-11 rounded-xl border px-3 py-1.5 text-xs font-semibold"
-            >
-              {{ p }}
-            </button>
-          }
-        </div>
-        <input
-          type="text"
-          formControlName="paraclinicalNotes"
-          placeholder="Descripción de hallazgos relevantes en estudios..."
-          aria-label="Hallazgos paraclínicos"
-          class="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0F766E] focus:outline-none"
+        <app-hybrid-tag-selector
+          formControlName="paraclinicalTags"
+          [frequentOptions]="catalogService.paraclinicalFrequent()"
+          [catalogOptions]="catalogService.paraclinicalCatalog()"
+          noneOption="No aporta"
+          placeholder="Buscar o agregar estudio paraclínico..."
         />
+        @if (!hideParaclinicalNotes()) {
+          <input
+            hlmInput
+            type="text"
+            formControlName="paraclinicalNotes"
+            placeholder="Descripción de hallazgos relevantes en estudios (opcional)..."
+            aria-label="Hallazgos paraclínicos"
+            class="min-h-11 w-full rounded-xl border-slate-300 bg-white px-3 py-2 text-sm focus-visible:border-[#0F766E] focus-visible:ring-[#0F766E]/20"
+          />
+        }
       </div>
 
       <!-- Marcha y Postura -->
-      <div class="space-y-2">
-        <span class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+      <div hlmField class="gap-2">
+        <span hlmFieldLabel class="text-xs font-semibold uppercase tracking-wide text-slate-600">
           Marcha y Postura
         </span>
-        <div class="flex flex-wrap gap-1.5">
-          @for (gp of gaitPostureChips; track gp) {
-            <button
-              type="button"
-              (click)="toggleSignalChip(gaitPostureTags, gp)"
-              [class]="chipClass(gaitPostureTags().includes(gp))"
-              class="min-h-11 rounded-xl border px-3 py-1.5 text-xs font-semibold"
-            >
-              {{ gp }}
-            </button>
-          }
-        </div>
-        <input
-          type="text"
-          formControlName="gaitPostureNotes"
-          placeholder="Observaciones de postura o marcha..."
-          aria-label="Notas de marcha y postura"
-          class="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0F766E] focus:outline-none"
+        <app-hybrid-tag-selector
+          formControlName="gaitPostureTags"
+          [frequentOptions]="catalogService.gaitPostureFrequent()"
+          [catalogOptions]="catalogService.gaitPostureCatalog()"
+          noneOption="Sin alteraciones"
+          placeholder="Buscar o agregar hallazgo postural o de marcha..."
         />
+        @if (!hideGaitPostureNotes()) {
+          <input
+            hlmInput
+            type="text"
+            formControlName="gaitPostureNotes"
+            placeholder="Observaciones de postura o marcha (opcional)..."
+            aria-label="Notas de marcha y postura"
+            class="min-h-11 w-full rounded-xl border-slate-300 bg-white px-3 py-2 text-sm focus-visible:border-[#0F766E] focus-visible:ring-[#0F766E]/20"
+          />
+        }
       </div>
 
-      <!-- Sugerencia contextual desde Mapa Corporal (Paso 3) -->
-      @if (zonePresets(); as preset) {
-        <div class="flex flex-col gap-2 rounded-xl border border-teal-200 bg-teal-50/70 p-3.5 sm:flex-row sm:items-center sm:justify-between">
-          <div class="text-xs text-slate-700">
-            <strong class="text-[#0F766E]">Sugerencia para {{ preset.label }}:</strong>
-            precargar {{ preset.movements.length }} movimientos AMA y {{ preset.tests.length }} pruebas especiales.
-          </div>
-          <button
-            type="button"
-            (click)="applyZonePresets(preset)"
-            class="min-h-11 shrink-0 rounded-xl bg-[#0F766E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800"
-          >
-            Cargar sugerencias
-          </button>
-        </div>
-      }
-
-      <!-- Lista Dinámica AMA y Daniels -->
-      <datalist id="ama-catalog-list">
-        @for (m of catalogService.amaMovements(); track m) {
-          <option [value]="m"></option>
-        }
-      </datalist>
-      <datalist id="special-tests-catalog-list">
-        @for (t of catalogService.specialTests(); track t) {
-          <option [value]="t"></option>
-        }
-      </datalist>
-
-      <div class="space-y-3">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold uppercase tracking-wide text-slate-600">
+      <!-- Valoración del Movimiento, AMA y Daniels -->
+      <div class="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
+        <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <span class="text-xs font-bold uppercase tracking-wide text-slate-700">
             Valoración del Movimiento, AMA (°) y Fuerza (Daniels 0–5)
           </span>
+          <div class="flex flex-wrap gap-1.5" role="group" aria-label="Estado de rangos y fuerza">
+            <button
+              type="button"
+              (click)="setAmaConserved(true)"
+              [class]="chipClass(step4Form.controls.amaConserved.value)"
+              class="min-h-11 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors"
+            >
+              Rangos y fuerza conservados
+            </button>
+            <button
+              type="button"
+              (click)="setAmaConserved(false)"
+              [class]="chipClass(!step4Form.controls.amaConserved.value)"
+              class="min-h-11 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors"
+            >
+              Registrar limitación
+            </button>
+          </div>
+        </div>
+
+        @if (!step4Form.controls.amaConserved.value) {
+          @if (zonePresets(); as preset) {
+            <div
+              class="flex flex-col gap-2 rounded-xl border border-teal-200 bg-teal-50/70 p-3 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div class="text-xs text-slate-700">
+                <strong class="text-[#0F766E]">Sugerencia para {{ preset.label }}:</strong>
+                precargar {{ preset.movements.length }} movimientos principales de la zona marcada
+                en el Paso 3.
+              </div>
+              <button
+                type="button"
+                (click)="applyZonePresets(preset)"
+                class="min-h-11 shrink-0 rounded-xl bg-[#0F766E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+              >
+                Precargar movimientos
+              </button>
+            </div>
+          }
+
+          <div formArrayName="amaMeasurements" class="space-y-2.5">
+            @for (row of amaArray.controls; track $index) {
+              <div
+                [formGroupName]="$index"
+                class="grid grid-cols-1 gap-2.5 rounded-xl border border-slate-200 bg-white p-3 md:grid-cols-12 md:items-end"
+              >
+                <div class="md:col-span-4 space-y-1">
+                  <span class="block text-[10px] font-bold uppercase text-slate-500">
+                    Articulación / Movimiento *
+                  </span>
+                  <app-catalog-combobox
+                    formControlName="joint"
+                    [options]="catalogService.amaMovements()"
+                    placeholder="Seleccionar movimiento..."
+                    searchPlaceholder="Buscar o agregar movimiento..."
+                    (optionAdded)="catalogService.addAmaMovement($event)"
+                  />
+                </div>
+                <div class="grid grid-cols-2 gap-2 md:col-span-4">
+                  <div>
+                    <label class="mb-1 block text-[10px] font-bold uppercase text-slate-500">
+                      AMA Activo (°)
+                    </label>
+                    <input
+                      hlmInput
+                      type="number"
+                      min="0"
+                      max="360"
+                      formControlName="activeRom"
+                      class="min-h-11 w-full rounded-lg border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label class="mb-1 block text-[10px] font-bold uppercase text-slate-500">
+                      AMA Pasivo (°)
+                    </label>
+                    <input
+                      hlmInput
+                      type="number"
+                      min="0"
+                      max="360"
+                      formControlName="passiveRom"
+                      class="min-h-11 w-full rounded-lg border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2 md:col-span-3">
+                  <div>
+                    <label class="mb-1 block text-[10px] font-bold uppercase text-slate-500">
+                      Daniels (0-5)
+                    </label>
+                    <select
+                      formControlName="danielsStrength"
+                      class="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs focus:border-[#0F766E] focus:outline-none"
+                    >
+                      @for (g of danielsGrades; track g) {
+                        <option [ngValue]="g">{{ g }}/5</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="flex flex-col justify-end">
+                    <button
+                      type="button"
+                      (click)="
+                        row.controls.painOnMovement.setValue(!row.controls.painOnMovement.value)
+                      "
+                      [class]="
+                        row.controls.painOnMovement.value
+                          ? 'border-rose-300 bg-rose-50 text-rose-800'
+                          : 'border-slate-200 bg-white text-slate-600'
+                      "
+                      class="min-h-11 rounded-lg border px-2 py-1.5 text-xs font-semibold"
+                    >
+                      Dolor: {{ row.controls.painOnMovement.value ? 'Sí' : 'No' }}
+                    </button>
+                  </div>
+                </div>
+                <div class="flex justify-end md:col-span-1">
+                  <button
+                    type="button"
+                    (click)="amaArray.removeAt($index)"
+                    class="min-h-11 rounded-lg px-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                    aria-label="Eliminar valoración"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+
           <button
             type="button"
             (click)="addAmaRow()"
-            class="min-h-11 rounded-xl border border-[#0F766E] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F766E] hover:bg-teal-50"
+            class="min-h-11 rounded-xl border border-[#0F766E] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F766E] hover:bg-teal-50"
           >
             + Agregar Valoración
           </button>
-        </div>
-
-        <div formArrayName="amaMeasurements" class="space-y-2.5">
-          @for (row of amaArray.controls; track $index) {
-            <div
-              [formGroupName]="$index"
-              class="grid grid-cols-1 gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 md:grid-cols-12 md:items-center"
-            >
-              <div class="md:col-span-4 space-y-1">
-                <label class="mb-1 block text-[10px] font-bold uppercase text-slate-500 md:hidden">
-                  Articulación / Movimiento *
-                </label>
-                <input
-                  type="text"
-                  list="ama-catalog-list"
-                  formControlName="joint"
-                  placeholder="Ej. Flexión Hombro Der."
-                  class="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                />
-                @if (!catalogService.hasAmaMovement(row.controls.joint.value)) {
-                  <button
-                    type="button"
-                    (click)="catalogService.addAmaMovement(row.controls.joint.value)"
-                    class="text-[11px] font-semibold text-[#0F766E] hover:underline"
-                  >
-                    + Guardar "{{ row.controls.joint.value }}" en catálogo
-                  </button>
-                }
-              </div>
-              <div class="grid grid-cols-2 gap-2 md:col-span-4">
-                <div>
-                  <label class="mb-1 block text-[10px] font-bold uppercase text-slate-500">
-                    AMA Activo (°)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="360"
-                    formControlName="activeRom"
-                    class="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs"
-                  />
-                </div>
-                <div>
-                  <label class="mb-1 block text-[10px] font-bold uppercase text-slate-500">
-                    AMA Pasivo (°)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="360"
-                    formControlName="passiveRom"
-                    class="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs"
-                  />
-                </div>
-              </div>
-              <div class="grid grid-cols-2 gap-2 md:col-span-3">
-                <div>
-                  <label class="mb-1 block text-[10px] font-bold uppercase text-slate-500">
-                    Daniels (0-5)
-                  </label>
-                  <select
-                    formControlName="danielsStrength"
-                    class="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs"
-                  >
-                    @for (g of danielsGrades; track g) {
-                      <option [ngValue]="g">{{ g }}/5</option>
-                    }
-                  </select>
-                </div>
-                <div class="flex flex-col justify-end">
-                  <button
-                    type="button"
-                    (click)="row.controls.painOnMovement.setValue(!row.controls.painOnMovement.value)"
-                    [class]="
-                      row.controls.painOnMovement.value
-                        ? 'border-rose-300 bg-rose-50 text-rose-800'
-                        : 'border-slate-200 bg-white text-slate-600'
-                    "
-                    class="min-h-11 rounded-lg border px-2 py-1.5 text-xs font-semibold"
-                  >
-                    Dolor: {{ row.controls.painOnMovement.value ? 'Sí' : 'No' }}
-                  </button>
-                </div>
-              </div>
-              <div class="flex justify-end md:col-span-1">
-                <button
-                  type="button"
-                  (click)="amaArray.removeAt($index)"
-                  class="min-h-11 rounded-lg px-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
-                  aria-label="Eliminar valoración"
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-          }
-        </div>
+        }
       </div>
 
       <!-- Palpación -->
-      <div>
-        <label for="ev-palp" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+      <div hlmField class="gap-2">
+        <span hlmFieldLabel class="text-xs font-semibold uppercase tracking-wide text-slate-600">
           Palpación
-        </label>
-        <textarea
-          id="ev-palp"
-          rows="2"
-          formControlName="palpationNotes"
-          placeholder="Contracturas, puntos gatillo miofasciales, temperatura o edema..."
-          class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0F766E] focus:outline-none"
-        ></textarea>
+        </span>
+        <app-hybrid-tag-selector
+          formControlName="palpationTags"
+          [frequentOptions]="catalogService.palpationFrequent()"
+          [catalogOptions]="catalogService.palpationCatalog()"
+          noneOption="Sin hallazgos"
+          placeholder="Buscar o agregar hallazgo a la palpación..."
+        />
+        @if (!hidePalpationNotes()) {
+          <input
+            hlmInput
+            type="text"
+            formControlName="palpationNotes"
+            placeholder="Localización anatómica o notas cortas (opcional)..."
+            aria-label="Notas de palpación"
+            class="min-h-11 w-full rounded-xl border-slate-300 bg-white px-3 py-2 text-sm focus-visible:border-[#0F766E] focus-visible:ring-[#0F766E]/20"
+          />
+        }
       </div>
 
-      <!-- Pruebas Especiales -->
+      <!-- Test Muscular y Pruebas Especiales -->
       <div class="space-y-3">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold uppercase tracking-wide text-slate-600">
-            Pruebas Especiales
-          </span>
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-bold uppercase tracking-wide text-slate-700">
+              Test Muscular y Pruebas Especiales
+            </span>
+            <div
+              class="flex items-center gap-1"
+              role="group"
+              aria-label="Selector de batería ortopédica"
+            >
+              <button
+                type="button"
+                (click)="selectTestBattery('general')"
+                [class]="chipClass(activeTestBattery() === 'general')"
+                class="min-h-9 rounded-lg border px-3 py-1 text-xs font-semibold transition-colors"
+              >
+                General
+              </button>
+              <button
+                type="button"
+                (click)="selectTestBattery('hombro')"
+                [class]="chipClass(activeTestBattery() === 'hombro')"
+                class="min-h-9 rounded-lg border px-3 py-1 text-xs font-semibold transition-colors"
+              >
+                Hombro
+              </button>
+            </div>
+          </div>
+
           <button
             type="button"
             (click)="addSpecialTestRow()"
-            class="min-h-11 rounded-xl border border-[#0F766E] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F766E] hover:bg-teal-50"
+            class="min-h-11 shrink-0 rounded-xl border border-[#0F766E] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F766E] hover:bg-teal-50"
           >
-            + Agregar Prueba
+            + Agregar Prueba Libre
           </button>
         </div>
 
+        @if (activeTestBattery() === 'hombro') {
+          <app-shoulder-tests-battery
+            [results]="shoulderTestResults()"
+            (toggleResult)="onToggleShoulderTest($event)"
+          />
+        }
+
         <div formArrayName="specialTests" class="space-y-2">
           @for (testRow of specialTestsArray.controls; track $index) {
-            <div
-              [formGroupName]="$index"
-              class="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:flex-row sm:items-center"
-            >
-              <div class="flex-1 space-y-1">
-                <input
-                  type="text"
-                  list="special-tests-catalog-list"
-                  formControlName="name"
-                  placeholder="Nombre de la prueba (ej. Neer, Lachman, Lasègue) *"
-                  class="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
-                />
-                @if (!catalogService.hasSpecialTest(testRow.controls.name.value)) {
+            @if (!isShoulderBatteryTest(testRow.controls.name.value)) {
+              <div
+                [formGroupName]="$index"
+                class="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:flex-row sm:items-center"
+              >
+                <div class="flex-1">
+                  <app-catalog-combobox
+                    formControlName="name"
+                    [options]="catalogService.specialTests()"
+                    placeholder="Seleccionar o escribir prueba especial..."
+                    searchPlaceholder="Buscar prueba (Neer, Lachman, Lasègue)..."
+                    (optionAdded)="catalogService.addSpecialTest($event)"
+                  />
+                </div>
+                <div class="flex gap-1.5">
                   <button
                     type="button"
-                    (click)="catalogService.addSpecialTest(testRow.controls.name.value)"
-                    class="text-[11px] font-semibold text-[#0F766E] hover:underline"
+                    (click)="testRow.controls.result.setValue('Positivo (+)')"
+                    [class]="
+                      testRow.controls.result.value === 'Positivo (+)'
+                        ? 'border-rose-600 bg-rose-600 text-white'
+                        : 'border-slate-200 bg-white text-slate-700'
+                    "
+                    class="min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold"
                   >
-                    + Guardar "{{ testRow.controls.name.value }}" en catálogo
+                    Positivo (+)
                   </button>
-                }
+                  <button
+                    type="button"
+                    (click)="testRow.controls.result.setValue('Negativo (-)')"
+                    [class]="
+                      testRow.controls.result.value === 'Negativo (-)'
+                        ? 'border-emerald-600 bg-emerald-600 text-white'
+                        : 'border-slate-200 bg-white text-slate-700'
+                    "
+                    class="min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold"
+                  >
+                    Negativo (-)
+                  </button>
+                  <button
+                    type="button"
+                    (click)="specialTestsArray.removeAt($index)"
+                    class="min-h-11 rounded-lg px-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                    aria-label="Eliminar prueba especial"
+                  >
+                    ✕
+                  </button>
+                </div>
               </div>
-              <div class="flex gap-1.5">
-                <button
-                  type="button"
-                  (click)="testRow.controls.result.setValue('Positivo (+)')"
-                  [class]="
-                    testRow.controls.result.value === 'Positivo (+)'
-                      ? 'border-rose-600 bg-rose-600 text-white'
-                      : 'border-slate-200 bg-white text-slate-700'
-                  "
-                  class="min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold"
-                >
-                  Positivo (+)
-                </button>
-                <button
-                  type="button"
-                  (click)="testRow.controls.result.setValue('Negativo (-)')"
-                  [class]="
-                    testRow.controls.result.value === 'Negativo (-)'
-                      ? 'border-emerald-600 bg-emerald-600 text-white'
-                      : 'border-slate-200 bg-white text-slate-700'
-                  "
-                  class="min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold"
-                >
-                  Negativo (-)
-                </button>
-                <button
-                  type="button"
-                  (click)="specialTestsArray.removeAt($index)"
-                  class="min-h-11 rounded-lg px-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
-                  aria-label="Eliminar prueba especial"
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
+            }
           }
         </div>
       </div>
 
       <!-- Pruebas Neurológicas -->
-      <div class="space-y-2">
-        <span class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
+      <div hlmField class="gap-2">
+        <span hlmFieldLabel class="text-xs font-semibold uppercase tracking-wide text-slate-600">
           Pruebas Neurológicas
         </span>
+        <app-hybrid-tag-selector
+          formControlName="neurologicalTags"
+          [frequentOptions]="catalogService.neurologicalFrequent()"
+          [catalogOptions]="catalogService.neurologicalCatalog()"
+          noneOption="Conservadas / Sin déficit"
+          placeholder="Buscar o agregar hallazgo neurológico..."
+        />
+        @if (!hideNeurologicalNotes()) {
+          <input
+            hlmInput
+            type="text"
+            formControlName="neurologicalNotes"
+            placeholder="Notas neurológicas (dermatomas, miotomas, ROT)..."
+            aria-label="Notas neurológicas"
+            class="min-h-11 w-full rounded-xl border-slate-300 bg-white px-3 py-2 text-sm focus-visible:border-[#0F766E] focus-visible:ring-[#0F766E]/20"
+          />
+        }
+      </div>
+    </section>
+  }
+
+  <!-- PASO 5: Diagnóstico Funcional y Plan de Sala -->
+  @if (currentStep() === 5) {
+    <section
+      [formGroup]="step5Form"
+      class="space-y-5 rounded-2xl border border-teal-200 bg-white p-5 shadow-xs"
+    >
+      <div class="border-b border-slate-200 pb-3.5">
+        <h2 class="text-lg font-bold text-slate-900">5. Diagnóstico Funcional y Plan de Sala</h2>
+        <p class="mt-0.5 text-xs text-slate-500">
+          Define la conclusión fisioterapéutica, las terapias sugeridas y el número de sesiones del
+          plan.
+        </p>
+      </div>
+
+      <div hlmField class="gap-2">
+        <label
+          hlmFieldLabel
+          for="ev-func-dx"
+          class="text-xs font-semibold uppercase tracking-wide text-slate-700"
+        >
+          Diagnóstico Funcional Fisioterapéutico *
+        </label>
         <div class="flex flex-wrap gap-1.5">
-          @for (n of neurologicalChips; track n) {
+          @for (tpl of diagnosisTemplates; track tpl.label) {
             <button
               type="button"
-              (click)="toggleSignalChip(neurologicalTags, n)"
-              [class]="chipClass(neurologicalTags().includes(n))"
-              class="min-h-11 rounded-xl border px-3 py-1.5 text-xs font-semibold"
+              (click)="applyFunctionalTemplate(tpl.template)"
+              class="min-h-11 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[#0F766E] hover:bg-teal-50 hover:text-[#0F766E]"
             >
-              {{ n }}
+              Plantilla: {{ tpl.label }}
             </button>
           }
         </div>
-        <input
-          type="text"
-          formControlName="neurologicalNotes"
-          placeholder="Notas neurológicas (dermatomas, miotomas, ROT)..."
-          aria-label="Notas neurológicas"
-          class="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0F766E] focus:outline-none"
-        />
+        <textarea
+          hlmTextarea
+          id="ev-func-dx"
+          rows="3"
+          formControlName="functionalDiagnosis"
+          placeholder="Ej. Deficiencia de movilidad y fuerza en complejo articular de hombro derecho secundaria a tendinopatía del supraespinoso..."
+          class="min-h-24 w-full rounded-xl border-slate-300 bg-white px-3 py-2 text-sm focus-visible:border-[#0F766E] focus-visible:ring-[#0F766E]/20"
+        ></textarea>
+        @if (showError(step5Form.controls.functionalDiagnosis)) {
+          <hlm-field-error class="text-xs"> Requerido (mínimo 10 caracteres). </hlm-field-error>
+        }
       </div>
 
-      <!-- Diagnóstico Funcional y Plan -->
-      <div class="space-y-4 border-t border-slate-200 pt-4">
-        <div>
-          <label for="ev-func-dx" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Diagnóstico Funcional Fisioterapéutico *
-          </label>
-          <div class="mb-2 flex flex-wrap gap-1.5">
-            @for (tpl of diagnosisTemplates; track tpl.label) {
-              <button
-                type="button"
-                (click)="applyFunctionalTemplate(tpl.template)"
-                class="min-h-11 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[#0F766E] hover:bg-teal-50 hover:text-[#0F766E]"
-              >
-                Plantilla: {{ tpl.label }}
-              </button>
-            }
-          </div>
-          <textarea
-            id="ev-func-dx"
-            rows="3"
-            formControlName="functionalDiagnosis"
-            placeholder="Ej. Deficiencia de movilidad y fuerza en complejo articular de hombro derecho secundaria a tendinopatía del supraespinoso..."
-            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0F766E] focus:outline-none"
-          ></textarea>
-          @if (showError(step4Form.controls.functionalDiagnosis)) {
-            <p class="mt-1 text-xs font-medium text-rose-700">
-              Requerido (mínimo 10 caracteres).
-            </p>
+      <div hlmField class="gap-2">
+        <span hlmFieldLabel class="text-xs font-semibold uppercase tracking-wide text-slate-700">
+          Terapias Sugeridas para Sala * (mínimo 1)
+        </span>
+        <div class="flex flex-wrap gap-2">
+          @for (th of suggestedTherapiesList; track th.label) {
+            @let active = step5Form.controls.suggestedTherapies.value.includes(th.label);
+            <button
+              type="button"
+              (click)="toggleArrayControlChip(step5Form.controls.suggestedTherapies, th.label)"
+              [class]="chipClass(active)"
+              class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors"
+            >
+              <span>{{ th.label }}</span>
+              @if (th.isPlus) {
+                <span
+                  [class]="active ? 'bg-amber-300 text-amber-950' : 'bg-amber-100 text-amber-800'"
+                  class="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                >
+                  +Plus
+                </span>
+              }
+            </button>
           }
         </div>
+        @if (showError(step5Form.controls.suggestedTherapies)) {
+          <hlm-field-error class="text-xs">
+            Selecciona al menos 1 terapia sugerida.
+          </hlm-field-error>
+        }
+      </div>
 
-        <div class="space-y-2">
-          <span class="block text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Terapias Sugeridas para Sala * (mínimo 1)
-          </span>
-          <div class="flex flex-wrap gap-2">
-            @for (th of suggestedTherapiesList; track th.label) {
-              @let active = suggestedTherapies().includes(th.label);
-              <button
-                type="button"
-                (click)="toggleSignalChip(suggestedTherapies, th.label)"
-                [class]="chipClass(active)"
-                class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors"
-              >
-                <span>{{ th.label }}</span>
-                @if (th.isPlus) {
-                  <span
-                    [class]="active ? 'bg-amber-300 text-amber-950' : 'bg-amber-100 text-amber-800'"
-                    class="rounded px-1.5 py-0.5 text-[10px] font-bold"
-                  >
-                    +Plus
-                  </span>
-                }
-              </button>
-            }
-          </div>
-          @if (step4Attempted() && suggestedTherapies().length === 0) {
-            <p class="text-xs font-medium text-rose-700">
-              Selecciona al menos 1 terapia sugerida.
-            </p>
+      <div hlmField class="gap-2">
+        <label
+          hlmFieldLabel
+          for="ev-sessions"
+          class="text-xs font-semibold uppercase tracking-wide text-slate-700"
+        >
+          Sesiones Recomendadas (1–60) *
+        </label>
+        <div class="flex flex-wrap items-center gap-2">
+          @for (qty of sessionQuickOptions; track qty) {
+            <button
+              type="button"
+              (click)="setRecommendedSessions(qty)"
+              [class]="chipClass(step5Form.controls.recommendedSessions.value === qty)"
+              class="min-h-11 min-w-12 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors"
+            >
+              {{ qty }}
+            </button>
           }
-        </div>
-
-        <div class="max-w-xs">
-          <label for="ev-sessions" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Sesiones Recomendadas (1–60) *
-          </label>
           <input
+            hlmInput
             id="ev-sessions"
             type="number"
             min="1"
             max="60"
             formControlName="recommendedSessions"
-            class="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-[#0F766E] focus:border-[#0F766E] focus:outline-none"
+            class="min-h-11 w-28 rounded-xl border-slate-300 bg-white px-3 py-2 text-sm font-bold text-[#0F766E] focus-visible:border-[#0F766E] focus-visible:ring-[#0F766E]/20"
           />
-          @if (showError(step4Form.controls.recommendedSessions)) {
-            <p class="mt-1 text-xs font-medium text-rose-700">
-              Ingresa un número entre 1 y 60.
-            </p>
-          }
         </div>
+        @if (showError(step5Form.controls.recommendedSessions)) {
+          <hlm-field-error class="text-xs"> Ingresa un número entre 1 y 60. </hlm-field-error>
+        }
       </div>
     </section>
   }
 
   <!-- Barra de Navegación Inferior (Sticky en móvil, normal en tablet/desktop) -->
-  <div class="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-slate-200 bg-white/95 p-3 backdrop-blur-xs md:static md:rounded-2xl md:border md:p-4">
+  <div
+    class="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-slate-200 bg-white/95 p-3 backdrop-blur-xs md:static md:rounded-2xl md:border md:p-4"
+  >
     <button
       type="button"
       (click)="prevStep()"
@@ -1141,7 +1243,7 @@
       ← Anterior
     </button>
 
-    @if (currentStep() < 4) {
+    @if (currentStep() < 5) {
       <button
         type="button"
         (click)="nextStep()"
@@ -1165,7 +1267,9 @@
   <app-evaluation-summary-modal
     [record]="summary"
     [confirmMode]="true"
-    [confirmLabel]="initialRecord() ? 'Confirmar y Guardar Cambios' : 'Confirmar y Guardar Historia'"
+    [confirmLabel]="
+      initialRecord() ? 'Confirmar y Guardar Cambios' : 'Confirmar y Guardar Historia'
+    "
     (confirmed)="confirmAndSave(summary)"
     (close)="previewRecord.set(null)"
   />

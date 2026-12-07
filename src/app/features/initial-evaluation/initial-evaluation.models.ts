@@ -59,8 +59,8 @@ export interface InitialEvaluationRecord {
   affectedZones: string[];
   evaIntensity: number;
   painTypes: string[];
-  painDepth: PainDepth;
-  painPhase: PainPhase;
+  painDepth: PainDepth | null;
+  painPhase: PainPhase | null;
   anomalousSensations: string[];
   painBehaviorTags: string[];
   painBehaviorNotes: string;
@@ -78,6 +78,7 @@ export interface InitialEvaluationRecord {
   gaitPostureTags: string[];
   gaitPostureNotes: string;
   amaMeasurements: AmaMeasurement[];
+  palpationTags?: string[];
   palpationNotes: string;
   specialTests: SpecialTestItem[];
   neurologicalTags: string[];
@@ -135,7 +136,12 @@ export const ANOMALOUS_SENSATION_CHIPS = [
   'Alodinia',
 ];
 
-export const PAIN_BEHAVIOR_CHIPS = ['AM', 'PM', 'AM → PM', 'Constante'];
+export const PAIN_BEHAVIOR_CHIPS = [
+  'AM (Matutino)',
+  'PM (Vespertino)',
+  'AM → PM (Progresivo)',
+  'Constante',
+];
 
 export const AGGRAVATING_CHIPS = [
   'Bipedestación',
@@ -250,7 +256,7 @@ export const SUGGESTED_THERAPY_OPTIONS: TherapySuggestionOption[] = [
   { label: 'Terapia Manual', isPlus: false },
   { label: 'Ondas de Choque (+Plus)', isPlus: true },
   { label: 'Tecarterapia (+Plus)', isPlus: true },
-  { label: 'Kinesiotape (+Plus)', isPlus: true },
+  { label: 'Kinesiotape', isPlus: false },
 ];
 
 export function formatCedulaThousands(raw: string): string {

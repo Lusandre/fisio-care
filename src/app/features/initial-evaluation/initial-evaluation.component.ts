@@ -8,7 +8,8 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { Subject, debounceTime, merge } from 'rxjs';
 import {
   AbstractControl,
   FormBuilder,
@@ -23,6 +24,8 @@ import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { formatIsoDate } from '../../data/mock-clinic.data';
+import { CatalogComboboxComponent } from '../../shared/components/catalog-combobox/catalog-combobox.component';
+import { DateInputEsComponent } from '../../shared/components/date-input-es/date-input-es.component';
 import { DiagnosisSelectorComponent } from '../../shared/components/diagnosis-selector/diagnosis-selector.component';
 import { HybridTagSelectorComponent } from '../../shared/components/hybrid-tag-selector/hybrid-tag-selector.component';
 import { PhoneNumberPickerComponent } from '../../shared/components/phone-number-picker/phone-number-picker.component';
@@ -31,6 +34,11 @@ import { venezuelanMobileValidator } from '../../shared/validators/phone.validat
 import { BodyMapSvgComponent } from './body-map-svg.component';
 import { EvaluationCatalogService } from './evaluation-catalog.service';
 import { EvaluationSummaryModalComponent } from './evaluation-summary-modal.component';
+import {
+  SHOULDER_BATTERY_TEST_SET,
+  ShoulderTestsBatteryComponent,
+  SpecialTestOutcome,
+} from './shoulder-tests-battery.component';
 import {
   AGGRAVATING_CHIPS,
   ANOMALOUS_SENSATION_CHIPS,
@@ -56,6 +64,80 @@ import {
 const EVA_SCALE = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const DANIELS_GRADES = [0, 1, 2, 3, 4, 5];
 const DOMINANT_HANDS: DominantHand[] = ['Diestro', 'Zurdo', 'Ambidiestro'];
+const DRAFT_STORAGE_PREFIX = 'fisio_eval_draft_v1_';
+
+interface InitialEvaluationDraft {
+  savedAt: string;
+  currentStep: number;
+  step1: {
+    historyNumber: string;
+    admissionDate: string;
+    fullName: string;
+    cedulaPrefix: CedulaPrefix;
+    cedulaNumber: string;
+    birthDate: string;
+    dominantHand: DominantHand;
+    occupation: string;
+    mobilePhone: string;
+    homePhone: string;
+    address: string;
+    email: string;
+    referredBy: string;
+  };
+  step2: {
+    medicalDiagnosis: string;
+    personalHistoryTags: string[];
+    personalHistoryNotes: string;
+    pharmacologicalTags: string[];
+    pharmacologicalNotes: string;
+    anamnesis: string;
+  };
+  step3: {
+    affectedZones: string[];
+    evaIntensity: number | null;
+    painDepth: PainDepth | null;
+    painPhase: PainPhase | null;
+    painTypes: string[];
+    anomalousSensations: string[];
+    painBehaviorTags: string[];
+    painBehaviorNotes: string;
+    interruptsSleep: boolean;
+    sleepNotes: string;
+    aggravatingFactors: string[];
+    aggravatingNotes: string;
+    mitigatingFactors: string[];
+    mitigatingNotes: string;
+    functionalLimitations: string[];
+    functionalLimitationsNotes: string;
+  };
+  step4: {
+    paraclinicalTags: string[];
+    paraclinicalNotes: string;
+    gaitPostureTags: string[];
+    gaitPostureNotes: string;
+    amaConserved: boolean;
+    amaMeasurements: Array<{
+      joint: string;
+      activeRom: number;
+      passiveRom: number;
+      danielsStrength: number;
+      painOnMovement: boolean;
+    }>;
+    palpationTags: string[];
+    palpationNotes: string;
+    specialTests: Array<{
+      name: string;
+      result: 'Positivo (+)' | 'Negativo (-)';
+    }>;
+    neurologicalTags: string[];
+    neurologicalNotes: string;
+  };
+  step5?: {
+    functionalDiagnosis: string;
+    suggestedTherapies: string[];
+    recommendedSessions: number;
+  };
+}
 
 function notFutureDateValidator(todayIso: string): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
@@ -99,10 +181,13 @@ function optionalHomePhoneValidator(): ValidatorFn {
     ReactiveFormsModule,
     BodyMapSvgComponent,
     EvaluationSummaryModalComponent,
+    ShoulderTestsBatteryComponent,
     PhoneNumberPickerComponent,
     DiagnosisSelectorComponent,
     HybridTagSelectorComponent,
     ReferralComboboxComponent,
+    CatalogComboboxComponent,
+    DateInputEsComponent,
     HlmFieldImports,
     HlmInputImports,
     HlmTextareaImports,
@@ -113,18 +198,29 @@ function optionalHomePhoneValidator(): ValidatorFn {
 export class InitialEvaluationComponent {
   private readonly fb = inject(FormBuilder);
   protected readonly catalogService = inject(EvaluationCatalogService);
-  private readonly todayIso = formatIsoDate(new Date());
+  protected readonly todayIso = formatIsoDate(new Date());
+  private readonly signalDraftTrigger$ = new Subject<void>();
+  private suppressDraftSave = false;
+
+  protected readonly lastDraftSavedAt = signal<string | null>(null);
+  protected readonly draftRestored = signal<boolean>(false);
 
   readonly initialRecord = input<InitialEvaluationRecord | null>(null);
   readonly nextHistoryNumber = input<string>('HIST-2026-001');
+  readonly defaultBattery = input<'general' | 'hombro'>('general');
   readonly saved = output<InitialEvaluationRecord>();
   readonly cancelled = output<void>();
+
+  protected readonly sessionQuickOptions = [5, 10, 15, 20];
+  protected readonly activeTestBattery = signal<'general' | 'hombro'>('general');
+  private batteryManuallySelected = false;
 
   protected readonly stepTitles = [
     'Filiación',
     'Subjetivo',
     'Mapa y Dolor',
-    'Objetivo y Plan',
+    'Examen Físico',
+    'Diagnóstico y Plan',
   ];
 
   protected readonly diagnosisTemplates = [
@@ -149,7 +245,7 @@ export class InitialEvaluationComponent {
   protected readonly diagnosisChips = DIAGNOSIS_QUICK_CHIPS;
   protected readonly evaScale = EVA_SCALE;
   protected readonly painTypeChips = PAIN_TYPE_CHIPS;
-  protected readonly anomalousChips = ANOMALOUS_SENSATION_CHIPS;
+  protected readonly anomalousChips = ['Ninguna', ...ANOMALOUS_SENSATION_CHIPS];
   protected readonly painBehaviorChips = PAIN_BEHAVIOR_CHIPS;
   protected readonly aggravatingChips = AGGRAVATING_CHIPS;
   protected readonly mitigatingChips = MITIGATING_CHIPS;
@@ -165,6 +261,7 @@ export class InitialEvaluationComponent {
   protected readonly step2Attempted = signal(false);
   protected readonly step3Attempted = signal(false);
   protected readonly step4Attempted = signal(false);
+  protected readonly step5Attempted = signal(false);
   protected readonly previewRecord = signal<InitialEvaluationRecord | null>(null);
 
   // Step 1 Form
@@ -201,31 +298,33 @@ export class InitialEvaluationComponent {
     anamnesis: ['', [Validators.required, Validators.minLength(15)]],
   });
 
-  // Step 3 Form & Signals
+  // Step 3 Form
   protected readonly step3Form = this.fb.nonNullable.group({
+    affectedZones: [[] as string[]],
+    evaIntensity: this.fb.control<number | null>(null, [Validators.required]),
+    painDepth: this.fb.control<PainDepth | null>('Profundo'),
+    painPhase: this.fb.control<PainPhase | null>('Aguda'),
+    painTypes: [[] as string[]],
+    anomalousSensations: [[] as string[]],
+    painBehaviorTags: [[] as string[]],
     painBehaviorNotes: [''],
+    interruptsSleep: [false],
     sleepNotes: [''],
+    aggravatingFactors: [[] as string[]],
     aggravatingNotes: [''],
+    mitigatingFactors: [[] as string[]],
     mitigatingNotes: [''],
+    functionalLimitations: [[] as string[]],
     functionalLimitationsNotes: [''],
   });
 
-  protected readonly affectedZones = signal<string[]>([]);
-  protected readonly evaIntensity = signal<number | null>(null);
-  protected readonly painTypes = signal<string[]>([]);
-  protected readonly painDepth = signal<PainDepth>('Profundo');
-  protected readonly painPhase = signal<PainPhase>('Aguda');
-  protected readonly anomalousSensations = signal<string[]>([]);
-  protected readonly painBehaviorTags = signal<string[]>([]);
-  protected readonly interruptsSleep = signal(false);
-  protected readonly aggravatingFactors = signal<string[]>([]);
-  protected readonly mitigatingFactors = signal<string[]>([]);
-  protected readonly functionalLimitations = signal<string[]>([]);
-
-  // Step 4 Form & Signals
+  // Step 4 Form
   protected readonly step4Form = this.fb.nonNullable.group({
+    paraclinicalTags: [[] as string[]],
     paraclinicalNotes: [''],
+    gaitPostureTags: [[] as string[]],
     gaitPostureNotes: [''],
+    amaConserved: [true],
     amaMeasurements: this.fb.array<
       FormGroup<{
         joint: FormControl<string>;
@@ -235,6 +334,7 @@ export class InitialEvaluationComponent {
         painOnMovement: FormControl<boolean>;
       }>
     >([]),
+    palpationTags: [[] as string[]],
     palpationNotes: [''],
     specialTests: this.fb.array<
       FormGroup<{
@@ -242,15 +342,16 @@ export class InitialEvaluationComponent {
         result: FormControl<'Positivo (+)' | 'Negativo (-)'>;
       }>
     >([]),
+    neurologicalTags: [[] as string[]],
     neurologicalNotes: [''],
-    functionalDiagnosis: ['', [Validators.required, Validators.minLength(10)]],
-    recommendedSessions: [10, [Validators.required, Validators.min(1), Validators.max(60)]],
   });
 
-  protected readonly paraclinicalTags = signal<string[]>([]);
-  protected readonly gaitPostureTags = signal<string[]>([]);
-  protected readonly neurologicalTags = signal<string[]>([]);
-  protected readonly suggestedTherapies = signal<string[]>([]);
+  // Step 5 Form
+  protected readonly step5Form = this.fb.nonNullable.group({
+    functionalDiagnosis: ['', [Validators.required, Validators.minLength(10)]],
+    suggestedTherapies: [[] as string[], [Validators.required, Validators.minLength(1)]],
+    recommendedSessions: [10, [Validators.required, Validators.min(1), Validators.max(60)]],
+  });
 
   protected readonly step1Values = toSignal(this.step1Form.valueChanges, {
     initialValue: this.step1Form.getRawValue(),
@@ -279,9 +380,56 @@ export class InitialEvaluationComponent {
     (this.step2Values()?.pharmacologicalTags ?? []).includes('Niega'),
   );
 
+  protected readonly step3Values = toSignal(this.step3Form.valueChanges, {
+    initialValue: this.step3Form.getRawValue(),
+  });
+
   protected readonly zonePresets = computed(() =>
-    this.catalogService.getPresetsForZones(this.affectedZones()),
+    this.catalogService.getPresetsForZones(this.step3Values()?.affectedZones ?? []),
   );
+
+  protected readonly step4Values = toSignal(this.step4Form.valueChanges, {
+    initialValue: this.step4Form.getRawValue(),
+  });
+
+  protected readonly hideParaclinicalNotes = computed(() =>
+    (this.step4Values()?.paraclinicalTags ?? []).includes('No aporta'),
+  );
+
+  protected readonly hideGaitPostureNotes = computed(() =>
+    (this.step4Values()?.gaitPostureTags ?? []).includes('Sin alteraciones'),
+  );
+
+  protected readonly hidePalpationNotes = computed(() =>
+    (this.step4Values()?.palpationTags ?? []).includes('Sin hallazgos'),
+  );
+
+  protected readonly hideNeurologicalNotes = computed(() =>
+    (this.step4Values()?.neurologicalTags ?? []).includes('Conservadas / Sin déficit'),
+  );
+
+  protected readonly shoulderTestResults = computed<Record<string, SpecialTestOutcome>>(() => {
+    const tests = this.step4Values()?.specialTests ?? [];
+    const map: Record<string, SpecialTestOutcome> = {};
+    for (const t of tests) {
+      if (t?.name && SHOULDER_BATTERY_TEST_SET.has(t.name) && t.result) {
+        map[t.name] = t.result;
+      }
+    }
+    return map;
+  });
+
+  protected readonly hasShoulderInvolvement = computed(() => {
+    const zones = this.step3Values()?.affectedZones ?? [];
+    const dx = (this.step2Values()?.medicalDiagnosis ?? '').toLowerCase();
+    const zoneHasShoulder = zones.some((z) => z.toLowerCase().includes('hombro'));
+    const dxHasShoulder =
+      dx.includes('hombro') ||
+      dx.includes('manguito') ||
+      dx.includes('supraespinoso') ||
+      dx.includes('subacromial');
+    return zoneHasShoulder || dxHasShoulder;
+  });
 
   protected get amaArray() {
     return this.step4Form.controls.amaMeasurements;
@@ -296,7 +444,8 @@ export class InitialEvaluationComponent {
       (this.currentStep() === 1 && this.step1Attempted()) ||
       (this.currentStep() === 2 && this.step2Attempted()) ||
       (this.currentStep() === 3 && this.step3Attempted()) ||
-      (this.currentStep() === 4 && this.step4Attempted());
+      (this.currentStep() === 4 && this.step4Attempted()) ||
+      (this.currentStep() === 5 && this.step5Attempted());
     return control.invalid && (control.touched || attempted);
   }
 
@@ -308,17 +457,58 @@ export class InitialEvaluationComponent {
     }
   }
 
-  protected toggleSignalChip(
-    target: ReturnType<typeof signal<string[]>>,
-    value: string,
-  ): void {
+  protected toggleSignalChip(target: ReturnType<typeof signal<string[]>>, value: string): void {
     target.update((list) =>
       list.includes(value) ? list.filter((i) => i !== value) : [...list, value],
     );
   }
 
+  protected toggleArrayControlChip(ctrl: FormControl<string[]>, value: string): void {
+    const current = ctrl.value;
+    const next = current.includes(value) ? current.filter((i) => i !== value) : [...current, value];
+    ctrl.setValue(next);
+    ctrl.markAsTouched();
+  }
+
+  protected toggleAnomalousSensation(value: string): void {
+    const ctrl = this.step3Form.controls.anomalousSensations;
+    if (value === 'Ninguna') {
+      ctrl.setValue(ctrl.value.includes('Ninguna') ? [] : ['Ninguna']);
+      ctrl.markAsTouched();
+      return;
+    }
+    const withoutNone = ctrl.value.filter((i) => i !== 'Ninguna');
+    const next = withoutNone.includes(value)
+      ? withoutNone.filter((i) => i !== value)
+      : [...withoutNone, value];
+    ctrl.setValue(next);
+    ctrl.markAsTouched();
+  }
+
   protected toggleAffectedZone(zoneId: string): void {
-    this.toggleSignalChip(this.affectedZones, zoneId);
+    this.toggleArrayControlChip(this.step3Form.controls.affectedZones, zoneId);
+  }
+
+  protected setEvaIntensity(level: number): void {
+    this.step3Form.controls.evaIntensity.setValue(level);
+    this.step3Form.controls.evaIntensity.markAsTouched();
+  }
+
+  protected setInterruptsSleep(value: boolean): void {
+    this.step3Form.controls.interruptsSleep.setValue(value);
+    this.step3Form.controls.interruptsSleep.markAsTouched();
+  }
+
+  protected togglePainDepth(depth: PainDepth): void {
+    const ctrl = this.step3Form.controls.painDepth;
+    ctrl.setValue(ctrl.value === depth ? null : depth);
+    ctrl.markAsTouched();
+  }
+
+  protected togglePainPhase(phase: PainPhase): void {
+    const ctrl = this.step3Form.controls.painPhase;
+    ctrl.setValue(ctrl.value === phase ? null : phase);
+    ctrl.markAsTouched();
   }
 
   protected chipClass(active: boolean): string {
@@ -364,24 +554,67 @@ export class InitialEvaluationComponent {
     );
   }
 
-  protected autocompleteNormalFindings(): void {
-    this.gaitPostureTags.set(['Marcha normal']);
-    this.step4Form.controls.gaitPostureNotes.setValue(
-      'Postura simétrica en planos frontal y sagital, marcha independiente sin claudicación.',
+  protected setAmaConserved(conserved: boolean): void {
+    this.step4Form.controls.amaConserved.setValue(conserved);
+    if (conserved) {
+      this.amaArray.clear();
+    } else if (this.amaArray.length === 0) {
+      this.addAmaRow();
+    }
+  }
+
+  protected selectTestBattery(battery: 'general' | 'hombro'): void {
+    this.batteryManuallySelected = true;
+    this.activeTestBattery.set(battery);
+  }
+
+  protected isShoulderBatteryTest(name: string): boolean {
+    return SHOULDER_BATTERY_TEST_SET.has(name);
+  }
+
+  protected onToggleShoulderTest(event: {
+    name: string;
+    result: SpecialTestOutcome | null;
+  }): void {
+    const idx = this.specialTestsArray.controls.findIndex(
+      (c) => c.controls.name.value === event.name,
     );
-    this.neurologicalTags.set([
-      'Reflejos conservados',
-      'Sensibilidad conservada',
-      'Fuerza distal conservada',
-    ]);
-    this.step4Form.controls.neurologicalNotes.setValue(
-      'Sin déficit sensitivo ni motor distal; reflejos osteotendinosos normorreflécticos.',
-    );
-    if (!this.step4Form.controls.palpationNotes.value.trim()) {
-      this.step4Form.controls.palpationNotes.setValue(
-        'Sin signos inflamatorios agudos ni edema palpable.',
+    if (event.result === null) {
+      if (idx >= 0) {
+        this.specialTestsArray.removeAt(idx);
+      }
+      return;
+    }
+    if (idx >= 0) {
+      this.specialTestsArray.at(idx).controls.result.setValue(event.result);
+    } else {
+      this.specialTestsArray.push(
+        this.fb.nonNullable.group({
+          name: [event.name, Validators.required],
+          result: [event.result as SpecialTestOutcome],
+        }),
       );
     }
+  }
+
+  protected setRecommendedSessions(count: number): void {
+    this.step5Form.controls.recommendedSessions.setValue(count);
+    this.step5Form.controls.recommendedSessions.markAsTouched();
+  }
+
+  protected autocompleteNormalFindings(): void {
+    this.step4Form.patchValue({
+      paraclinicalTags: ['No aporta'],
+      paraclinicalNotes: '',
+      gaitPostureTags: ['Sin alteraciones'],
+      gaitPostureNotes: '',
+      amaConserved: true,
+      palpationTags: ['Sin hallazgos'],
+      palpationNotes: '',
+      neurologicalTags: ['Conservadas / Sin déficit'],
+      neurologicalNotes: '',
+    });
+    this.amaArray.clear();
   }
 
   protected applyZonePresets(preset: { movements: string[]; tests: string[] }): void {
@@ -418,18 +651,24 @@ export class InitialEvaluationComponent {
   }
 
   protected applyFunctionalTemplate(template: string): void {
-    const zonesText = this.affectedZones().join(', ') || 'la zona afectada';
+    const zonesText = this.step3Form.controls.affectedZones.value.join(', ') || 'la zona afectada';
     const filled = template.replace('[zona]', zonesText);
-    this.step4Form.controls.functionalDiagnosis.setValue(filled);
+    this.step5Form.controls.functionalDiagnosis.setValue(filled);
   }
 
   constructor() {
     effect(() => {
       const rec = this.initialRecord();
-      if (rec) {
-        this.populateFromRecord(rec);
-      } else {
-        this.resetForm(this.nextHistoryNumber());
+      this.suppressDraftSave = true;
+      try {
+        if (rec) {
+          this.populateFromRecord(rec);
+        } else {
+          this.resetForm(this.nextHistoryNumber());
+        }
+        this.restoreDraftIfPresent();
+      } finally {
+        this.suppressDraftSave = false;
       }
     });
 
@@ -443,6 +682,47 @@ export class InitialEvaluationComponent {
       }
       notesCtrl.updateValueAndValidity({ emitEvent: false });
     });
+
+    effect(() => {
+      const interrupts = Boolean(this.step3Values()?.interruptsSleep);
+      const sleepCtrl = this.step3Form.controls.sleepNotes;
+      if (!interrupts && sleepCtrl.value) {
+        sleepCtrl.setValue('', { emitEvent: false });
+      }
+    });
+
+    effect(() => {
+      const hasShoulder = this.hasShoulderInvolvement();
+      if (!this.batteryManuallySelected) {
+        this.activeTestBattery.set(
+          hasShoulder || this.defaultBattery() === 'hombro' ? 'hombro' : 'general',
+        );
+      }
+    });
+
+    effect(() => {
+      // Track currentStep changes so navigation triggers the debounced draft save
+      this.currentStep();
+
+      if (!this.suppressDraftSave) {
+        this.signalDraftTrigger$.next();
+      }
+    });
+
+    merge(
+      this.step1Form.valueChanges,
+      this.step2Form.valueChanges,
+      this.step3Form.valueChanges,
+      this.step4Form.valueChanges,
+      this.step5Form.valueChanges,
+      this.signalDraftTrigger$,
+    )
+      .pipe(debounceTime(800), takeUntilDestroyed())
+      .subscribe(() => {
+        if (!this.suppressDraftSave) {
+          this.saveDraftToStorage();
+        }
+      });
   }
 
   private validateCurrentStep(): boolean {
@@ -459,17 +739,18 @@ export class InitialEvaluationComponent {
     }
     if (step === 3) {
       this.step3Attempted.set(true);
-      const hasZone = this.affectedZones().length > 0;
-      const hasEva = this.evaIntensity() !== null;
-      const sleepValid =
-        !this.interruptsSleep() ||
-        Boolean(this.step3Form.controls.sleepNotes.value.trim());
-      return hasZone && hasEva && sleepValid;
+      this.step3Form.markAllAsTouched();
+      return this.step3Form.valid;
     }
     if (step === 4) {
       this.step4Attempted.set(true);
       this.step4Form.markAllAsTouched();
-      return this.step4Form.valid && this.suggestedTherapies().length > 0;
+      return this.step4Form.valid;
+    }
+    if (step === 5) {
+      this.step5Attempted.set(true);
+      this.step5Form.markAllAsTouched();
+      return this.step5Form.valid;
     }
     return true;
   }
@@ -486,7 +767,7 @@ export class InitialEvaluationComponent {
 
   protected nextStep(): void {
     if (!this.validateCurrentStep()) return;
-    this.currentStep.update((s) => Math.min(4, s + 1));
+    this.currentStep.update((s) => Math.min(5, s + 1));
   }
 
   protected prevStep(): void {
@@ -500,6 +781,7 @@ export class InitialEvaluationComponent {
     const s2 = this.step2Form.getRawValue();
     const s3 = this.step3Form.getRawValue();
     const s4 = this.step4Form.getRawValue();
+    const s5 = this.step5Form.getRawValue();
 
     this.previewRecord.set({
       historyNumber: s1.historyNumber,
@@ -524,50 +806,192 @@ export class InitialEvaluationComponent {
       pharmacologicalNotes: this.hidePharmacologicalNotes() ? '' : s2.pharmacologicalNotes.trim(),
       anamnesis: s2.anamnesis.trim(),
 
-      affectedZones: this.affectedZones(),
-      evaIntensity: this.evaIntensity() ?? 0,
-      painTypes: this.painTypes(),
-      painDepth: this.painDepth(),
-      painPhase: this.painPhase(),
-      anomalousSensations: this.anomalousSensations(),
-      painBehaviorTags: this.painBehaviorTags(),
+      affectedZones: s3.affectedZones,
+      evaIntensity: s3.evaIntensity ?? 0,
+      painTypes: s3.painTypes,
+      painDepth: s3.painDepth,
+      painPhase: s3.painPhase,
+      anomalousSensations: s3.anomalousSensations,
+      painBehaviorTags: s3.painBehaviorTags,
       painBehaviorNotes: s3.painBehaviorNotes.trim(),
-      interruptsSleep: this.interruptsSleep(),
-      sleepNotes: s3.sleepNotes.trim(),
-      aggravatingFactors: this.aggravatingFactors(),
+      interruptsSleep: s3.interruptsSleep,
+      sleepNotes: s3.interruptsSleep ? s3.sleepNotes.trim() : '',
+      aggravatingFactors: s3.aggravatingFactors,
       aggravatingNotes: s3.aggravatingNotes.trim(),
-      mitigatingFactors: this.mitigatingFactors(),
+      mitigatingFactors: s3.mitigatingFactors,
       mitigatingNotes: s3.mitigatingNotes.trim(),
-      functionalLimitations: this.functionalLimitations(),
+      functionalLimitations: s3.functionalLimitations,
       functionalLimitationsNotes: s3.functionalLimitationsNotes.trim(),
 
-      paraclinicalTags: this.paraclinicalTags(),
-      paraclinicalNotes: s4.paraclinicalNotes.trim(),
-      gaitPostureTags: this.gaitPostureTags(),
-      gaitPostureNotes: s4.gaitPostureNotes.trim(),
-      amaMeasurements: s4.amaMeasurements.map((m) => ({
-        joint: String(m.joint),
-        activeRom: Number(m.activeRom),
-        passiveRom: Number(m.passiveRom),
-        danielsStrength: Number(m.danielsStrength),
-        painOnMovement: Boolean(m.painOnMovement),
-      })),
-      palpationNotes: s4.palpationNotes.trim(),
+      paraclinicalTags: s4.paraclinicalTags,
+      paraclinicalNotes: this.hideParaclinicalNotes() ? '' : s4.paraclinicalNotes.trim(),
+      gaitPostureTags: s4.gaitPostureTags,
+      gaitPostureNotes: this.hideGaitPostureNotes() ? '' : s4.gaitPostureNotes.trim(),
+      amaMeasurements: s4.amaConserved
+        ? []
+        : s4.amaMeasurements.map((m) => ({
+            joint: String(m.joint),
+            activeRom: Number(m.activeRom),
+            passiveRom: Number(m.passiveRom),
+            danielsStrength: Number(m.danielsStrength),
+            painOnMovement: Boolean(m.painOnMovement),
+          })),
+      palpationTags: s4.palpationTags,
+      palpationNotes: this.hidePalpationNotes()
+        ? 'Sin hallazgos'
+        : [s4.palpationTags.join(', '), s4.palpationNotes.trim()]
+            .filter(Boolean)
+            .join(' — '),
       specialTests: s4.specialTests.map((t) => ({
         name: String(t.name),
         result: t.result as 'Positivo (+)' | 'Negativo (-)',
       })),
-      neurologicalTags: this.neurologicalTags(),
-      neurologicalNotes: s4.neurologicalNotes.trim(),
-      functionalDiagnosis: s4.functionalDiagnosis.trim(),
-      suggestedTherapies: this.suggestedTherapies(),
-      recommendedSessions: Number(s4.recommendedSessions),
+      neurologicalTags: s4.neurologicalTags,
+      neurologicalNotes: this.hideNeurologicalNotes() ? '' : s4.neurologicalNotes.trim(),
+      functionalDiagnosis: s5.functionalDiagnosis.trim(),
+      suggestedTherapies: s5.suggestedTherapies,
+      recommendedSessions: Number(s5.recommendedSessions),
     });
   }
 
   protected confirmAndSave(record: InitialEvaluationRecord): void {
     this.previewRecord.set(null);
+    this.clearDraftFromStorage();
     this.saved.emit(record);
+  }
+
+  protected discardDraft(): void {
+    this.clearDraftFromStorage();
+    this.suppressDraftSave = true;
+    try {
+      const rec = this.initialRecord();
+      if (rec) {
+        this.populateFromRecord(rec);
+      } else {
+        this.resetForm(this.nextHistoryNumber());
+      }
+    } finally {
+      this.suppressDraftSave = false;
+    }
+  }
+
+  private draftStorageKey(): string {
+    return `${DRAFT_STORAGE_PREFIX}${this.initialRecord()?.historyNumber ?? 'new'}`;
+  }
+
+  private saveDraftToStorage(): void {
+    const draft: InitialEvaluationDraft = {
+      savedAt: new Date().toLocaleTimeString('es-VE', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+      currentStep: this.currentStep(),
+      step1: this.step1Form.getRawValue(),
+      step2: this.step2Form.getRawValue(),
+      step3: this.step3Form.getRawValue(),
+      step4: this.step4Form.getRawValue(),
+      step5: this.step5Form.getRawValue(),
+    };
+
+    try {
+      localStorage.setItem(this.draftStorageKey(), JSON.stringify(draft));
+      this.lastDraftSavedAt.set(draft.savedAt);
+      this.draftRestored.set(false);
+    } catch {
+      // Ignorar errores de cuota o privacidad en localStorage
+    }
+  }
+
+  private restoreDraftIfPresent(): void {
+    try {
+      const raw = localStorage.getItem(this.draftStorageKey());
+      if (!raw) {
+        this.lastDraftSavedAt.set(null);
+        this.draftRestored.set(false);
+        return;
+      }
+      const draft = JSON.parse(raw) as Partial<InitialEvaluationDraft>;
+      if (!draft || !draft.step1 || !draft.step2 || !draft.step3 || !draft.step4) {
+        return;
+      }
+
+      this.currentStep.set(draft.currentStep ?? 1);
+      this.step1Form.patchValue(draft.step1, { emitEvent: false });
+      this.step2Form.patchValue(draft.step2, { emitEvent: false });
+      this.step3Form.patchValue(draft.step3, { emitEvent: false });
+
+      this.amaArray.clear({ emitEvent: false });
+      for (const m of draft.step4.amaMeasurements ?? []) {
+        this.amaArray.push(
+          this.fb.nonNullable.group({
+            joint: [m.joint, Validators.required],
+            activeRom: [m.activeRom, [Validators.required, Validators.min(0), Validators.max(360)]],
+            passiveRom: [
+              m.passiveRom,
+              [Validators.required, Validators.min(0), Validators.max(360)],
+            ],
+            danielsStrength: [
+              m.danielsStrength,
+              [Validators.required, Validators.min(0), Validators.max(5)],
+            ],
+            painOnMovement: [m.painOnMovement],
+          }),
+          { emitEvent: false },
+        );
+      }
+
+      this.specialTestsArray.clear({ emitEvent: false });
+      for (const t of draft.step4.specialTests ?? []) {
+        this.specialTestsArray.push(
+          this.fb.nonNullable.group({
+            name: [t.name, Validators.required],
+            result: [t.result],
+          }),
+          { emitEvent: false },
+        );
+      }
+
+      this.step4Form.patchValue(
+        {
+          paraclinicalTags: draft.step4.paraclinicalTags ?? [],
+          paraclinicalNotes: draft.step4.paraclinicalNotes ?? '',
+          gaitPostureTags: draft.step4.gaitPostureTags ?? [],
+          gaitPostureNotes: draft.step4.gaitPostureNotes ?? '',
+          amaConserved: draft.step4.amaConserved ?? (draft.step4.amaMeasurements?.length ?? 0) === 0,
+          palpationTags: draft.step4.palpationTags ?? [],
+          palpationNotes: draft.step4.palpationNotes ?? '',
+          neurologicalTags: draft.step4.neurologicalTags ?? [],
+          neurologicalNotes: draft.step4.neurologicalNotes ?? '',
+        },
+        { emitEvent: false },
+      );
+
+      if (draft.step5) {
+        this.step5Form.patchValue(
+          {
+            functionalDiagnosis: draft.step5.functionalDiagnosis ?? '',
+            suggestedTherapies: draft.step5.suggestedTherapies ?? [],
+            recommendedSessions: draft.step5.recommendedSessions ?? 10,
+          },
+          { emitEvent: false },
+        );
+      }
+
+      this.lastDraftSavedAt.set(draft.savedAt ?? null);
+      this.draftRestored.set(true);
+    } catch {
+      // Ignorar borradores corruptos
+    }
+  }
+
+  private clearDraftFromStorage(): void {
+    try {
+      localStorage.removeItem(this.draftStorageKey());
+    } catch {
+      // Ignorar errores de almacenamiento
+    }
+    this.lastDraftSavedAt.set(null);
+    this.draftRestored.set(false);
   }
 
   protected loadMockPatient(): void {
@@ -597,35 +1021,26 @@ export class InitialEvaluationComponent {
         'Paciente refiere inicio insidioso de dolor en hombro derecho hace 3 semanas tras entrenamiento de natación. Empeora al elevar el brazo por encima de 90 grados.',
     });
 
-    this.affectedZones.set(['Hombro Der.', 'Brazo / Codo Der.']);
-    this.evaIntensity.set(6);
-    this.painTypes.set(['Pinchazo', 'Sordo']);
-    this.painDepth.set('Profundo');
-    this.painPhase.set('Aguda');
-    this.painBehaviorTags.set(['PM']);
     this.step3Form.patchValue({
-      painBehaviorNotes: 'Aumenta al final de la jornada laboral y al dormir sobre el lado derecho.',
+      affectedZones: ['Hombro Der.', 'Brazo / Codo Der.'],
+      evaIntensity: 6,
+      painTypes: ['Pinchazo', 'Sordo'],
+      painDepth: 'Profundo',
+      painPhase: 'Aguda',
+      painBehaviorTags: ['PM (Vespertino)'],
+      painBehaviorNotes:
+        'Aumenta al final de la jornada laboral y al dormir sobre el lado derecho.',
+      interruptsSleep: true,
       sleepNotes: 'Despierta al girar sobre el hombro derecho.',
+      aggravatingFactors: ['Esfuerzo físico'],
+      mitigatingFactors: ['Reposo', 'Frío'],
+      functionalLimitations: ['Levantar peso', 'Vestirse'],
     });
-    this.interruptsSleep.set(true);
-    this.aggravatingFactors.set(['Esfuerzo físico']);
-    this.mitigatingFactors.set(['Reposo', 'Frío']);
-    this.functionalLimitations.set(['Levantar peso', 'Vestirse']);
-
-    this.paraclinicalTags.set(['Ecografía']);
-    this.gaitPostureTags.set(['Asimetría de hombros']);
-    this.neurologicalTags.set(['Reflejos conservados', 'Sensibilidad conservada']);
-    this.suggestedTherapies.set([
-      'Ultrasonido',
-      'Ejercicio Terapéutico',
-      'Terapia Manual',
-      'Kinesiotape (+Plus)',
-    ]);
 
     this.amaArray.clear();
     this.amaArray.push(
       this.fb.nonNullable.group({
-        joint: ['Abducción Hombro Der.', Validators.required],
+        joint: ['Abducción Hombro', Validators.required],
         activeRom: [115, [Validators.required, Validators.min(0), Validators.max(360)]],
         passiveRom: [155, [Validators.required, Validators.min(0), Validators.max(360)]],
         danielsStrength: [3, [Validators.required, Validators.min(0), Validators.max(5)]],
@@ -636,18 +1051,38 @@ export class InitialEvaluationComponent {
     this.specialTestsArray.clear();
     this.specialTestsArray.push(
       this.fb.nonNullable.group({
-        name: ['Test de Neer', Validators.required],
+        name: ['Impingement Neer', Validators.required],
+        result: ['Positivo (+)' as 'Positivo (+)' | 'Negativo (-)'],
+      }),
+    );
+    this.specialTestsArray.push(
+      this.fb.nonNullable.group({
+        name: ['Jobe', Validators.required],
         result: ['Positivo (+)' as 'Positivo (+)' | 'Negativo (-)'],
       }),
     );
 
     this.step4Form.patchValue({
+      paraclinicalTags: ['Ecografía'],
       paraclinicalNotes: 'Ecografía reporta engrosamiento tendinoso del supraespinoso sin rotura.',
+      gaitPostureTags: ['Antepulsión de hombros'],
       gaitPostureNotes: 'Ligero ascenso escapular derecho en reposo.',
-      palpationNotes: 'Dolor puntual en troquíter y contractura en trapecio superior derecho.',
+      amaConserved: false,
+      palpationTags: ['Dolor puntual', 'Contractura muscular'],
+      palpationNotes: 'Troquíter y trapecio superior derecho.',
+      neurologicalTags: ['ROT conservados'],
       neurologicalNotes: 'ROT y sensibilidad distal conservados.',
+    });
+
+    this.step5Form.patchValue({
       functionalDiagnosis:
         'Disfunción escapulohumeral derecha con arco doloroso y déficit de fuerza en abducción secundaria a tendinopatía del supraespinoso.',
+      suggestedTherapies: [
+        'Ultrasonido',
+        'Ejercicio Terapéutico',
+        'Terapia Manual',
+        'Kinesiotape',
+      ],
       recommendedSessions: 10,
     });
   }
@@ -658,6 +1093,7 @@ export class InitialEvaluationComponent {
     this.step2Attempted.set(false);
     this.step3Attempted.set(false);
     this.step4Attempted.set(false);
+    this.step5Attempted.set(false);
 
     this.step1Form.patchValue({
       historyNumber: rec.historyNumber,
@@ -684,22 +1120,22 @@ export class InitialEvaluationComponent {
       anamnesis: rec.anamnesis,
     });
 
-    this.affectedZones.set([...rec.affectedZones]);
-    this.evaIntensity.set(rec.evaIntensity);
-    this.painTypes.set([...rec.painTypes]);
-    this.painDepth.set(rec.painDepth);
-    this.painPhase.set(rec.painPhase);
-    this.anomalousSensations.set([...rec.anomalousSensations]);
-    this.painBehaviorTags.set([...rec.painBehaviorTags]);
-    this.interruptsSleep.set(rec.interruptsSleep);
-    this.aggravatingFactors.set([...rec.aggravatingFactors]);
-    this.mitigatingFactors.set([...rec.mitigatingFactors]);
-    this.functionalLimitations.set([...rec.functionalLimitations]);
     this.step3Form.patchValue({
+      affectedZones: [...rec.affectedZones],
+      evaIntensity: rec.evaIntensity,
+      painTypes: [...rec.painTypes],
+      painDepth: rec.painDepth,
+      painPhase: rec.painPhase,
+      anomalousSensations: [...rec.anomalousSensations],
+      painBehaviorTags: [...rec.painBehaviorTags],
       painBehaviorNotes: rec.painBehaviorNotes,
+      interruptsSleep: rec.interruptsSleep,
       sleepNotes: rec.sleepNotes,
+      aggravatingFactors: [...rec.aggravatingFactors],
       aggravatingNotes: rec.aggravatingNotes,
+      mitigatingFactors: [...rec.mitigatingFactors],
       mitigatingNotes: rec.mitigatingNotes,
+      functionalLimitations: [...rec.functionalLimitations],
       functionalLimitationsNotes: rec.functionalLimitationsNotes,
     });
 
@@ -710,7 +1146,10 @@ export class InitialEvaluationComponent {
           joint: [m.joint, Validators.required],
           activeRom: [m.activeRom, [Validators.required, Validators.min(0), Validators.max(360)]],
           passiveRom: [m.passiveRom, [Validators.required, Validators.min(0), Validators.max(360)]],
-          danielsStrength: [m.danielsStrength, [Validators.required, Validators.min(0), Validators.max(5)]],
+          danielsStrength: [
+            m.danielsStrength,
+            [Validators.required, Validators.min(0), Validators.max(5)],
+          ],
           painOnMovement: [m.painOnMovement],
         }),
       );
@@ -726,19 +1165,32 @@ export class InitialEvaluationComponent {
       );
     }
 
-    this.paraclinicalTags.set([...rec.paraclinicalTags]);
-    this.gaitPostureTags.set([...rec.gaitPostureTags]);
-    this.neurologicalTags.set([...rec.neurologicalTags]);
-    this.suggestedTherapies.set([...rec.suggestedTherapies]);
-
     this.step4Form.patchValue({
+      paraclinicalTags: [...rec.paraclinicalTags],
       paraclinicalNotes: rec.paraclinicalNotes,
+      gaitPostureTags: [...rec.gaitPostureTags],
       gaitPostureNotes: rec.gaitPostureNotes,
+      amaConserved: rec.amaMeasurements.length === 0,
+      palpationTags: [...(rec.palpationTags ?? [])],
       palpationNotes: rec.palpationNotes,
+      neurologicalTags: [...rec.neurologicalTags],
       neurologicalNotes: rec.neurologicalNotes,
+    });
+
+    this.step5Form.patchValue({
       functionalDiagnosis: rec.functionalDiagnosis,
+      suggestedTherapies: rec.suggestedTherapies.map((t) =>
+        t === 'Kinesiotape (+Plus)' ? 'Kinesiotape' : t,
+      ),
       recommendedSessions: rec.recommendedSessions,
     });
+    this.batteryManuallySelected = false;
+    if (
+      rec.historyKind === 'hombro' ||
+      rec.specialTests.some((t) => SHOULDER_BATTERY_TEST_SET.has(t.name))
+    ) {
+      this.activeTestBattery.set('hombro');
+    }
   }
 
   protected resetForm(historyNumber = 'HIST-2026-001'): void {
@@ -747,6 +1199,7 @@ export class InitialEvaluationComponent {
     this.step2Attempted.set(false);
     this.step3Attempted.set(false);
     this.step4Attempted.set(false);
+    this.step5Attempted.set(false);
 
     this.step1Form.reset({
       historyNumber,
@@ -773,32 +1226,44 @@ export class InitialEvaluationComponent {
       anamnesis: '',
     });
 
-    this.step3Form.reset();
-    this.affectedZones.set([]);
-    this.evaIntensity.set(null);
-    this.painTypes.set([]);
-    this.painDepth.set('Profundo');
-    this.painPhase.set('Aguda');
-    this.anomalousSensations.set([]);
-    this.painBehaviorTags.set([]);
-    this.interruptsSleep.set(false);
-    this.aggravatingFactors.set([]);
-    this.mitigatingFactors.set([]);
-    this.functionalLimitations.set([]);
+    this.step3Form.reset({
+      affectedZones: [],
+      evaIntensity: null,
+      painDepth: 'Profundo',
+      painPhase: 'Aguda',
+      painTypes: [],
+      anomalousSensations: [],
+      painBehaviorTags: [],
+      painBehaviorNotes: '',
+      interruptsSleep: false,
+      sleepNotes: '',
+      aggravatingFactors: [],
+      aggravatingNotes: '',
+      mitigatingFactors: [],
+      mitigatingNotes: '',
+      functionalLimitations: [],
+      functionalLimitationsNotes: '',
+    });
 
     this.step4Form.reset({
+      paraclinicalTags: [],
       paraclinicalNotes: '',
+      gaitPostureTags: [],
       gaitPostureNotes: '',
+      amaConserved: true,
+      palpationTags: [],
       palpationNotes: '',
+      neurologicalTags: [],
       neurologicalNotes: '',
+    });
+    this.step5Form.reset({
       functionalDiagnosis: '',
+      suggestedTherapies: [],
       recommendedSessions: 10,
     });
     this.amaArray.clear();
     this.specialTestsArray.clear();
-    this.paraclinicalTags.set([]);
-    this.gaitPostureTags.set([]);
-    this.neurologicalTags.set([]);
-    this.suggestedTherapies.set([]);
+    this.batteryManuallySelected = false;
+    this.activeTestBattery.set(this.defaultBattery());
   }
 }

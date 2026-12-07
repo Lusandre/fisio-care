@@ -2,24 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   inject,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import {
-  FormBuilder,
-  FormsModule,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/auth/auth.service';
-import {
-  AdmissionOrigin,
-  AffectedZone,
-  Laterality,
-  Patient,
-} from '../../models/clinic.models';
+import { Patient } from '../../models/clinic.models';
 import { ClinicStateService } from '../../services/clinic-state.service';
 import { MedicalHistoriesService } from '../../services/medical-histories.service';
 import { EvaluationSummaryModalComponent } from '../initial-evaluation/evaluation-summary-modal.component';
@@ -28,22 +16,17 @@ import {
   HistoryKind,
   InitialEvaluationRecord,
 } from '../initial-evaluation/initial-evaluation.models';
-import { ShoulderEvaluationComponent } from '../initial-evaluation/shoulder-evaluation.component';
 import { PainChartComponent } from './pain-chart.component';
 
 type PatientTab = 'datos' | 'historias' | 'evolucion';
 type ViewMode = 'detail' | 'create' | 'edit';
 
-const LATERALITIES: Laterality[] = ['Izquierda', 'Derecha', 'Bilateral'];
-
 @Component({
   selector: 'app-patients',
   imports: [
     FormsModule,
-    ReactiveFormsModule,
     PainChartComponent,
     InitialEvaluationComponent,
-    ShoulderEvaluationComponent,
     EvaluationSummaryModalComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,49 +36,17 @@ export class PatientsComponent {
   protected readonly state = inject(ClinicStateService);
   protected readonly historiesService = inject(MedicalHistoriesService);
   private readonly auth = inject(AuthService);
-  private readonly fb = inject(FormBuilder);
 
-  protected readonly lateralities = LATERALITIES;
   protected readonly searchQuery = signal('');
   protected readonly activeTab = signal<PatientTab>('datos');
   protected readonly viewMode = signal<ViewMode>('detail');
   protected readonly activeHistoryKind = signal<HistoryKind>('general');
   protected readonly editingHistory = signal<InitialEvaluationRecord | null>(null);
   protected readonly previewHistory = signal<InitialEvaluationRecord | null>(null);
-  protected readonly assessmentSaved = signal(false);
-  protected readonly draftZones = signal<AffectedZone[]>([]);
 
   protected readonly canManageHistories = computed(() =>
     this.auth.hasAnyRole(['admin', 'fisioterapeuta', 'pasante']),
   );
-
-  protected readonly assessmentForm = this.fb.nonNullable.group({
-    weightKg: [70, [Validators.required, Validators.min(20), Validators.max(300)]],
-    heightCm: [170, [Validators.required, Validators.min(80), Validators.max(240)]],
-    origin: ['Particular' as AdmissionOrigin, Validators.required],
-    medicalDiagnosis: ['', Validators.required],
-    mainSymptom: ['', Validators.required],
-  });
-
-  private readonly formValueSignal = toSignal(this.assessmentForm.valueChanges, {
-    initialValue: this.assessmentForm.getRawValue(),
-  });
-
-  protected readonly computedBmi = computed(() => {
-    const val = this.formValueSignal();
-    const weight = Number(val?.weightKg ?? 0);
-    const heightM = Number(val?.heightCm ?? 0) / 100;
-    if (weight <= 0 || heightM <= 0) {
-      return { value: '—', label: '' };
-    }
-    const bmi = weight / (heightM * heightM);
-    const rounded = bmi.toFixed(1);
-    let label = 'Normal';
-    if (bmi < 18.5) label = 'Bajo peso';
-    else if (bmi >= 25 && bmi < 30) label = 'Sobrepeso';
-    else if (bmi >= 30) label = 'Obesidad';
-    return { value: rounded, label };
-  });
 
   protected readonly filteredPatients = computed(() => {
     const q = this.searchQuery().trim().toLowerCase();
@@ -129,25 +80,6 @@ export class PatientsComponent {
   protected readonly patientEvolutionsDesc = computed(() =>
     [...this.patientEvolutions()].reverse(),
   );
-
-  constructor() {
-    effect(() => {
-      const patient = this.selectedPatient();
-      if (!patient) return;
-      this.assessmentForm.patchValue(
-        {
-          weightKg: patient.clinicalAssessment.weightKg,
-          heightCm: patient.clinicalAssessment.heightCm,
-          origin: patient.clinicalAssessment.origin,
-          medicalDiagnosis: patient.clinicalAssessment.medicalDiagnosis,
-          mainSymptom: patient.clinicalAssessment.mainSymptom,
-        },
-        { emitEvent: true },
-      );
-      this.draftZones.set([...patient.clinicalAssessment.affectedZones]);
-      this.assessmentSaved.set(false);
-    });
-  }
 
   protected selectPatient(id: string): void {
     this.state.selectedPatientId.set(id);
@@ -216,6 +148,7 @@ export class PatientsComponent {
       gaitPostureTags: [],
       gaitPostureNotes: '',
       amaMeasurements: [],
+      palpationTags: [],
       palpationNotes: '',
       specialTests: [],
       neurologicalTags: [],
@@ -246,39 +179,28 @@ export class PatientsComponent {
     this.activeTab.set('historias');
   }
 
-  protected findSelectedZone(zoneId: string): AffectedZone | undefined {
-    return this.draftZones().find((z) => z.zoneId === zoneId);
+  protected formatEsDate(iso: string): string {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec((iso ?? '').trim());
+    return match ? `${match[3]}/${match[2]}/${match[1]}` : iso;
   }
 
-  protected toggleZone(zoneId: string, zoneName: string): void {
-    this.draftZones.update((zones) => {
-      const exists = zones.some((z) => z.zoneId === zoneId);
-      if (exists) {
-        return zones.filter((z) => z.zoneId !== zoneId);
-      }
-      return [...zones, { zoneId, zoneName, laterality: 'Derecha' }];
-    });
+  protected evaBadgeClass(eva: number): string {
+    if (eva >= 7) return 'border-rose-200 bg-rose-50 text-rose-800';
+    if (eva >= 4) return 'border-amber-200 bg-amber-50 text-amber-800';
+    return 'border-emerald-200 bg-emerald-50 text-emerald-800';
   }
 
-  protected setZoneLaterality(zoneId: string, laterality: Laterality): void {
-    this.draftZones.update((zones) =>
-      zones.map((z) => (z.zoneId === zoneId ? { ...z, laterality } : z)),
+  protected isAlertHistoryTag(tag: string): boolean {
+    const lower = tag.toLowerCase();
+    return (
+      lower.includes('alergia') ||
+      lower.includes('cirug') ||
+      lower.includes('marcapaso') ||
+      lower.includes('implante')
     );
   }
 
-  protected saveAssessment(patient: Patient): void {
-    if (this.assessmentForm.invalid) return;
-    const raw = this.assessmentForm.getRawValue();
-    this.state.updatePatientAssessment(patient.id, {
-      weightKg: Number(raw.weightKg),
-      heightCm: Number(raw.heightCm),
-      origin: raw.origin,
-      medicalDiagnosis: raw.medicalDiagnosis.trim(),
-      mainSymptom: raw.mainSymptom.trim(),
-      affectedZones: this.draftZones(),
-      updatedAt: this.state.todayIso,
-    });
-    this.assessmentSaved.set(true);
-    setTimeout(() => this.assessmentSaved.set(false), 2500);
+  protected formatPainMeta(hist: InitialEvaluationRecord): string {
+    return [hist.painPhase, hist.painDepth].filter(Boolean).join(' · ');
   }
 }

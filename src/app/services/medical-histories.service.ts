@@ -134,7 +134,7 @@ function createInitialHistories(): InitialEvaluationRecord[] {
       neurologicalNotes: '',
       functionalDiagnosis:
         'Síndrome de pinzamiento subacromial derecho con arco doloroso y debilidad de manguito rotador.',
-      suggestedTherapies: ['Ultrasonido', 'Terapia Manual', 'Kinesiotape (+Plus)'],
+      suggestedTherapies: ['Ultrasonido', 'Terapia Manual', 'Kinesiotape'],
       recommendedSessions: 10,
     },
   ];

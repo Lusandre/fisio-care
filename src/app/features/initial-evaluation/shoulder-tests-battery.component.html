@@ -1,0 +1,71 @@
+<div class="space-y-3 rounded-2xl border border-sky-200 bg-sky-50/40 p-3.5 sm:p-4">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <h3 class="text-xs font-bold uppercase tracking-wide text-sky-900">
+        Batería Ortopédica de Hombro
+      </h3>
+      <p class="text-[11px] text-slate-600">
+        Toca <strong>(+)</strong> o <strong>(-)</strong> para registrar; vuelve a tocar el botón activo para desmarcar.
+      </p>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+    @for (group of categories; track group.category) {
+      <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-2xs space-y-2">
+        <p class="border-b border-slate-100 pb-1.5 text-[11px] font-bold uppercase tracking-wide text-[#0F766E]">
+          {{ group.category }}
+        </p>
+        <div class="divide-y divide-slate-100">
+          @for (test of group.tests; track test) {
+            @let state = currentResult(test);
+            <div class="flex items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0">
+              <span
+                [class]="
+                  state === 'Positivo (+)'
+                    ? 'font-semibold text-rose-800'
+                    : state === 'Negativo (-)'
+                      ? 'font-semibold text-emerald-800'
+                      : 'font-medium text-slate-700'
+                "
+                class="text-xs"
+              >
+                {{ test }}
+              </span>
+              <div class="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  (click)="onSelect(test, 'Positivo (+)')"
+                  [attr.aria-pressed]="state === 'Positivo (+)'"
+                  [attr.aria-label]="test + ' positivo'"
+                  [class]="
+                    state === 'Positivo (+)'
+                      ? 'border-rose-600 bg-rose-600 text-white'
+                      : 'border-slate-200 bg-white text-slate-600 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700'
+                  "
+                  class="min-h-11 min-w-11 rounded-lg border px-2.5 text-xs font-bold transition-colors"
+                >
+                  +
+                </button>
+                <button
+                  type="button"
+                  (click)="onSelect(test, 'Negativo (-)')"
+                  [attr.aria-pressed]="state === 'Negativo (-)'"
+                  [attr.aria-label]="test + ' negativo'"
+                  [class]="
+                    state === 'Negativo (-)'
+                      ? 'border-emerald-600 bg-emerald-600 text-white'
+                      : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700'
+                  "
+                  class="min-h-11 min-w-11 rounded-lg border px-2.5 text-xs font-bold transition-colors"
+                >
+                  −
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  </div>
+</div>
