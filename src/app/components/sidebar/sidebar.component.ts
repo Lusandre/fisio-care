@@ -17,6 +17,7 @@ import {
   lucideCheck,
   lucideChevronLeft,
   lucideCoins,
+  lucideListChecks,
   lucidePencil,
   lucideRotateCcw,
   lucideShield,
@@ -35,7 +36,13 @@ interface NavItem {
   label: string;
   route: string;
   description: string;
-  icon: 'lucideCalendar' | 'lucideUsers' | 'lucideActivity' | 'lucideWallet' | 'lucideShield';
+  icon:
+    | 'lucideCalendar'
+    | 'lucideUsers'
+    | 'lucideActivity'
+    | 'lucideWallet'
+    | 'lucideShield'
+    | 'lucideListChecks';
   section: NavSection;
   badgeKey?: 'agenda' | 'station';
   allowedRoles: readonly StaffRole[];
@@ -97,6 +104,14 @@ const NAV_ITEMS: NavItem[] = [
     section: 'gestion',
     allowedRoles: ['admin'],
   },
+  {
+    label: 'Catálogos Clínicos',
+    route: '/catalogos',
+    description: 'Listas y chips rápidos',
+    icon: 'lucideListChecks',
+    section: 'gestion',
+    allowedRoles: ['admin'],
+  },
 ];
 
 @Component({
@@ -109,6 +124,7 @@ const NAV_ITEMS: NavItem[] = [
       lucideUsers,
       lucideWallet,
       lucideShield,
+      lucideListChecks,
       lucideChevronLeft,
       lucideCoins,
       lucideRotateCcw,

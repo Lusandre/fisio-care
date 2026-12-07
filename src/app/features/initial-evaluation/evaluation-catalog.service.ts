@@ -1,10 +1,7 @@
-import { Injectable, effect, signal } from '@angular/core';
+import { Injectable, effect, inject, signal } from '@angular/core';
+import { ClinicalCatalogService } from '../../services/clinical-catalog.service';
 import {
-  AGGRAVATING_CHIPS,
   DIAGNOSIS_QUICK_CHIPS,
-  FUNCTIONAL_LIMITATION_CHIPS,
-  MITIGATING_CHIPS,
-  PERSONAL_HISTORY_CHIPS,
 } from './initial-evaluation.models';
 
 const CATALOG_STORAGE_KEY = 'fisio_eval_catalogs_v1';
@@ -69,258 +66,11 @@ const INITIAL_SPECIAL_TESTS = [
   'Test de FABER / Patrick',
 ];
 
-const PARACLINICAL_FREQUENT = ['RX', 'RMN', 'Ecografía', 'TAC', 'Electromiografía'];
-
-const INITIAL_PARACLINICAL_CATALOG = [
-  ...PARACLINICAL_FREQUENT,
-  'Ecografía musculoesquelética',
-  'Artro-RMN',
-  'Densitometría ósea',
-  'Gammagrafía ósea',
-  'Estudio de conducción nerviosa',
-  'Doppler venoso / arterial',
-  'Perfil reumático / Laboratorio',
-  'Informe traumatológico',
-  'Informe quirúrgico / Protocolo operatorio',
-];
-
-const GAIT_POSTURE_FREQUENT = [
-  'Marcha antálgica',
-  'Antepulsión de hombros',
-  'Escoliosis',
-  'Rectificación cervical',
-  'Hipercifosis',
-];
-
-const INITIAL_GAIT_POSTURE_CATALOG = [
-  ...GAIT_POSTURE_FREQUENT,
-  'Marcha normal',
-  'Claudicación',
-  'Marcha en Trendelenburg',
-  'Marcha espástica / en segador',
-  'Marcha con bastón / muletas',
-  'Asimetría de hombros',
-  'Cabeza adelantada (Forward Head)',
-  'Hiperlordosis lumbar',
-  'Rectificación lumbar',
-  'Basculación pélvica',
-  'Discinesia escapular',
-  'Escápula alada',
-  'Genu valgo',
-  'Genu varo',
-  'Genu recurvatum',
-  'Pie plano',
-  'Pie cavo',
-];
-
-const PALPATION_FREQUENT = [
-  'Contractura muscular',
-  'Puntos gatillo',
-  'Edema / Inflamación',
-  'Dolor puntual',
-  'Aumento de temperatura',
-];
-
-const INITIAL_PALPATION_CATALOG = [
-  ...PALPATION_FREQUENT,
-  'Banda tensa miofascial',
-  'Hipertonía muscular',
-  'Hipotonía / Atrofia muscular',
-  'Derrame articular',
-  'Crepitación articular',
-  'Dolor en inserción tendinosa',
-  'Dolor en interlínea articular',
-  'Dolor en troquíter / corredera bicipital',
-  'Dolor en apófisis espinosas',
-  'Dolor paravertebral',
-  'Cicatriz adherida / fibrosis',
-  'Hematoma / Equimosis',
-  'Nódulo fibroso',
-];
-
-const NEUROLOGICAL_FREQUENT = [
-  'ROT conservados',
-  'ROT alterados',
-  'Déficit sensitivo',
-  'Déficit motor',
-  'Lasègue',
-  'Spurling',
-];
-
-const INITIAL_NEUROLOGICAL_CATALOG = [
-  ...NEUROLOGICAL_FREQUENT,
-  'Sensibilidad conservada',
-  'Fuerza distal conservada',
-  'Hiporreflexia',
-  'Hiperreflexia',
-  'Arreflexia',
-  'Signo de Babinski (+)',
-  'Clonus (+)',
-  'Test de Bragard (+)',
-  'Test de Slump (+)',
-  'Signo de Tinel (+)',
-  'Test de Phalen (+)',
-  'Alteración de dermatomas',
-  'Alteración de miotomas',
-  'Alteración propioceptiva / Equilibrio',
-];
-
 const INITIAL_REFERRING_DOCTORS = [
   'Dr. Luis Herrera (Traumatología)',
   'Dra. Carmen Silva (Fisiatría)',
   'Dr. Andrés Morales (Neurocirugía)',
   'Particular',
-];
-
-const PERSONAL_HISTORY_FREQUENT = [...PERSONAL_HISTORY_CHIPS];
-
-const INITIAL_PERSONAL_HISTORY_CATALOG = [
-  ...PERSONAL_HISTORY_CHIPS,
-  'Hipotiroidismo',
-  'Hipertiroidismo',
-  'Asma bronquial',
-  'EPOC',
-  'Artritis reumatoide',
-  'Artrosis / Osteoartritis',
-  'Osteoporosis / Osteopenia',
-  'Hernia discal previa',
-  'Escoliosis',
-  'Espondilolistesis',
-  'Fibromialgia',
-  'Gota / Hiperuricemia',
-  'Cardiopatía isquémica',
-  'Arritmia cardíaca',
-  'Insuficiencia venosa crónica',
-  'Trombosis venosa profunda previa',
-  'ACV / Ictus previo',
-  'Epilepsia / Convulsiones',
-  'Neuropatía periférica',
-  'Enfermedad renal crónica',
-  'Gastritis / Úlcera péptica',
-  'Antecedente oncológico',
-  'Prótesis articular (cadera / rodilla)',
-  'Material de osteosíntesis',
-  'Embarazo actual',
-  'Tabaquismo',
-  'Dislipidemia (Colesterol / Triglicéridos)',
-  'Migraña crónica',
-  'Trastorno de ansiedad / depresión',
-  'COVID-19 prolongado',
-];
-
-const PHARMACOLOGICAL_FREQUENT = [
-  'AINEs',
-  'Analgésicos',
-  'Relajantes musculares',
-  'Anticoagulantes',
-  'Corticoides',
-];
-
-const AGGRAVATING_FREQUENT = [...AGGRAVATING_CHIPS, 'Movimientos repetitivos'];
-
-const INITIAL_AGGRAVATING_CATALOG = [
-  ...AGGRAVATING_FREQUENT,
-  'Subir escaleras',
-  'Bajar escaleras',
-  'Levantar peso',
-  'Cargar bolsas / mochila',
-  'Flexión de tronco',
-  'Extensión lumbar',
-  'Giros bruscos',
-  'Elevar el brazo por encima de 90°',
-  'Decúbito lateral sobre lado afectado',
-  'Reposo prolongado / Rigidez matutina',
-  'Sedestación prolongada (> 30 min)',
-  'Bipedestación prolongada (> 15 min)',
-  'Conducir prolongado',
-  'Correr / Impacto',
-  'Saltar',
-  'Arrodillarse / Cuclillas',
-  'Uso prolongado de teclado / mouse',
-  'Tos / Estornudo / Maniobra de Valsalva',
-  'Frío / Cambios de clima',
-];
-
-const MITIGATING_FREQUENT = [...MITIGATING_CHIPS, 'Estiramientos suaves'];
-
-const INITIAL_MITIGATING_CATALOG = [
-  ...MITIGATING_FREQUENT,
-  'Crioterapia / Hielo local',
-  'Termoterapia / Calor local',
-  'Elevación del miembro',
-  'Descarga articular',
-  'Masaje / Liberación miofascial',
-  'Cambio frecuente de postura',
-  'Caminata suave',
-  'Movilización articular suave',
-  'Vendaje / Férula / Soporte',
-  'TENS / Electroanalgesia',
-  'Analgésicos',
-  'AINEs',
-  'Relajantes musculares',
-  'Baño de agua tibia',
-  'Posición antiálgica / Almohada',
-];
-
-const LIMITATION_FREQUENT = [...FUNCTIONAL_LIMITATION_CHIPS];
-
-const INITIAL_LIMITATION_CATALOG = [
-  ...LIMITATION_FREQUENT,
-  'Bajar escaleras',
-  'Peinarse / Lavarse la cabeza',
-  'Abrocharse la ropa detrás',
-  'Alcanzar objetos altos',
-  'Cargar bolsas del mercado',
-  'Ponerse medias o zapatos',
-  'Agacharse / Recoger objetos del suelo',
-  'Permanecer sentado > 30 min',
-  'Permanecer de pie > 15 min',
-  'Dormir sobre el lado afectado',
-  'Girar el cuello al conducir',
-  'Escribir o usar teclado',
-  'Practicar deporte / Entrenar',
-  'Labores domésticas',
-  'Subir y bajar del vehículo',
-  'Levantarse de la cama o silla',
-];
-
-const INITIAL_PHARMACOLOGICAL_CATALOG = [
-  ...PHARMACOLOGICAL_FREQUENT,
-  'Ibuprofeno',
-  'Diclofenac',
-  'Naproxeno',
-  'Meloxicam',
-  'Ketoprofeno',
-  'Celecoxib',
-  'Etoricoxib',
-  'Paracetamol / Acetaminofén',
-  'Tramadol',
-  'Codeína',
-  'Pregabalina',
-  'Gabapentina',
-  'Ciclobenzaprina',
-  'Tiocolchicósido',
-  'Metocarbamol',
-  'Tizanidina',
-  'Prednisona',
-  'Dexametasona',
-  'Betametasona',
-  'Warfarina',
-  'Rivaroxabán',
-  'Apixabán',
-  'Ácido acetilsalicílico (AAS)',
-  'Clopidogrel',
-  'Losartán',
-  'Enalapril',
-  'Amlodipino',
-  'Metformina',
-  'Insulina',
-  'Levotiroxina',
-  'Omeprazol / Protectores gástricos',
-  'Complejo B / Neurobión',
-  'Calcio + Vitamina D',
-  'Glucosamina / Condroitina',
-  'Colágeno hidrolizado',
 ];
 
 function createInitialCatalogs(): PersistedCatalogs {
@@ -342,30 +92,31 @@ export interface ZonePresetResult {
   providedIn: 'root',
 })
 export class EvaluationCatalogService {
+  private readonly clinicalCatalogs = inject(ClinicalCatalogService);
   private readonly state = signal<PersistedCatalogs>(this.loadInitial());
 
   readonly diagnoses = () => this.state().diagnoses;
   readonly amaMovements = () => this.state().amaMovements;
   readonly specialTests = () => this.state().specialTests;
   readonly referringDoctors = () => this.state().referringDoctors;
-  readonly personalHistoryFrequent = () => PERSONAL_HISTORY_FREQUENT;
-  readonly personalHistoryCatalog = () => INITIAL_PERSONAL_HISTORY_CATALOG;
-  readonly pharmacologicalFrequent = () => PHARMACOLOGICAL_FREQUENT;
-  readonly pharmacologicalCatalog = () => INITIAL_PHARMACOLOGICAL_CATALOG;
-  readonly aggravatingFrequent = () => AGGRAVATING_FREQUENT;
-  readonly aggravatingCatalog = () => INITIAL_AGGRAVATING_CATALOG;
-  readonly mitigatingFrequent = () => MITIGATING_FREQUENT;
-  readonly mitigatingCatalog = () => INITIAL_MITIGATING_CATALOG;
-  readonly functionalLimitationFrequent = () => LIMITATION_FREQUENT;
-  readonly functionalLimitationCatalog = () => INITIAL_LIMITATION_CATALOG;
-  readonly paraclinicalFrequent = () => PARACLINICAL_FREQUENT;
-  readonly paraclinicalCatalog = () => INITIAL_PARACLINICAL_CATALOG;
-  readonly gaitPostureFrequent = () => GAIT_POSTURE_FREQUENT;
-  readonly gaitPostureCatalog = () => INITIAL_GAIT_POSTURE_CATALOG;
-  readonly palpationFrequent = () => PALPATION_FREQUENT;
-  readonly palpationCatalog = () => INITIAL_PALPATION_CATALOG;
-  readonly neurologicalFrequent = () => NEUROLOGICAL_FREQUENT;
-  readonly neurologicalCatalog = () => INITIAL_NEUROLOGICAL_CATALOG;
+  readonly personalHistoryFrequent = this.clinicalCatalogs.antecedenteFrequent;
+  readonly personalHistoryCatalog = this.clinicalCatalogs.antecedenteCatalog;
+  readonly pharmacologicalFrequent = this.clinicalCatalogs.farmacologicoFrequent;
+  readonly pharmacologicalCatalog = this.clinicalCatalogs.farmacologicoCatalog;
+  readonly aggravatingFrequent = this.clinicalCatalogs.aggravatingFrequent;
+  readonly aggravatingCatalog = this.clinicalCatalogs.aggravatingCatalog;
+  readonly mitigatingFrequent = this.clinicalCatalogs.mitigatingFrequent;
+  readonly mitigatingCatalog = this.clinicalCatalogs.mitigatingCatalog;
+  readonly functionalLimitationFrequent = this.clinicalCatalogs.limitacionFrequent;
+  readonly functionalLimitationCatalog = this.clinicalCatalogs.limitacionCatalog;
+  readonly paraclinicalFrequent = this.clinicalCatalogs.paraclinicoFrequent;
+  readonly paraclinicalCatalog = this.clinicalCatalogs.paraclinicoCatalog;
+  readonly gaitPostureFrequent = this.clinicalCatalogs.marchaPosturaFrequent;
+  readonly gaitPostureCatalog = this.clinicalCatalogs.marchaPosturaCatalog;
+  readonly palpationFrequent = this.clinicalCatalogs.palpacionFrequent;
+  readonly palpationCatalog = this.clinicalCatalogs.palpacionCatalog;
+  readonly neurologicalFrequent = this.clinicalCatalogs.neurologicoFrequent;
+  readonly neurologicalCatalog = this.clinicalCatalogs.neurologicoCatalog;
 
   constructor() {
     effect(() => {

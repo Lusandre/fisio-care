@@ -72,6 +72,15 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'catalogos',
+    title: 'Catálogos Clínicos | FisioCare',
+    canActivate: [authGuard, roleGuard(['admin'])],
+    loadComponent: () =>
+      import('./features/clinical-catalogs/clinical-catalogs-page.component').then(
+        (m) => m.ClinicalCatalogsPageComponent,
+      ),
+  },
+  {
     path: '**',
     redirectTo: 'agenda',
   },

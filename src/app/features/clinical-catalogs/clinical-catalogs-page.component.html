@@ -1,0 +1,329 @@
+<div class="flex flex-col gap-5">
+  <!-- Encabezado -->
+  <div class="flex flex-col gap-1">
+    <h1 class="text-foreground text-2xl font-bold tracking-tight">Catálogos Clínicos</h1>
+    <p class="text-muted-foreground text-sm">
+      Administra los términos y chips rápidos de las evaluaciones iniciales. Los cambios se reflejan en tiempo real.
+    </p>
+  </div>
+
+  <!-- Selector horizontal de categorías -->
+  <div
+    role="tablist"
+    aria-label="Categorías de catálogos clínicos"
+    class="flex items-center gap-2 overflow-x-auto pb-1"
+  >
+    @for (cat of catalogService.categories; track cat.id) {
+      @let isSelected = selectedCategory() === cat.id;
+      <button
+        hlmBtn
+        type="button"
+        role="tab"
+        [attr.aria-selected]="isSelected"
+        [variant]="isSelected ? 'default' : 'outline'"
+        size="sm"
+        class="min-h-11 shrink-0 gap-2 sm:min-h-9"
+        (click)="selectCategory(cat.id)"
+      >
+        <span>{{ cat.label }}</span>
+        <span
+          hlmBadge
+          [variant]="isSelected ? 'secondary' : 'outline'"
+          class="px-1.5 py-0 text-[10px]"
+        >
+          {{ catalogService.activeCountByCategory()[cat.id] }}
+        </span>
+      </button>
+    }
+  </div>
+
+  <!-- Tarjeta principal de gestión -->
+  <section hlmCard class="gap-4 py-4 sm:py-5">
+    <div hlmCardHeader class="border-border border-b pb-4">
+      <h2 hlmCardTitle class="text-base">{{ currentCategoryMeta().label }}</h2>
+      <p hlmCardDescription>{{ currentCategoryMeta().description }}</p>
+      <div hlmCardAction>
+        <span hlmBadge variant="outline" class="gap-1">
+          <ng-icon name="lucideSparkles" size="12" aria-hidden="true" />
+          {{ frequentCountInCategory() }} chips rápidos activos
+        </span>
+      </div>
+    </div>
+
+    <div hlmCardContent class="flex flex-col gap-3">
+      <!-- Barra de creación rápida -->
+      <form (ngSubmit)="handleAddItem()" class="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div class="min-w-0 flex-1">
+          <label for="new-catalog-term" class="sr-only">Nuevo término</label>
+          <input
+            hlmInput
+            id="new-catalog-term"
+            type="text"
+            [ngModel]="newLabel()"
+            (ngModelChange)="newLabel.set($event); createFeedback.set(null)"
+            name="newLabel"
+            [placeholder]="'Agregar término en ' + currentCategoryMeta().label + '...'"
+            class="min-h-11 w-full sm:min-h-9"
+          />
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
+          <label hlmLabel class="flex min-h-11 cursor-pointer items-center gap-2 text-xs sm:min-h-9">
+            <hlm-switch
+              [checked]="newIsFrequent()"
+              (checkedChange)="newIsFrequent.set($event)"
+              aria-label="Marcar como chip rápido"
+            />
+            <span>Chip rápido</span>
+          </label>
+
+          <button hlmBtn type="submit" size="sm" class="min-h-11 gap-1.5 sm:min-h-9">
+            <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
+            Agregar
+          </button>
+        </div>
+      </form>
+
+      <!-- Alerta inline de duplicado o error -->
+      @if (createFeedback(); as fb) {
+        <div
+          role="alert"
+          class="border-destructive/30 bg-destructive/10 text-destructive flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs font-medium"
+        >
+          <div class="flex items-center gap-2">
+            <ng-icon name="lucideAlertCircle" size="15" class="shrink-0" aria-hidden="true" />
+            <span>{{ fb.message }}</span>
+          </div>
+          @if (fb.inactiveItemId; as inactiveId) {
+            <button
+              hlmBtn
+              type="button"
+              variant="outline"
+              size="xs"
+              class="min-h-9 gap-1 bg-white"
+              (click)="reactivateDuplicate(inactiveId)"
+            >
+              <ng-icon name="lucideRotateCcw" size="13" aria-hidden="true" />
+              Reactivar
+            </button>
+          }
+        </div>
+      }
+
+      <!-- Buscador interno -->
+      <div class="relative">
+        <label for="catalog-search" class="sr-only">Buscar en categoría</label>
+        <ng-icon
+          name="lucideSearch"
+          size="16"
+          class="text-muted-foreground pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+          aria-hidden="true"
+        />
+        <input
+          hlmInput
+          id="catalog-search"
+          type="search"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+          placeholder="Filtrar términos en esta categoría..."
+          class="min-h-11 w-full pl-9 sm:min-h-9"
+        />
+      </div>
+
+      @if (editError(); as err) {
+        <p role="alert" class="text-destructive text-xs font-medium">{{ err }}</p>
+      }
+
+      <!-- Vista Tabla Desktop -->
+      <div class="border-border hidden overflow-hidden rounded-lg border md:block">
+        <table class="w-full border-collapse text-left text-sm">
+          <thead class="bg-muted/60 border-border border-b text-xs font-semibold uppercase tracking-wide">
+            <tr>
+              <th class="text-muted-foreground px-4 py-2.5">Término clínico</th>
+              <th class="text-muted-foreground w-44 px-4 py-2.5 text-center">Chip rápido (1 toque)</th>
+              <th class="text-muted-foreground w-36 px-4 py-2.5 text-center">Estado</th>
+            </tr>
+          </thead>
+          <tbody class="divide-border divide-y">
+            @for (item of categoryItems(); track item.id) {
+              <tr
+                class="transition-colors hover:bg-muted/30"
+                [class.opacity-60]="!item.isActive"
+              >
+                <td class="px-4 py-2.5">
+                  @if (editingItemId() === item.id) {
+                    <div class="flex items-center gap-1.5">
+                      <input
+                        hlmInput
+                        type="text"
+                        [ngModel]="editingLabel()"
+                        (ngModelChange)="editingLabel.set($event)"
+                        (keydown.enter)="saveInlineEdit(item.id)"
+                        (keydown.escape)="cancelInlineEdit()"
+                        aria-label="Editar nombre del término"
+                        class="h-8 flex-1 text-sm"
+                      />
+                      <button
+                        hlmBtn
+                        type="button"
+                        size="icon-xs"
+                        aria-label="Guardar cambio"
+                        (click)="saveInlineEdit(item.id)"
+                      >
+                        <ng-icon name="lucideCheck" size="14" aria-hidden="true" />
+                      </button>
+                      <button
+                        hlmBtn
+                        type="button"
+                        variant="outline"
+                        size="icon-xs"
+                        aria-label="Cancelar edición"
+                        (click)="cancelInlineEdit()"
+                      >
+                        <ng-icon name="lucideX" size="14" aria-hidden="true" />
+                      </button>
+                    </div>
+                  } @else {
+                    <div class="flex items-center gap-2">
+                      <button
+                        type="button"
+                        (click)="startInlineEdit(item)"
+                        title="Clic para editar"
+                        class="text-foreground hover:text-primary group inline-flex items-center gap-1.5 text-left font-medium transition-colors"
+                      >
+                        <span>{{ item.label }}</span>
+                        <ng-icon
+                          name="lucidePencil"
+                          size="13"
+                          class="text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100"
+                          aria-hidden="true"
+                        />
+                      </button>
+                      @if (!item.isActive) {
+                        <span hlmBadge variant="secondary" class="text-[10px]">Inactivo</span>
+                      }
+                    </div>
+                  }
+                </td>
+
+                <td class="px-4 py-2.5 text-center">
+                  <div class="inline-flex items-center justify-center gap-2">
+                    <hlm-switch
+                      [checked]="item.isFrequent"
+                      [disabled]="!item.isActive"
+                      (checkedChange)="catalogService.toggleFrequent(item.id)"
+                      [attr.aria-label]="'Chip rápido para ' + item.label"
+                    />
+                  </div>
+                </td>
+
+                <td class="px-4 py-2.5 text-center">
+                  <div class="inline-flex items-center justify-center gap-2">
+                    <hlm-switch
+                      [checked]="item.isActive"
+                      (checkedChange)="catalogService.toggleActive(item.id)"
+                      [attr.aria-label]="'Activar o desactivar ' + item.label"
+                    />
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="3" class="text-muted-foreground px-4 py-8 text-center text-xs">
+                  No se encontraron términos con ese filtro en {{ currentCategoryMeta().label }}.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Vista Tarjetas Móvil (< 768px) -->
+      <div class="flex flex-col gap-2.5 md:hidden">
+        @for (item of categoryItems(); track item.id) {
+          <div
+            class="border-border flex flex-col gap-3 rounded-lg border p-3.5"
+            [class.opacity-60]="!item.isActive"
+          >
+            @if (editingItemId() === item.id) {
+              <div class="flex items-center gap-1.5">
+                <input
+                  hlmInput
+                  type="text"
+                  [ngModel]="editingLabel()"
+                  (ngModelChange)="editingLabel.set($event)"
+                  (keydown.enter)="saveInlineEdit(item.id)"
+                  (keydown.escape)="cancelInlineEdit()"
+                  aria-label="Editar nombre del término"
+                  class="min-h-11 flex-1 text-sm"
+                />
+                <button
+                  hlmBtn
+                  type="button"
+                  size="icon"
+                  class="min-h-11 min-w-11"
+                  aria-label="Guardar cambio"
+                  (click)="saveInlineEdit(item.id)"
+                >
+                  <ng-icon name="lucideCheck" size="16" aria-hidden="true" />
+                </button>
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  class="min-h-11 min-w-11"
+                  aria-label="Cancelar edición"
+                  (click)="cancelInlineEdit()"
+                >
+                  <ng-icon name="lucideX" size="16" aria-hidden="true" />
+                </button>
+              </div>
+            } @else {
+              <div class="flex items-start justify-between gap-2">
+                <button
+                  type="button"
+                  (click)="startInlineEdit(item)"
+                  class="text-foreground flex min-h-11 flex-1 items-center gap-2 text-left text-sm font-semibold"
+                >
+                  <span>{{ item.label }}</span>
+                  <ng-icon name="lucidePencil" size="14" class="text-muted-foreground shrink-0" aria-hidden="true" />
+                </button>
+                @if (!item.isActive) {
+                  <span hlmBadge variant="secondary" class="shrink-0">Inactivo</span>
+                }
+              </div>
+            }
+
+            <div class="border-border flex items-center justify-between gap-3 border-t pt-2.5 text-xs">
+              <label class="flex min-h-11 items-center gap-2">
+                <hlm-switch
+                  [checked]="item.isFrequent"
+                  [disabled]="!item.isActive"
+                  (checkedChange)="catalogService.toggleFrequent(item.id)"
+                  [attr.aria-label]="'Chip rápido para ' + item.label"
+                />
+                <span class="text-muted-foreground font-medium">Chip rápido</span>
+              </label>
+
+              <label class="flex min-h-11 items-center gap-2">
+                <hlm-switch
+                  [checked]="item.isActive"
+                  (checkedChange)="catalogService.toggleActive(item.id)"
+                  [attr.aria-label]="'Activar o desactivar ' + item.label"
+                />
+                <span class="text-muted-foreground font-medium">
+                  {{ item.isActive ? 'Activo' : 'Inactivo' }}
+                </span>
+              </label>
+            </div>
+          </div>
+        } @empty {
+          <p class="text-muted-foreground py-8 text-center text-xs">
+            No se encontraron términos con ese filtro en {{ currentCategoryMeta().label }}.
+          </p>
+        }
+      </div>
+    </div>
+  </section>
+</div>

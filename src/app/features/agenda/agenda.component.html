@@ -67,8 +67,9 @@
 
   <!-- Contenedor principal del Calendario (Spartan Card + Custom Toolbar + FullCalendar) -->
   <section hlmCard aria-label="Calendario de citas" class="gap-4 py-4 sm:py-5">
-    <div hlmCardHeader class="border-border border-b pb-4">
+    <div hlmCardHeader class="border-border grid-cols-1 border-b pb-4">
       <app-agenda-toolbar
+        class="w-full"
         [title]="calendarTitle()"
         [currentView]="currentView()"
         [selectedTherapistId]="selectedTherapistId()"
