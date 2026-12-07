@@ -1,0 +1,145 @@
+<div class="flex flex-col gap-3">
+  <!-- Fila principal de controles -->
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <!-- Izquierda: Hoy, < / > y título dinámico -->
+    <div class="flex flex-wrap items-center gap-2">
+      <button
+        hlmBtn
+        type="button"
+        variant="outline"
+        size="sm"
+        class="min-h-11 sm:min-h-9"
+        (click)="goToday.emit()"
+      >
+        Hoy
+      </button>
+
+      <div class="flex items-center gap-1">
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          size="icon-sm"
+          class="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
+          aria-label="Período anterior"
+          (click)="goPrev.emit()"
+        >
+          <ng-icon name="lucideChevronLeft" size="16" aria-hidden="true" />
+        </button>
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          size="icon-sm"
+          class="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
+          aria-label="Período siguiente"
+          (click)="goNext.emit()"
+        >
+          <ng-icon name="lucideChevronRight" size="16" aria-hidden="true" />
+        </button>
+      </div>
+
+      <h2 class="text-foreground ps-1 text-base font-semibold capitalize sm:text-lg">
+        {{ title() }}
+      </h2>
+    </div>
+
+    <!-- Derecha: Selector de fisio, segmented control de vistas y + Nueva Cita -->
+    <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+      <hlm-select
+        class="w-full sm:w-52"
+        [value]="selectedTherapistId()"
+        [itemToString]="therapistItemToString"
+        (valueChange)="onSelectTherapist($event)"
+      >
+        <hlm-select-trigger class="min-h-11 w-full sm:min-h-9" aria-label="Filtrar por fisioterapeuta">
+          <hlm-select-value placeholder="Todos los fisios" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          <hlm-select-item value="all">Todos los fisios</hlm-select-item>
+          @for (t of therapists(); track t.id) {
+            <hlm-select-item [value]="t.id">
+              <span class="flex items-center gap-2">
+                <span
+                  class="size-2 shrink-0 rounded-full"
+                  [style.backgroundColor]="therapistColor(t.id)"
+                  aria-hidden="true"
+                ></span>
+                <span class="truncate">{{ t.fullName }}</span>
+              </span>
+            </hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
+
+      <!-- Segmented control de vistas -->
+      <div
+        role="group"
+        aria-label="Cambiar vista del calendario"
+        class="bg-muted flex items-center gap-1 rounded-md p-1"
+      >
+        @for (view of viewOptions; track view.id) {
+          <button
+            type="button"
+            (click)="viewChange.emit(view.id)"
+            [attr.aria-label]="view.ariaLabel"
+            [attr.aria-pressed]="currentView() === view.id"
+            [class.bg-background]="currentView() === view.id"
+            [class.text-foreground]="currentView() === view.id"
+            [class.shadow-xs]="currentView() === view.id"
+            [class.text-muted-foreground]="currentView() !== view.id"
+            [class.hover:text-foreground]="currentView() !== view.id"
+            class="min-h-9 rounded-sm px-2.5 text-xs font-medium transition-colors sm:min-h-7"
+          >
+            {{ view.label }}
+          </button>
+        }
+      </div>
+
+      <button
+        hlmBtn
+        type="button"
+        size="sm"
+        class="min-h-11 w-full gap-1.5 sm:min-h-9 sm:w-auto"
+        (click)="newAppointment.emit()"
+      >
+        <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
+        Nueva Cita
+      </button>
+    </div>
+  </div>
+
+  <!-- Leyenda interactiva fija por fisioterapeuta (sin layout shift) -->
+  @if (therapists().length > 0) {
+    <div class="flex flex-wrap items-center gap-2" aria-label="Filtro rápido por fisioterapeuta">
+      <span class="text-muted-foreground text-xs font-medium">Fisioterapeutas:</span>
+      <button
+        type="button"
+        hlmBadge
+        [variant]="selectedTherapistId() === 'all' ? 'default' : 'outline'"
+        (click)="therapistChange.emit('all')"
+        class="cursor-pointer py-1 transition-colors"
+        aria-label="Mostrar todos los fisioterapeutas"
+      >
+        Todos
+      </button>
+      @for (t of therapists(); track t.id) {
+        <button
+          type="button"
+          hlmBadge
+          [variant]="selectedTherapistId() === t.id ? 'default' : 'outline'"
+          (click)="therapistChange.emit(t.id)"
+          class="cursor-pointer gap-1.5 py-1 transition-colors"
+          [attr.aria-label]="'Filtrar agenda por ' + t.fullName"
+        >
+          <span
+            class="size-2 shrink-0 rounded-full"
+            [style.backgroundColor]="selectedTherapistId() === t.id ? '#ffffff' : therapistColor(t.id)"
+            aria-hidden="true"
+          ></span>
+          <span>{{ t.fullName }}</span>
+        </button>
+      }
+    </div>
+  }
+</div>

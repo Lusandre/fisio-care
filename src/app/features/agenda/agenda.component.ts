@@ -4,64 +4,80 @@ import {
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { FullCalendarModule } from '@fullcalendar/angular';
-import { CalendarOptions, EventClickArg, EventInput } from '@fullcalendar/core';
+import { FullCalendarComponent, FullCalendarModule } from '@fullcalendar/angular';
+import {
+  CalendarOptions,
+  DateSelectArg,
+  DatesSetArg,
+  EventClickArg,
+  EventDropArg,
+  EventHoveringArg,
+  EventInput,
+} from '@fullcalendar/core';
 import esLocale from '@fullcalendar/core/locales/es';
 import dayGridPlugin from '@fullcalendar/daygrid';
-import interactionPlugin, { DateClickArg } from '@fullcalendar/interaction';
+import interactionPlugin, { EventResizeDoneArg } from '@fullcalendar/interaction';
 import timeGridPlugin from '@fullcalendar/timegrid';
-import { StatusBadgeComponent } from '../../components/status-badge/status-badge.component';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideAlertCircle, lucideX } from '@ng-icons/lucide';
+import { HlmButton } from '@spartan-ng/helm/button';
+import { HlmCardImports } from '@spartan-ng/helm/card';
+import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { Appointment, AppointmentStatus } from '../../models/clinic.models';
 import { ClinicStateService } from '../../services/clinic-state.service';
 import { PhysioStationService } from '../../services/physio-station.service';
-import { NewAppointmentModalComponent } from './new-appointment-modal.component';
-
-const ALL_STATUSES: AppointmentStatus[] = [
-  'Pendiente',
-  'Confirmada',
-  'En sala',
-  'Completada',
-  'Cancelada',
-  'No asistió',
-];
-
-const STATUS_EVENT_COLORS: Record<
-  AppointmentStatus,
-  { bg: string; text: string; border: string }
-> = {
-  Pendiente: { bg: '#FEF3C7', text: '#92400E', border: '#F59E0B' },
-  Confirmada: { bg: '#E0F2FE', text: '#075985', border: '#0284C7' },
-  'En sala': { bg: '#CCFBF1', text: '#0F766E', border: '#0F766E' },
-  Completada: { bg: '#D1FAE5', text: '#065F46', border: '#10B981' },
-  Cancelada: { bg: '#F1F5F9', text: '#475569', border: '#94A3B8' },
-  'No asistió': { bg: '#FFE4E6', text: '#9F1239', border: '#F43F5E' },
-};
+import {
+  AppointmentEventExtendedProps,
+  CalendarViewType,
+  addMinutesToTime,
+  formatLocalIsoDate,
+  formatLocalTime,
+  getTherapistColor,
+} from './components/agenda-models';
+import { AgendaToolbarComponent } from './components/agenda-toolbar/agenda-toolbar.component';
+import {
+  AppointmentDetailDialogComponent,
+  AppointmentDetailDialogContext,
+  AppointmentDetailDialogResult,
+} from './components/appointment-detail-dialog/appointment-detail-dialog.component';
+import {
+  AppointmentFormDialogComponent,
+  AppointmentFormDialogContext,
+  AppointmentFormDialogResult,
+} from './components/appointment-form-dialog/appointment-form-dialog.component';
 
 @Component({
   selector: 'app-agenda',
   imports: [
-    FormsModule,
     FullCalendarModule,
-    StatusBadgeComponent,
-    NewAppointmentModalComponent,
+    HlmCardImports,
+    HlmButton,
+    NgIcon,
+    AgendaToolbarComponent,
   ],
+  providers: [provideIcons({ lucideAlertCircle, lucideX })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './agenda.component.html',
 })
 export class AgendaComponent {
   protected readonly state = inject(ClinicStateService);
   private readonly stationService = inject(PhysioStationService);
+  private readonly dialogService = inject(HlmDialogService);
   private readonly router = inject(Router);
 
-  protected readonly allStatuses = ALL_STATUSES;
+  private readonly calendarRef = viewChild(FullCalendarComponent);
+
+  private readonly initialViewMode: CalendarViewType =
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'timeGridDay' : 'workWeek';
+
+  protected readonly currentView = signal<CalendarViewType>(this.initialViewMode);
+  protected readonly calendarTitle = signal<string>('Agenda Clínica');
   protected readonly selectedTherapistId = signal<string>('all');
-  protected readonly showNewModal = signal(false);
-  protected readonly modalInitialDate = signal(this.state.todayIso);
-  protected readonly modalInitialTime = signal('09:00');
-  protected readonly selectedAppointmentId = signal<string | null>(null);
+  protected readonly visibleRange = signal<{ start: string; end: string } | null>(null);
+  protected readonly rescheduleError = signal<string | null>(null);
 
   protected readonly filteredAppointments = computed(() => {
     const therapistId = this.selectedTherapistId();
@@ -74,110 +90,294 @@ export class AgendaComponent {
     this.filteredAppointments().filter((a) => a.date === this.state.todayIso),
   );
 
-  protected readonly selectedAppointment = computed(() => {
-    const id = this.selectedAppointmentId();
-    if (!id) return null;
-    return this.state.appointments().find((a) => a.id === id) ?? null;
+  protected readonly calendarEvents = computed<EventInput[]>(() => {
+    const range = this.visibleRange();
+    const therapists = this.state.therapists();
+
+    return this.filteredAppointments()
+      .filter((apt) => !range || (apt.date >= range.start && apt.date <= range.end))
+      .map((apt) => {
+        const patient = this.state.getPatientById(apt.patientId);
+        const therapist = this.state.getTherapistById(apt.therapistId);
+        const colors = getTherapistColor(apt.therapistId, therapists);
+        const duration = apt.durationMinutes ?? 60;
+        const endTime = addMinutesToTime(apt.time, duration);
+        const isCanceled = apt.status === 'Cancelada';
+
+        const pkg = patient?.activePackage;
+        const sessionCounter = pkg
+          ? `${pkg.totalSessions - pkg.remainingSessions}/${pkg.totalSessions}`
+          : null;
+
+        const extendedProps: AppointmentEventExtendedProps = {
+          appointmentId: apt.id,
+          patientName: patient?.fullName ?? 'Paciente',
+          therapistName: therapist?.fullName ?? 'Sin asignar',
+          therapistInitials: therapist?.avatarInitials ?? 'FC',
+          status: apt.status,
+          timeRange: `${apt.time}–${endTime}`,
+          sessionCounter,
+          dotColor: colors.dot,
+        };
+
+        return {
+          id: apt.id,
+          title: extendedProps.patientName,
+          start: `${apt.date}T${apt.time}:00`,
+          end: `${apt.date}T${endTime}:00`,
+          backgroundColor: isCanceled ? 'var(--muted)' : colors.bg,
+          borderColor: isCanceled ? 'var(--border)' : colors.border,
+          textColor: isCanceled ? 'var(--muted-foreground)' : colors.text,
+          classNames: isCanceled ? ['opacity-65', 'line-through'] : [],
+          extendedProps,
+        };
+      });
   });
 
-  protected readonly calendarEvents = computed<EventInput[]>(() =>
-    this.filteredAppointments().map((apt) => {
-      const patient = this.state.getPatientById(apt.patientId);
-      const therapist = this.state.getTherapistById(apt.therapistId);
-      const colors = STATUS_EVENT_COLORS[apt.status];
-      const start = `${apt.date}T${apt.time}:00`;
-      const endHour = String(Number(apt.time.split(':')[0]) + 1).padStart(2, '0');
-      const end = `${apt.date}T${endHour}:00:00`;
-
-      return {
-        id: apt.id,
-        title: `${patient?.fullName ?? 'Paciente'} · ${therapist?.avatarInitials ?? ''}`,
-        start,
-        end,
-        backgroundColor: colors.bg,
-        borderColor: colors.border,
-        textColor: colors.text,
-      };
-    }),
-  );
-
-  protected readonly calendarOptions = computed<CalendarOptions>(() => ({
+  protected readonly calendarOptions: CalendarOptions = {
     plugins: [dayGridPlugin, timeGridPlugin, interactionPlugin],
     locale: esLocale,
-    initialView: 'timeGridWeek',
-    headerToolbar: {
-      left: 'prev,next today',
-      center: 'title',
-      right: 'dayGridMonth,timeGridWeek,timeGridDay',
+    initialView: this.initialViewMode,
+    headerToolbar: false,
+    views: {
+      workWeek: {
+        type: 'timeGridWeek',
+        hiddenDays: [0, 6],
+      },
     },
-    buttonText: {
-      today: 'Hoy',
-      month: 'Mes',
-      week: 'Semana',
-      day: 'Día',
-    },
-    slotMinTime: '08:00:00',
-    slotMaxTime: '18:00:00',
-    slotDuration: '01:00:00',
+    slotMinTime: '07:00:00',
+    slotMaxTime: '16:00:00',
+    slotDuration: '00:30:00',
     allDaySlot: false,
-    nowIndicator: true,
-    height: 'auto',
     weekends: false,
     firstDay: 1,
-    events: this.calendarEvents(),
-    dateClick: (arg) => this.handleDateClick(arg),
+    nowIndicator: true,
+    eventDisplay: 'block',
+    selectable: true,
+    selectMirror: true,
+    editable: true,
+    eventOverlap: true,
+    height: 'auto',
+    expandRows: true,
+    datesSet: (arg) => this.handleDatesSet(arg),
+    select: (arg) => this.handleGridSelect(arg),
     eventClick: (arg) => this.handleEventClick(arg),
-  }));
-
-  protected statusColor(status: AppointmentStatus) {
-    return STATUS_EVENT_COLORS[status];
-  }
+    eventDrop: (arg) => this.handleEventDrop(arg),
+    eventResize: (arg) => this.handleEventResize(arg),
+    eventMouseEnter: (arg) => this.handleEventMouseEnter(arg),
+    eventMouseLeave: (arg) => this.handleEventMouseLeave(arg),
+  };
 
   protected countTodayByStatus(status: AppointmentStatus): number {
     return this.todayAppointments().filter((a) => a.status === status).length;
   }
 
-  protected openNewModal(date: string, time: string): void {
-    this.modalInitialDate.set(date);
-    this.modalInitialTime.set(time);
-    this.showNewModal.set(true);
+  protected onGoToday(): void {
+    this.calendarRef()?.getApi().today();
   }
 
-  private handleDateClick(arg: DateClickArg): void {
-    const iso = arg.dateStr;
-    const datePart = iso.slice(0, 10);
-    let timePart = '09:00';
-    if (iso.includes('T')) {
-      const hour = iso.slice(11, 13);
-      const numHour = Number(hour);
-      if (numHour >= 8 && numHour <= 17) {
-        timePart = `${hour}:00`;
-      }
+  protected onGoPrev(): void {
+    this.calendarRef()?.getApi().prev();
+  }
+
+  protected onGoNext(): void {
+    this.calendarRef()?.getApi().next();
+  }
+
+  protected onViewChange(view: CalendarViewType): void {
+    this.currentView.set(view);
+    this.calendarRef()?.getApi().changeView(view);
+  }
+
+  protected openCreateDialog(
+    initialDate = this.state.todayIso,
+    initialTime = '09:00',
+    initialDurationMinutes = 60,
+  ): void {
+    this.rescheduleError.set(null);
+    this.dialogService.open<AppointmentFormDialogResult, AppointmentFormDialogContext>(
+      AppointmentFormDialogComponent,
+      {
+        contentClass: 'sm:max-w-[540px]',
+        context: {
+          mode: 'create',
+          initialDate,
+          initialTime,
+          initialDurationMinutes,
+          initialTherapistId: this.selectedTherapistId(),
+        },
+      },
+    );
+  }
+
+  private openEditDialog(appointment: Appointment): void {
+    this.rescheduleError.set(null);
+    this.dialogService.open<AppointmentFormDialogResult, AppointmentFormDialogContext>(
+      AppointmentFormDialogComponent,
+      {
+        contentClass: 'sm:max-w-[540px]',
+        context: {
+          mode: 'edit',
+          appointment,
+          initialDate: appointment.date,
+          initialTime: appointment.time,
+          initialDurationMinutes: appointment.durationMinutes ?? 60,
+          initialTherapistId: appointment.therapistId,
+        },
+      },
+    );
+  }
+
+  private handleDatesSet(arg: DatesSetArg): void {
+    this.calendarTitle.set(arg.view.title);
+    const viewType = arg.view.type as CalendarViewType;
+    if (
+      viewType === 'workWeek' ||
+      viewType === 'timeGridWeek' ||
+      viewType === 'timeGridDay' ||
+      viewType === 'dayGridMonth'
+    ) {
+      this.currentView.set(viewType);
     }
-    this.openNewModal(datePart, timePart);
+    this.visibleRange.set({
+      start: arg.startStr.slice(0, 10),
+      end: arg.endStr.slice(0, 10),
+    });
+  }
+
+  private handleGridSelect(arg: DateSelectArg): void {
+    arg.view.calendar.unselect();
+    const date = formatLocalIsoDate(arg.start);
+    const time = arg.allDay ? '09:00' : formatLocalTime(arg.start);
+    const diffMin = Math.round((arg.end.getTime() - arg.start.getTime()) / 60_000);
+    const duration = arg.allDay ? 60 : Math.min(Math.max(diffMin || 60, 30), 120);
+    this.openCreateDialog(date, time, duration);
   }
 
   private handleEventClick(arg: EventClickArg): void {
-    this.selectedAppointmentId.set(arg.event.id);
+    const dialogRef = this.dialogService.open<
+      AppointmentDetailDialogResult,
+      AppointmentDetailDialogContext
+    >(AppointmentDetailDialogComponent, {
+      contentClass: 'sm:max-w-[480px]',
+      context: { appointmentId: arg.event.id },
+    });
+
+    dialogRef.closed$.subscribe((result) => {
+      if (!result) return;
+      if (result.action === 'edit') {
+        this.openEditDialog(result.appointment);
+      } else if (result.action === 'startSession') {
+        this.stationService.startFromAppointment(result.appointmentId);
+        void this.router.navigate(['/estacion']);
+      }
+    });
   }
 
-  protected onStatusChange(appointmentId: string, status: AppointmentStatus): void {
-    this.state.updateAppointmentStatus(appointmentId, status);
+  private handleEventDrop(info: EventDropArg): void {
+    this.applyCalendarDragChange(info.event.id, info.event.start, info.event.end, () =>
+      info.revert(),
+    );
   }
 
-  protected whatsAppReminderUrl(
-    apt: Appointment,
-    phone: string,
-    patientName: string,
-    therapistName: string,
-  ): string {
-    const msg = `Hola ${patientName}, te recordamos tu cita de fisioterapia en FisioCare para el ${apt.date} a las ${apt.time} con ${therapistName}. ¡Te esperamos!`;
-    return this.state.buildWhatsAppUrl(phone, msg);
+  private handleEventResize(info: EventResizeDoneArg): void {
+    this.applyCalendarDragChange(info.event.id, info.event.start, info.event.end, () =>
+      info.revert(),
+    );
   }
 
-  protected startSession(appointmentId: string): void {
-    this.selectedAppointmentId.set(null);
-    this.stationService.startFromAppointment(appointmentId);
-    void this.router.navigate(['/estacion']);
+  private applyCalendarDragChange(
+    appointmentId: string,
+    start: Date | null,
+    end: Date | null,
+    revert: () => void,
+  ): void {
+    this.rescheduleError.set(null);
+    if (!start) {
+      revert();
+      return;
+    }
+
+    const date = formatLocalIsoDate(start);
+    const time = formatLocalTime(start);
+    const durationMinutes = end
+      ? Math.max(30, Math.round((end.getTime() - start.getTime()) / 60_000))
+      : undefined;
+
+    const result = this.state.rescheduleAppointment(appointmentId, {
+      date,
+      time,
+      durationMinutes,
+    });
+
+    if (!result.ok) {
+      revert();
+      this.rescheduleError.set(
+        result.error ?? 'No se pudo reprogramar la cita en ese horario.',
+      );
+    }
+  }
+
+  private handleEventMouseEnter(arg: EventHoveringArg): void {
+    const harness = arg.el.closest('.fc-timegrid-event-harness') as HTMLElement | null;
+    const container = harness?.parentElement;
+    if (!harness || !container) return;
+
+    const targetRect = harness.getBoundingClientRect();
+    const overlapping = Array.from(container.children).filter(
+      (el): el is HTMLElement =>
+        el.classList.contains('fc-timegrid-event-harness') &&
+        (() => {
+          const r = el.getBoundingClientRect();
+          return r.top < targetRect.bottom - 2 && r.bottom > targetRect.top + 2;
+        })(),
+    );
+
+    if (overlapping.length < 2) return;
+
+    for (const el of overlapping) {
+      if (el.dataset['origLeft'] === undefined) {
+        el.dataset['origLeft'] = el.style.left;
+        el.dataset['origRight'] = el.style.right;
+        el.dataset['origZ'] = el.style.zIndex;
+      }
+    }
+
+    overlapping.sort(
+      (a, b) =>
+        parseFloat(a.dataset['origLeft'] || '0') -
+        parseFloat(b.dataset['origLeft'] || '0'),
+    );
+
+    const restWidth = 20 / (overlapping.length - 1);
+    let cursor = 0;
+
+    for (const el of overlapping) {
+      const width = el === harness ? 80 : restWidth;
+      const leftPct = cursor;
+      const rightPct = Math.max(0, 100 - (cursor + width));
+      el.style.left = `${leftPct.toFixed(2)}%`;
+      el.style.right = `${rightPct.toFixed(2)}%`;
+      el.style.zIndex = el === harness ? '20' : (el.dataset['origZ'] || '1');
+      cursor += width;
+    }
+  }
+
+  private handleEventMouseLeave(arg: EventHoveringArg): void {
+    const harness = arg.el.closest('.fc-timegrid-event-harness') as HTMLElement | null;
+    const container = harness?.parentElement;
+    if (!container) return;
+
+    for (const el of Array.from(container.children)) {
+      if (!(el instanceof HTMLElement)) continue;
+      if (el.dataset['origLeft'] !== undefined) {
+        el.style.left = el.dataset['origLeft'];
+        el.style.right = el.dataset['origRight'] ?? '';
+        el.style.zIndex = el.dataset['origZ'] ?? '';
+        delete el.dataset['origLeft'];
+        delete el.dataset['origRight'];
+        delete el.dataset['origZ'];
+      }
+    }
   }
 }

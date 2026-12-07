@@ -213,6 +213,7 @@ export class ClinicStateService {
     therapistId: string;
     date: string;
     time: string;
+    durationMinutes?: number;
     type: AppointmentType;
     therapyType: TherapyType;
     notes?: string;
@@ -223,6 +224,7 @@ export class ClinicStateService {
       therapistId: payload.therapistId,
       date: payload.date,
       time: payload.time,
+      durationMinutes: payload.durationMinutes ?? 60,
       type: payload.type,
       therapyType: payload.therapyType,
       status: 'Pendiente',
@@ -235,6 +237,124 @@ export class ClinicStateService {
     }));
 
     return newAppointment;
+  }
+
+  hasAppointmentConflict(params: {
+    therapistId: string;
+    date: string;
+    time: string;
+    durationMinutes?: number;
+    excludeAppointmentId?: string;
+  }): boolean {
+    const startMin = this.timeToMinutes(params.time);
+    const endMin = startMin + (params.durationMinutes ?? 60);
+
+    return this.appointments().some((a) => {
+      if (a.id === params.excludeAppointmentId) return false;
+      if (a.status === 'Cancelada') return false;
+      if (a.therapistId !== params.therapistId || a.date !== params.date) return false;
+
+      const existingStart = this.timeToMinutes(a.time);
+      const existingEnd = existingStart + (a.durationMinutes ?? 60);
+      return startMin < existingEnd && endMin > existingStart;
+    });
+  }
+
+  rescheduleAppointment(
+    appointmentId: string,
+    payload: { date: string; time: string; durationMinutes?: number },
+  ): { ok: boolean; error?: string } {
+    const current = this.appointments().find((a) => a.id === appointmentId);
+    if (!current) {
+      return { ok: false, error: 'La cita no existe.' };
+    }
+
+    const duration = payload.durationMinutes ?? current.durationMinutes ?? 60;
+    if (duration < 30 || duration > 240) {
+      return { ok: false, error: 'La duración debe estar entre 30 y 240 minutos.' };
+    }
+
+    const conflict = this.hasAppointmentConflict({
+      therapistId: current.therapistId,
+      date: payload.date,
+      time: payload.time,
+      durationMinutes: duration,
+      excludeAppointmentId: appointmentId,
+    });
+
+    if (conflict) {
+      return {
+        ok: false,
+        error: 'Choque de horario: el fisioterapeuta ya tiene una cita en ese bloque.',
+      };
+    }
+
+    this.state.update((s) => ({
+      ...s,
+      appointments: s.appointments.map((a) =>
+        a.id === appointmentId
+          ? { ...a, date: payload.date, time: payload.time, durationMinutes: duration }
+          : a,
+      ),
+    }));
+
+    return { ok: true };
+  }
+
+  updateAppointment(
+    appointmentId: string,
+    payload: {
+      patientId: string;
+      therapistId: string;
+      date: string;
+      time: string;
+      durationMinutes?: number;
+      type: AppointmentType;
+      therapyType: TherapyType;
+      notes?: string;
+    },
+  ): { ok: boolean; error?: string } {
+    const duration = payload.durationMinutes ?? 60;
+    const conflict = this.hasAppointmentConflict({
+      therapistId: payload.therapistId,
+      date: payload.date,
+      time: payload.time,
+      durationMinutes: duration,
+      excludeAppointmentId: appointmentId,
+    });
+
+    if (conflict) {
+      return {
+        ok: false,
+        error: 'Choque de horario: el fisioterapeuta ya tiene otra cita en ese bloque.',
+      };
+    }
+
+    this.state.update((s) => ({
+      ...s,
+      appointments: s.appointments.map((a) =>
+        a.id === appointmentId
+          ? {
+              ...a,
+              patientId: payload.patientId,
+              therapistId: payload.therapistId,
+              date: payload.date,
+              time: payload.time,
+              durationMinutes: duration,
+              type: payload.type,
+              therapyType: payload.therapyType,
+              notes: payload.notes?.trim() || undefined,
+            }
+          : a,
+      ),
+    }));
+
+    return { ok: true };
+  }
+
+  private timeToMinutes(time: string): number {
+    const [h, m] = time.split(':').map(Number);
+    return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
   }
 
   quickCreatePatient(payload: {

@@ -88,6 +88,7 @@ export interface Appointment {
   therapistId: string;
   date: string; // YYYY-MM-DD
   time: string; // HH:mm
+  durationMinutes?: number; // default 60
   type: AppointmentType;
   therapyType: TherapyType;
   status: AppointmentStatus;

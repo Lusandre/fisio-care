@@ -1,0 +1,234 @@
+<hlm-dialog-header>
+  <h3 hlmDialogTitle>{{ isEditMode ? 'Editar / Reprogramar Cita' : 'Nueva Cita' }}</h3>
+  <p hlmDialogDescription>
+    {{
+      isEditMode
+        ? 'Actualiza horario, fisioterapeuta o detalles con validación automática de disponibilidad.'
+        : 'Agendar cita con validación automática de disponibilidad.'
+    }}
+  </p>
+</hlm-dialog-header>
+
+<form (ngSubmit)="submit()" class="flex flex-col gap-4 pt-2">
+  <!-- Paciente -->
+  <div class="flex flex-col gap-1.5">
+    <div class="flex items-center justify-between gap-2">
+      <label hlmLabel for="apt-patient">Paciente</label>
+      @if (!isEditMode) {
+        <button
+          hlmBtn
+          type="button"
+          variant="link"
+          size="xs"
+          class="h-auto p-0"
+          (click)="toggleQuickPatient()"
+        >
+          @if (quickPatientMode()) {
+            Seleccionar existente
+          } @else {
+            <ng-icon name="lucideUserPlus" size="14" aria-hidden="true" />
+            Creación rápida
+          }
+        </button>
+      }
+    </div>
+
+    @if (!quickPatientMode()) {
+      <hlm-select
+        class="w-full"
+        [value]="selectedPatientId()"
+        [itemToString]="patientItemToString"
+        (valueChange)="onSingleStringSelect(selectedPatientId, $event)"
+      >
+        <hlm-select-trigger buttonId="apt-patient" class="w-full">
+          <hlm-select-value placeholder="Seleccionar paciente" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          @for (p of state.patients(); track p.id) {
+            <hlm-select-item [value]="p.id">{{ p.fullName }} ({{ p.cedula }})</hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
+    } @else {
+      <div class="border-border bg-muted/40 grid grid-cols-1 gap-2.5 rounded-lg border p-3 sm:grid-cols-2">
+        <input
+          hlmInput
+          type="text"
+          [ngModel]="quickName()"
+          (ngModelChange)="quickName.set($event)"
+          name="quickName"
+          placeholder="Nombre completo"
+          aria-label="Nombre completo del nuevo paciente"
+          class="sm:col-span-2"
+        />
+        <input
+          hlmInput
+          type="text"
+          [ngModel]="quickCedula()"
+          (ngModelChange)="quickCedula.set($event)"
+          name="quickCedula"
+          placeholder="Cédula (ej. V-22.123.456)"
+          aria-label="Cédula del nuevo paciente"
+        />
+        <input
+          hlmInput
+          type="text"
+          [ngModel]="quickPhone()"
+          (ngModelChange)="quickPhone.set($event)"
+          name="quickPhone"
+          placeholder="Teléfono (+58 414 ...)"
+          aria-label="Teléfono del nuevo paciente"
+        />
+      </div>
+    }
+  </div>
+
+  <!-- Fisioterapeuta -->
+  <div class="flex flex-col gap-1.5">
+    <label hlmLabel for="apt-therapist">Fisioterapeuta</label>
+    <hlm-select
+      class="w-full"
+      [value]="selectedTherapistId()"
+      [itemToString]="therapistItemToString"
+      (valueChange)="onSingleStringSelect(selectedTherapistId, $event)"
+    >
+      <hlm-select-trigger buttonId="apt-therapist" class="w-full">
+        <hlm-select-value placeholder="Seleccionar fisioterapeuta" />
+      </hlm-select-trigger>
+      <hlm-select-content *hlmSelectPortal>
+        @for (t of state.therapists(); track t.id) {
+          <hlm-select-item [value]="t.id">{{ t.fullName }} — {{ t.specialty }}</hlm-select-item>
+        }
+      </hlm-select-content>
+    </hlm-select>
+  </div>
+
+  <!-- Fecha, Hora inicio y Duración -->
+  <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <div class="flex flex-col gap-1.5">
+      <label hlmLabel for="apt-date">Fecha</label>
+      <input
+        hlmInput
+        id="apt-date"
+        type="date"
+        [ngModel]="date()"
+        (ngModelChange)="date.set($event)"
+        name="date"
+      />
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label hlmLabel for="apt-time">Hora inicio</label>
+      <hlm-select
+        class="w-full"
+        [value]="time()"
+        (valueChange)="onSingleStringSelect(time, $event)"
+      >
+        <hlm-select-trigger buttonId="apt-time" class="w-full">
+          <hlm-select-value placeholder="Hora" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          @for (slot of timeSlots; track slot) {
+            <hlm-select-item [value]="slot">{{ slot }}</hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label hlmLabel for="apt-duration">Duración ({{ time() }}–{{ computedEndTime() }})</label>
+      <hlm-select
+        class="w-full"
+        [value]="durationMinutes()"
+        [itemToString]="durationItemToString"
+        (valueChange)="onDurationChange($event)"
+      >
+        <hlm-select-trigger buttonId="apt-duration" class="w-full">
+          <hlm-select-value placeholder="Duración" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          @for (opt of durationOptions; track opt.value) {
+            <hlm-select-item [value]="opt.value">{{ opt.label }}</hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
+    </div>
+  </div>
+
+  <!-- Tipo de cita y Terapia -->
+  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div class="flex flex-col gap-1.5">
+      <label hlmLabel for="apt-type">Tipo de cita</label>
+      <hlm-select
+        class="w-full"
+        [value]="appointmentType()"
+        (valueChange)="onAppointmentTypeChange($event)"
+      >
+        <hlm-select-trigger buttonId="apt-type" class="w-full">
+          <hlm-select-value placeholder="Tipo de cita" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          @for (type of appointmentTypes; track type) {
+            <hlm-select-item [value]="type">{{ type }}</hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label hlmLabel for="apt-therapy">Tipo de terapia</label>
+      <hlm-select
+        class="w-full"
+        [value]="therapyType()"
+        (valueChange)="onTherapyTypeChange($event)"
+      >
+        <hlm-select-trigger buttonId="apt-therapy" class="w-full">
+          <hlm-select-value placeholder="Tipo de terapia" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          @for (th of therapyTypes; track th) {
+            <hlm-select-item [value]="th">{{ th }}</hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
+    </div>
+  </div>
+
+  <!-- Nota -->
+  <div class="flex flex-col gap-1.5">
+    <label hlmLabel for="apt-notes">Nota breve (opcional)</label>
+    <input
+      hlmInput
+      id="apt-notes"
+      type="text"
+      [ngModel]="notes()"
+      (ngModelChange)="notes.set($event)"
+      name="notes"
+      placeholder="Ej. Traer resonancia magnética"
+    />
+  </div>
+
+  @if (hasScheduleConflict()) {
+    <div
+      role="alert"
+      class="border-destructive/30 bg-destructive/10 text-destructive flex items-start gap-2 rounded-md border px-3 py-2.5 text-xs font-medium"
+    >
+      <ng-icon name="lucideAlertCircle" size="16" class="mt-0.5 shrink-0" aria-hidden="true" />
+      <span>
+        Choque de horario: este fisioterapeuta ya tiene una cita activa el {{ date() }} en el bloque
+        {{ time() }}–{{ computedEndTime() }}.
+      </span>
+    </div>
+  }
+
+  @if (formError()) {
+    <p role="alert" class="text-destructive text-xs font-medium">{{ formError() }}</p>
+  }
+
+  <hlm-dialog-footer class="pt-2">
+    <button hlmBtn type="button" variant="outline" (click)="cancel()">Cancelar</button>
+    <button hlmBtn type="submit" [disabled]="hasScheduleConflict()">
+      {{ isEditMode ? 'Guardar cambios' : 'Confirmar Cita' }}
+    </button>
+  </hlm-dialog-footer>
+</form>
