@@ -9,9 +9,9 @@
   </p>
 </hlm-dialog-header>
 
-<form (ngSubmit)="submit()" class="flex flex-col gap-4 pt-2">
+<form (ngSubmit)="submit()" class="flex min-w-0 flex-col gap-4 pt-2">
   <!-- Paciente -->
-  <div class="flex flex-col gap-1.5">
+  <div class="flex min-w-0 flex-col gap-1.5">
     <div class="flex items-center justify-between gap-2">
       <label hlmLabel for="apt-patient">Paciente</label>
       @if (!isEditMode) {
@@ -35,17 +35,19 @@
 
     @if (!quickPatientMode()) {
       <hlm-select
-        class="w-full"
+        class="w-full min-w-0"
         [value]="selectedPatientId()"
         [itemToString]="patientItemToString"
         (valueChange)="onSingleStringSelect(selectedPatientId, $event)"
       >
-        <hlm-select-trigger buttonId="apt-patient" class="w-full">
-          <hlm-select-value placeholder="Seleccionar paciente" />
+        <hlm-select-trigger buttonId="apt-patient" class="w-full min-w-0 max-w-full overflow-hidden">
+          <hlm-select-value class="min-w-0 flex-1 truncate text-left" placeholder="Seleccionar paciente" />
         </hlm-select-trigger>
         <hlm-select-content *hlmSelectPortal>
           @for (p of state.patients(); track p.id) {
-            <hlm-select-item [value]="p.id">{{ p.fullName }} ({{ p.cedula }})</hlm-select-item>
+            <hlm-select-item [value]="p.id">
+              <span class="block truncate">{{ p.fullName }} ({{ p.cedula }})</span>
+            </hlm-select-item>
           }
         </hlm-select-content>
       </hlm-select>
@@ -84,20 +86,22 @@
   </div>
 
   <!-- Fisioterapeuta -->
-  <div class="flex flex-col gap-1.5">
+  <div class="flex min-w-0 flex-col gap-1.5">
     <label hlmLabel for="apt-therapist">Fisioterapeuta</label>
     <hlm-select
-      class="w-full"
+      class="w-full min-w-0"
       [value]="selectedTherapistId()"
       [itemToString]="therapistItemToString"
       (valueChange)="onSingleStringSelect(selectedTherapistId, $event)"
     >
-      <hlm-select-trigger buttonId="apt-therapist" class="w-full">
-        <hlm-select-value placeholder="Seleccionar fisioterapeuta" />
+      <hlm-select-trigger buttonId="apt-therapist" class="w-full min-w-0 max-w-full overflow-hidden">
+        <hlm-select-value class="min-w-0 flex-1 truncate text-left" placeholder="Seleccionar fisioterapeuta" />
       </hlm-select-trigger>
       <hlm-select-content *hlmSelectPortal>
         @for (t of state.therapists(); track t.id) {
-          <hlm-select-item [value]="t.id">{{ t.fullName }} — {{ t.specialty }}</hlm-select-item>
+          <hlm-select-item [value]="t.id">
+            <span class="block truncate">{{ t.fullName }}</span>
+          </hlm-select-item>
         }
       </hlm-select-content>
     </hlm-select>

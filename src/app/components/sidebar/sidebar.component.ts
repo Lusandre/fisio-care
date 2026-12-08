@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -116,7 +117,7 @@ const NAV_ITEMS: NavItem[] = [
 
 @Component({
   selector: 'app-sidebar',
-  imports: [RouterLink, RouterLinkActive, ReactiveFormsModule, NgIcon],
+  imports: [RouterLink, RouterLinkActive, ReactiveFormsModule, NgIcon, DecimalPipe],
   providers: [
     provideIcons({
       lucideCalendar,

@@ -1,0 +1,21 @@
+<hlm-dialog-header>
+  <h3 hlmDialogTitle>¿Desactivar usuario?</h3>
+  <p hlmDialogDescription>
+    Estás a punto de desactivar a <strong>{{ ctx.user.fullName }}</strong>
+    ({{ roleLabels[ctx.user.role] }}). No podrá iniciar sesión hasta que lo reactives.
+  </p>
+</hlm-dialog-header>
+
+<hlm-dialog-footer class="pt-4">
+  <button hlmBtn type="button" variant="outline" [disabled]="userService.saving()" (click)="cancel()">
+    Cancelar
+  </button>
+  <button hlmBtn type="button" variant="destructive" [disabled]="userService.saving()" (click)="confirm()">
+    @if (userService.saving()) {
+      <hlm-spinner aria-label="Desactivando usuario" />
+      <span>Desactivando...</span>
+    } @else {
+      <span>Sí, desactivar</span>
+    }
+  </button>
+</hlm-dialog-footer>

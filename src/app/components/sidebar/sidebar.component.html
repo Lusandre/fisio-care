@@ -209,7 +209,7 @@
         type="button"
         (click)="startEditingBcv()"
         aria-label="Editar tasa BCV"
-        [title]="collapsed() ? 'Tasa BCV: ' + state.bcvRate() + ' Bs/$' : 'Clic para editar la tasa BCV'"
+        [title]="collapsed() ? 'Tasa BCV: ' + (state.bcvRate() | number: '1.2-2') + ' Bs/$' : 'Clic para editar la tasa BCV'"
         [class.lg:justify-center]="collapsed()"
         [class.lg:px-1.5]="collapsed()"
         class="flex min-h-11 w-full items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-2 text-xs transition-colors hover:border-teal-300 hover:bg-teal-50/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
@@ -219,7 +219,7 @@
           class="flex items-center gap-1.5 font-semibold text-[#0F766E]"
           [class.lg:hidden]="collapsed()"
         >
-          {{ state.bcvRate() }} Bs/$
+          {{ state.bcvRate() | number: '1.2-2' }} Bs/$
           <ng-icon name="lucidePencil" size="13" aria-hidden="true" />
         </span>
         <span
@@ -227,26 +227,26 @@
           [class.lg:flex]="collapsed()"
         >
           <ng-icon name="lucideCoins" size="15" aria-hidden="true" />
-          <span class="mt-0.5 text-[10px] font-bold">{{ state.bcvRate() }}</span>
+          <span class="mt-0.5 text-[10px] font-bold">{{ state.bcvRate() | number: '1.2-2' }}</span>
         </span>
       </button>
     } @else {
       <div
-        [title]="collapsed() ? 'Tasa BCV: ' + state.bcvRate() + ' Bs/$' : null"
+        [title]="collapsed() ? 'Tasa BCV: ' + (state.bcvRate() | number: '1.2-2') + ' Bs/$' : null"
         [class.lg:justify-center]="collapsed()"
         [class.lg:px-1.5]="collapsed()"
         class="flex min-h-11 items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-2 text-xs"
       >
         <span class="font-medium text-slate-600" [class.lg:hidden]="collapsed()">Tasa BCV</span>
         <span class="font-semibold text-[#0F766E]" [class.lg:hidden]="collapsed()">
-          {{ state.bcvRate() }} Bs/$
+          {{ state.bcvRate() | number: '1.2-2' }} Bs/$
         </span>
         <span
           class="hidden flex-col items-center leading-tight text-[#0F766E]"
           [class.lg:flex]="collapsed()"
         >
           <ng-icon name="lucideCoins" size="15" aria-hidden="true" />
-          <span class="mt-0.5 text-[10px] font-bold">{{ state.bcvRate() }}</span>
+          <span class="mt-0.5 text-[10px] font-bold">{{ state.bcvRate() | number: '1.2-2' }}</span>
         </span>
       </div>
     }

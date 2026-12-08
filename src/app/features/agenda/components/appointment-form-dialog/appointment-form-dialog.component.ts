@@ -121,7 +121,7 @@ export class AppointmentFormDialogComponent {
 
   protected readonly therapistItemToString = (id: string): string => {
     const t = this.state.getTherapistById(id);
-    return t ? `${t.fullName} — ${t.specialty}` : 'Seleccionar fisioterapeuta';
+    return t ? t.fullName : 'Seleccionar fisioterapeuta';
   };
 
   protected readonly durationItemToString = (value: number): string =>

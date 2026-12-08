@@ -5,20 +5,32 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import {
-  FormBuilder,
-  FormsModule,
-  ReactiveFormsModule,
-  Validators,
-} from '@angular/forms';
+import { FormsModule } from '@angular/forms';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucidePlus, lucideSearch } from '@ng-icons/lucide';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
+import { HlmButton } from '@spartan-ng/helm/button';
+import { HlmCardImports } from '@spartan-ng/helm/card';
+import { HlmDialogService } from '@spartan-ng/helm/dialog';
+import { HlmInput } from '@spartan-ng/helm/input';
+import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { AuthService, ROLE_LABELS, StaffRole } from '../../core/auth/auth.service';
-import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import {
   ManagedUser,
   UserManagementService,
 } from '../../services/user-management.service';
+import {
+  DeactivateUserDialogComponent,
+  DeactivateUserDialogContext,
+  DeactivateUserDialogResult,
+} from './components/deactivate-user-dialog/deactivate-user-dialog.component';
+import {
+  UserFormDialogComponent,
+  UserFormDialogContext,
+  UserFormDialogResult,
+} from './components/user-form-dialog/user-form-dialog.component';
 
-const ALL_ROLES: StaffRole[] = [
+const ALL_ROLES: readonly StaffRole[] = [
   'admin',
   'recepcion',
   'fisioterapeuta',
@@ -34,14 +46,23 @@ const ROLE_BADGE_CLASS: Record<StaffRole, string> = {
 
 @Component({
   selector: 'app-users',
-  imports: [FormsModule, ReactiveFormsModule, HlmNativeSelectImports],
+  imports: [
+    FormsModule,
+    HlmCardImports,
+    HlmButton,
+    HlmInput,
+    HlmBadgeImports,
+    HlmSelectImports,
+    NgIcon,
+  ],
+  providers: [provideIcons({ lucidePlus, lucideSearch })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './users.component.html',
 })
 export class UsersComponent {
   protected readonly userService = inject(UserManagementService);
   protected readonly auth = inject(AuthService);
-  private readonly fb = inject(FormBuilder);
+  private readonly dialogService = inject(HlmDialogService);
 
   protected readonly allRoles = ALL_ROLES;
   protected readonly roleLabels = ROLE_LABELS;
@@ -53,19 +74,9 @@ export class UsersComponent {
   protected readonly searchQuery = signal('');
   protected readonly roleFilter = signal<StaffRole | 'all'>('all');
   protected readonly statusFilter = signal<'all' | 'active' | 'inactive'>('active');
-  protected readonly showUserModal = signal(false);
-  protected readonly editingUserId = signal<string | null>(null);
-  protected readonly showPassword = signal(false);
-  protected readonly pendingDeactivateUser = signal<ManagedUser | null>(null);
-  protected readonly formError = signal<string | null>(null);
 
-  protected readonly userForm = this.fb.nonNullable.group({
-    fullName: ['', [Validators.required, Validators.minLength(3)]],
-    email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(6)]],
-    role: ['fisioterapeuta' as StaffRole, Validators.required],
-    specialty: [''],
-  });
+  protected readonly roleFilterItemToString = (val: StaffRole | 'all'): string =>
+    val === 'all' ? 'Todos los roles' : (this.roleLabels[val] ?? val);
 
   protected readonly filteredUsers = computed(() => {
     const q = this.searchQuery().trim().toLowerCase();
@@ -87,9 +98,9 @@ export class UsersComponent {
     });
   });
 
-  protected onRoleFilterChange(next: string | undefined | null): void {
-    const val = (next ?? 'all') as StaffRole | 'all';
-    this.roleFilter.set(val);
+  protected onRoleFilterChange(next: StaffRole | 'all' | (StaffRole | 'all')[] | null | undefined): void {
+    const resolved = Array.isArray(next) ? (next[0] ?? 'all') : (next ?? 'all');
+    this.roleFilter.set(resolved);
   }
 
   protected countByRole(role: StaffRole): number {
@@ -101,69 +112,36 @@ export class UsersComponent {
   }
 
   protected openNewModal(): void {
-    this.formError.set(null);
-    this.editingUserId.set(null);
-    this.showPassword.set(false);
-    this.userForm.controls.password.setValidators([
-      Validators.required,
-      Validators.minLength(6),
-    ]);
-    this.userForm.controls.password.updateValueAndValidity();
-    this.userForm.reset({
-      fullName: '',
-      email: '',
-      password: '',
-      role: 'fisioterapeuta',
-      specialty: '',
-    });
-    this.showUserModal.set(true);
+    this.dialogService.open<UserFormDialogResult, UserFormDialogContext>(
+      UserFormDialogComponent,
+      {
+        contentClass: 'sm:max-w-[480px]',
+        context: {},
+      },
+    );
   }
 
   protected openEditModal(user: ManagedUser): void {
-    this.formError.set(null);
-    this.editingUserId.set(user.id);
-    this.showPassword.set(false);
-    this.userForm.controls.password.setValidators([Validators.minLength(6)]);
-    this.userForm.controls.password.updateValueAndValidity();
-    this.userForm.reset({
-      fullName: user.fullName,
-      email: user.email,
-      password: '',
-      role: user.role,
-      specialty: user.specialty ?? '',
-    });
-    this.showUserModal.set(true);
+    this.dialogService.open<UserFormDialogResult, UserFormDialogContext>(
+      UserFormDialogComponent,
+      {
+        contentClass: 'sm:max-w-[480px]',
+        context: { user },
+      },
+    );
   }
 
   protected onToggleStatusClick(user: ManagedUser): void {
     if (user.isActive) {
-      this.pendingDeactivateUser.set(user);
+      this.dialogService.open<DeactivateUserDialogResult, DeactivateUserDialogContext>(
+        DeactivateUserDialogComponent,
+        {
+          contentClass: 'sm:max-w-[400px]',
+          context: { user },
+        },
+      );
       return;
     }
     void this.userService.toggleUserActive(user.id);
-  }
-
-  protected async confirmDeactivate(): Promise<void> {
-    const target = this.pendingDeactivateUser();
-    if (!target) return;
-    await this.userService.toggleUserActive(target.id);
-    this.pendingDeactivateUser.set(null);
-  }
-
-  protected async submitUserForm(): Promise<void> {
-    if (this.userForm.invalid || this.userService.saving()) return;
-    this.formError.set(null);
-    const raw = this.userForm.getRawValue();
-    const editId = this.editingUserId();
-
-    const { error } = editId
-      ? await this.userService.updateUser(editId, raw)
-      : await this.userService.createUser(raw);
-
-    if (error) {
-      this.formError.set(error);
-      return;
-    }
-    this.showUserModal.set(false);
   }
 }

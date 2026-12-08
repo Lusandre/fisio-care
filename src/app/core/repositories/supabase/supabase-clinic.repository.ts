@@ -26,6 +26,8 @@ import {
   CreateEvolutionDto,
   CreatePatientDto,
   CreatePaymentDto,
+  RescheduleAppointmentDto,
+  UpdateAppointmentDto,
 } from '../clinic.repository';
 import { SupabaseClientService } from './supabase-client.service';
 
@@ -117,18 +119,9 @@ export class SupabaseClinicRepository implements ClinicRepository {
       },
     }));
 
-    const appointments: Appointment[] = (appointmentsRes.data ?? []).map((apt) => ({
-      id: apt.id as string,
-      patientId: apt.patient_id as string,
-      therapistId: apt.therapist_id as string,
-      date: apt.appointment_date as string,
-      time: apt.appointment_time as string,
-      type: apt.appointment_type as AppointmentType,
-      therapyType: apt.therapy_type as TherapyType,
-      status: apt.status as AppointmentStatus,
-      notes: (apt.notes as string | null) ?? undefined,
-      packageDeducted: Boolean(apt.package_deducted),
-    }));
+    const appointments: Appointment[] = (appointmentsRes.data ?? []).map((apt) =>
+      this.mapAppointmentRow(apt),
+    );
 
     const evolutions: SessionEvolution[] = (evolutionsRes.data ?? []).map((ev) => ({
       id: ev.id as string,
@@ -239,6 +232,35 @@ export class SupabaseClinicRepository implements ClinicRepository {
     if (error) throw new Error(error.message);
   }
 
+  private mapAppointmentRow(row: Record<string, unknown>): Appointment {
+    return {
+      id: row['id'] as string,
+      patientId: row['patient_id'] as string,
+      therapistId: row['therapist_id'] as string,
+      date: row['appointment_date'] as string,
+      time: row['appointment_time'] as string,
+      durationMinutes: Number(row['duration_minutes'] ?? 60),
+      type: row['appointment_type'] as AppointmentType,
+      therapyType: row['therapy_type'] as TherapyType,
+      status: row['status'] as AppointmentStatus,
+      notes: (row['notes'] as string | null) ?? undefined,
+      packageDeducted: Boolean(row['package_deducted']),
+    };
+  }
+
+  async getAppointmentsByRange(startDate: string, endDate: string): Promise<Appointment[]> {
+    const { data, error } = await this.supabase
+      .from('appointments')
+      .select('*')
+      .gte('appointment_date', startDate)
+      .lte('appointment_date', endDate)
+      .order('appointment_date')
+      .order('appointment_time');
+
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((row) => this.mapAppointmentRow(row));
+  }
+
   async createAppointment(dto: CreateAppointmentDto): Promise<Appointment> {
     const { data, error } = await this.supabase
       .from('appointments')
@@ -247,6 +269,7 @@ export class SupabaseClinicRepository implements ClinicRepository {
         therapist_id: dto.therapistId,
         appointment_date: dto.date,
         appointment_time: dto.time,
+        duration_minutes: dto.durationMinutes ?? 60,
         appointment_type: dto.type,
         therapy_type: dto.therapyType,
         status: 'Pendiente',
@@ -259,18 +282,60 @@ export class SupabaseClinicRepository implements ClinicRepository {
       throw new Error(error?.message ?? 'No se pudo crear la cita');
     }
 
-    return {
-      id: data.id as string,
-      patientId: data.patient_id as string,
-      therapistId: data.therapist_id as string,
-      date: data.appointment_date as string,
-      time: data.appointment_time as string,
-      type: data.appointment_type as AppointmentType,
-      therapyType: data.therapy_type as TherapyType,
-      status: data.status as AppointmentStatus,
-      notes: (data.notes as string | null) ?? undefined,
-      packageDeducted: Boolean(data.package_deducted),
+    return this.mapAppointmentRow(data);
+  }
+
+  async updateAppointment(
+    appointmentId: string,
+    dto: UpdateAppointmentDto,
+  ): Promise<Appointment> {
+    const { data, error } = await this.supabase
+      .from('appointments')
+      .update({
+        patient_id: dto.patientId,
+        therapist_id: dto.therapistId,
+        appointment_date: dto.date,
+        appointment_time: dto.time,
+        duration_minutes: dto.durationMinutes ?? 60,
+        appointment_type: dto.type,
+        therapy_type: dto.therapyType,
+        notes: dto.notes?.trim() || null,
+      })
+      .eq('id', appointmentId)
+      .select()
+      .single();
+
+    if (error || !data) {
+      throw new Error(error?.message ?? 'No se pudo actualizar la cita');
+    }
+
+    return this.mapAppointmentRow(data);
+  }
+
+  async rescheduleAppointment(
+    appointmentId: string,
+    dto: RescheduleAppointmentDto,
+  ): Promise<Appointment> {
+    const patch: Record<string, unknown> = {
+      appointment_date: dto.date,
+      appointment_time: dto.time,
     };
+    if (dto.durationMinutes !== undefined) {
+      patch['duration_minutes'] = dto.durationMinutes;
+    }
+
+    const { data, error } = await this.supabase
+      .from('appointments')
+      .update(patch)
+      .eq('id', appointmentId)
+      .select()
+      .single();
+
+    if (error || !data) {
+      throw new Error(error?.message ?? 'No se pudo reprogramar la cita');
+    }
+
+    return this.mapAppointmentRow(data);
   }
 
   async updateAppointmentStatus(

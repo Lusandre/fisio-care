@@ -1,0 +1,154 @@
+<hlm-dialog-header>
+  <h3 hlmDialogTitle>{{ isEditMode ? 'Editar Usuario' : 'Nuevo Usuario' }}</h3>
+  <p hlmDialogDescription>
+    {{
+      isEditMode
+        ? 'Actualiza datos, rol o contraseña del miembro del equipo.'
+        : 'Registra un nuevo miembro del equipo clínico o administrativo.'
+    }}
+  </p>
+</hlm-dialog-header>
+
+<form [formGroup]="userForm" (ngSubmit)="submit()" novalidate class="flex min-w-0 flex-col gap-4 pt-2">
+  <!-- Nombre completo -->
+  <div hlmField>
+    <label hlmFieldLabel for="nu-name">Nombre completo</label>
+    <input
+      hlmInput
+      id="nu-name"
+      type="text"
+      formControlName="fullName"
+      placeholder="Ej. Lic. Gabriela Paredes"
+      [attr.aria-invalid]="showError('fullName')"
+    />
+    @if (showError('fullName')) {
+      <hlm-field-error>
+        @if (userForm.controls.fullName.hasError('required')) {
+          El nombre completo es obligatorio.
+        } @else {
+          Ingresa al menos 3 caracteres.
+        }
+      </hlm-field-error>
+    }
+  </div>
+
+  <!-- Correo electrónico -->
+  <div hlmField>
+    <label hlmFieldLabel for="nu-email">Correo electrónico</label>
+    <input
+      hlmInput
+      id="nu-email"
+      type="email"
+      formControlName="email"
+      placeholder="gabriela@fisiocare.com"
+      [attr.aria-invalid]="showError('email')"
+    />
+    @if (showError('email')) {
+      <hlm-field-error>
+        @if (userForm.controls.email.hasError('required')) {
+          El correo electrónico es obligatorio.
+        } @else {
+          Ingresa un correo electrónico válido.
+        }
+      </hlm-field-error>
+    }
+  </div>
+
+  <!-- Contraseña -->
+  <div hlmField>
+    <label hlmFieldLabel for="nu-pass">
+      Contraseña
+      @if (isEditMode) {
+        <span class="text-muted-foreground font-normal">(opcional)</span>
+      }
+    </label>
+    <div class="relative">
+      <input
+        hlmInput
+        id="nu-pass"
+        [type]="showPassword() ? 'text' : 'password'"
+        formControlName="password"
+        [placeholder]="isEditMode ? 'Dejar vacío para mantener actual' : 'Mínimo 6 caracteres'"
+        [attr.aria-invalid]="showError('password')"
+        class="pe-11"
+      />
+      <button
+        hlmBtn
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        (click)="showPassword.update((v) => !v)"
+        [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Ver contraseña'"
+        class="absolute inset-y-0 end-1 my-auto"
+      >
+        <ng-icon [name]="showPassword() ? 'lucideEyeOff' : 'lucideEye'" size="16" aria-hidden="true" />
+      </button>
+    </div>
+    @if (showError('password')) {
+      <hlm-field-error>
+        @if (userForm.controls.password.hasError('required')) {
+          La contraseña es obligatoria.
+        } @else {
+          La contraseña debe tener al menos 6 caracteres.
+        }
+      </hlm-field-error>
+    }
+  </div>
+
+  <!-- Rol y Especialidad -->
+  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div hlmField class="min-w-0">
+      <label hlmFieldLabel for="nu-role">Rol</label>
+      <hlm-select
+        class="w-full min-w-0"
+        [value]="userForm.controls.role.value"
+        [itemToString]="roleItemToString"
+        (valueChange)="onRoleChange($event)"
+      >
+        <hlm-select-trigger buttonId="nu-role" class="w-full min-w-0">
+          <hlm-select-value class="min-w-0 flex-1 truncate text-left" placeholder="Seleccionar rol" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          @for (r of allRoles; track r) {
+            <hlm-select-item [value]="r">{{ roleLabels[r] }}</hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
+    </div>
+
+    <div hlmField class="min-w-0">
+      <label hlmFieldLabel for="nu-spec">Especialidad / Área</label>
+      <input
+        hlmInput
+        id="nu-spec"
+        type="text"
+        formControlName="specialty"
+        placeholder="Ej. Pediátrica / Recepción"
+      />
+    </div>
+  </div>
+
+  @if (formError(); as err) {
+    <div
+      role="alert"
+      class="border-destructive/30 bg-destructive/10 text-destructive flex items-start gap-2 rounded-md border px-3 py-2.5 text-xs font-medium"
+    >
+      <ng-icon name="lucideAlertCircle" size="16" class="mt-0.5 shrink-0" aria-hidden="true" />
+      <span>{{ err }}</span>
+    </div>
+  }
+
+  <hlm-dialog-footer class="pt-2">
+    <button hlmBtn type="button" variant="outline" [disabled]="userService.saving()" (click)="cancel()">
+      Cancelar
+    </button>
+    <button hlmBtn type="submit" [disabled]="userService.saving()">
+      @if (userService.saving()) {
+        <hlm-spinner aria-label="Guardando usuario" />
+        <span>Guardando...</span>
+      } @else {
+        <span>{{ isEditMode ? 'Guardar Cambios' : 'Guardar Usuario' }}</span>
+      }
+    </button>
+  </hlm-dialog-footer>
+</form>

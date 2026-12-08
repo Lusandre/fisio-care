@@ -83,9 +83,24 @@ export class ClinicStateService {
 
     effect(() => {
       if (environment.useSupabase && this.auth.isAuthenticated()) {
-        void this.refreshLatestBcvRate();
+        if (this.auth.user()) {
+          void this.refreshFromRepository();
+        } else {
+          void this.refreshLatestBcvRate();
+        }
       }
     });
+  }
+
+  /** Carga el snapshot completo desde Supabase (pacientes, fisioterapeutas, citas, evoluciones, pagos y tasa BCV). */
+  async refreshFromRepository(): Promise<void> {
+    if (!environment.useSupabase || !this.clinicRepo) return;
+    try {
+      const snapshot = await this.clinicRepo.loadSnapshot();
+      this.state.set(snapshot);
+    } catch {
+      void this.refreshLatestBcvRate();
+    }
   }
 
   /** Consulta el último registro válido de USD_BCV (con fallback automático en fines de semana/feriados). */
@@ -206,6 +221,12 @@ export class ClinicStateService {
         appointments: updatedAppointments,
       };
     });
+
+    if (environment.useSupabase && this.clinicRepo && this.auth.user()) {
+      void this.clinicRepo.updateAppointmentStatus(appointmentId, newStatus).catch(() => {
+        // Mantiene consistencia si falla la red
+      });
+    }
   }
 
   addAppointment(payload: {
@@ -218,8 +239,9 @@ export class ClinicStateService {
     therapyType: TherapyType;
     notes?: string;
   }): Appointment {
+    const tempId = `apt-${Date.now()}`;
     const newAppointment: Appointment = {
-      id: `apt-${Date.now()}`,
+      id: tempId,
       patientId: payload.patientId,
       therapistId: payload.therapistId,
       date: payload.date,
@@ -236,6 +258,32 @@ export class ClinicStateService {
       appointments: [...s.appointments, newAppointment],
     }));
 
+    if (environment.useSupabase && this.clinicRepo && this.auth.user()) {
+      void this.clinicRepo
+        .createAppointment({
+          patientId: payload.patientId,
+          therapistId: payload.therapistId,
+          date: payload.date,
+          time: payload.time,
+          durationMinutes: payload.durationMinutes ?? 60,
+          type: payload.type,
+          therapyType: payload.therapyType,
+          notes: payload.notes,
+        })
+        .then((saved) => {
+          this.state.update((s) => ({
+            ...s,
+            appointments: s.appointments.map((a) => (a.id === tempId ? saved : a)),
+          }));
+        })
+        .catch(() => {
+          this.state.update((s) => ({
+            ...s,
+            appointments: s.appointments.filter((a) => a.id !== tempId),
+          }));
+        });
+    }
+
     return newAppointment;
   }
 
@@ -246,18 +294,15 @@ export class ClinicStateService {
     durationMinutes?: number;
     excludeAppointmentId?: string;
   }): boolean {
-    const startMin = this.timeToMinutes(params.time);
-    const endMin = startMin + (params.durationMinutes ?? 60);
-
-    return this.appointments().some((a) => {
-      if (a.id === params.excludeAppointmentId) return false;
-      if (a.status === 'Cancelada') return false;
-      if (a.therapistId !== params.therapistId || a.date !== params.date) return false;
-
-      const existingStart = this.timeToMinutes(a.time);
-      const existingEnd = existingStart + (a.durationMinutes ?? 60);
-      return startMin < existingEnd && endMin > existingStart;
-    });
+    // Permite solapamientos parciales en sala (ej. 09:00 y 09:30); solo bloquea la misma hora exacta de inicio.
+    return this.appointments().some(
+      (a) =>
+        a.id !== params.excludeAppointmentId &&
+        a.status !== 'Cancelada' &&
+        a.therapistId === params.therapistId &&
+        a.date === params.date &&
+        a.time === params.time,
+    );
   }
 
   rescheduleAppointment(
@@ -285,7 +330,7 @@ export class ClinicStateService {
     if (conflict) {
       return {
         ok: false,
-        error: 'Choque de horario: el fisioterapeuta ya tiene una cita en ese bloque.',
+        error: 'Choque de horario: el fisioterapeuta ya tiene una cita que inicia a esa misma hora.',
       };
     }
 
@@ -297,6 +342,23 @@ export class ClinicStateService {
           : a,
       ),
     }));
+
+    if (environment.useSupabase && this.clinicRepo && this.auth.user()) {
+      void this.clinicRepo
+        .rescheduleAppointment(appointmentId, {
+          date: payload.date,
+          time: payload.time,
+          durationMinutes: duration,
+        })
+        .catch(() => {
+          this.state.update((s) => ({
+            ...s,
+            appointments: s.appointments.map((a) =>
+              a.id === appointmentId ? current : a,
+            ),
+          }));
+        });
+    }
 
     return { ok: true };
   }
@@ -314,6 +376,7 @@ export class ClinicStateService {
       notes?: string;
     },
   ): { ok: boolean; error?: string } {
+    const current = this.appointments().find((a) => a.id === appointmentId);
     const duration = payload.durationMinutes ?? 60;
     const conflict = this.hasAppointmentConflict({
       therapistId: payload.therapistId,
@@ -326,7 +389,7 @@ export class ClinicStateService {
     if (conflict) {
       return {
         ok: false,
-        error: 'Choque de horario: el fisioterapeuta ya tiene otra cita en ese bloque.',
+        error: 'Choque de horario: el fisioterapeuta ya tiene otra cita que inicia a esa misma hora.',
       };
     }
 
@@ -349,12 +412,23 @@ export class ClinicStateService {
       ),
     }));
 
-    return { ok: true };
-  }
+    if (environment.useSupabase && this.clinicRepo && this.auth.user() && current) {
+      void this.clinicRepo
+        .updateAppointment(appointmentId, {
+          ...payload,
+          durationMinutes: duration,
+        })
+        .catch(() => {
+          this.state.update((s) => ({
+            ...s,
+            appointments: s.appointments.map((a) =>
+              a.id === appointmentId ? current : a,
+            ),
+          }));
+        });
+    }
 
-  private timeToMinutes(time: string): number {
-    const [h, m] = time.split(':').map(Number);
-    return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+    return { ok: true };
   }
 
   quickCreatePatient(payload: {

@@ -190,10 +190,10 @@ export class AuthService {
     if (error) {
       return { error: error.message };
     }
-    this._user.set(data.user);
     if (data.user) {
       await this.loadProfile(data.user.id);
     }
+    this._user.set(data.user);
     return { error: null };
   }
 

@@ -52,6 +52,7 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 - Use native control flow (`@if`, `@for`, `@switch`) instead of `*ngIf`, `*ngFor`, `*ngSwitch`
 - Use the async pipe to handle observables
 - Do not assume globals like (`new Date()`) are available.
+- Always format monetary amounts and exchange rates (e.g., USD, Bs, Tasa BCV) in templates using Angular's `DecimalPipe` with 2 decimal places (`| number: '1.2-2'`), keeping full precision in the underlying numeric state/database.
 
 ## Services
 

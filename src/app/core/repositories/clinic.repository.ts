@@ -30,9 +30,18 @@ export interface CreateAppointmentDto {
   therapistId: string;
   date: string;
   time: string;
+  durationMinutes?: number;
   type: AppointmentType;
   therapyType: TherapyType;
   notes?: string;
+}
+
+export type UpdateAppointmentDto = CreateAppointmentDto;
+
+export interface RescheduleAppointmentDto {
+  date: string;
+  time: string;
+  durationMinutes?: number;
 }
 
 export interface CreateEvolutionDto {
@@ -65,6 +74,12 @@ export interface ClinicRepository {
   createPatient(dto: CreatePatientDto): Promise<Patient>;
   updateAssessment(patientId: string, assessment: ClinicalAssessment): Promise<void>;
   createAppointment(dto: CreateAppointmentDto): Promise<Appointment>;
+  updateAppointment(appointmentId: string, dto: UpdateAppointmentDto): Promise<Appointment>;
+  rescheduleAppointment(
+    appointmentId: string,
+    dto: RescheduleAppointmentDto,
+  ): Promise<Appointment>;
+  getAppointmentsByRange(startDate: string, endDate: string): Promise<Appointment[]>;
   updateAppointmentStatus(
     appointmentId: string,
     status: AppointmentStatus,
