@@ -44,33 +44,35 @@
       </h2>
     </div>
 
-    <!-- Derecha: Selector de fisio, segmented control de vistas y + Nueva Cita -->
+    <!-- Derecha: Selector de fisio (solo admin/recepción), segmented control de vistas y + Nueva Cita -->
     <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
-      <hlm-select
-        class="w-full sm:w-52"
-        [value]="selectedTherapistId()"
-        [itemToString]="therapistItemToString"
-        (valueChange)="onSelectTherapist($event)"
-      >
-        <hlm-select-trigger class="min-h-11 w-full sm:min-h-9" aria-label="Filtrar por fisioterapeuta">
-          <hlm-select-value placeholder="Todos los fisios" />
-        </hlm-select-trigger>
-        <hlm-select-content *hlmSelectPortal>
-          <hlm-select-item value="all">Todos los fisios</hlm-select-item>
-          @for (t of therapists(); track t.id) {
-            <hlm-select-item [value]="t.id">
-              <span class="flex items-center gap-2">
-                <span
-                  class="size-2 shrink-0 rounded-full"
-                  [style.backgroundColor]="therapistColor(t.id)"
-                  aria-hidden="true"
-                ></span>
-                <span class="truncate">{{ t.fullName }}</span>
-              </span>
-            </hlm-select-item>
-          }
-        </hlm-select-content>
-      </hlm-select>
+      @if (!readOnly()) {
+        <hlm-select
+          class="w-full sm:w-52"
+          [value]="selectedTherapistId()"
+          [itemToString]="therapistItemToString"
+          (valueChange)="onSelectTherapist($event)"
+        >
+          <hlm-select-trigger class="min-h-11 w-full sm:min-h-9" aria-label="Filtrar por fisioterapeuta">
+            <hlm-select-value placeholder="Todos los fisios" />
+          </hlm-select-trigger>
+          <hlm-select-content *hlmSelectPortal>
+            <hlm-select-item value="all">Todos los fisios</hlm-select-item>
+            @for (t of therapists(); track t.id) {
+              <hlm-select-item [value]="t.id">
+                <span class="flex items-center gap-2">
+                  <span
+                    class="size-2 shrink-0 rounded-full"
+                    [style.backgroundColor]="therapistColor(t.id)"
+                    aria-hidden="true"
+                  ></span>
+                  <span class="truncate">{{ t.fullName }}</span>
+                </span>
+              </hlm-select-item>
+            }
+          </hlm-select-content>
+        </hlm-select>
+      }
 
       <!-- Segmented control de vistas -->
       <div
@@ -96,21 +98,23 @@
         }
       </div>
 
-      <button
-        hlmBtn
-        type="button"
-        size="sm"
-        class="min-h-11 w-full gap-1.5 sm:min-h-9 sm:w-auto"
-        (click)="newAppointment.emit()"
-      >
-        <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
-        Nueva Cita
-      </button>
+      @if (!readOnly()) {
+        <button
+          hlmBtn
+          type="button"
+          size="sm"
+          class="min-h-11 w-full gap-1.5 sm:min-h-9 sm:w-auto"
+          (click)="newAppointment.emit()"
+        >
+          <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
+          Nueva Cita
+        </button>
+      }
     </div>
   </div>
 
-  <!-- Leyenda interactiva fija por fisioterapeuta (sin layout shift) -->
-  @if (therapists().length > 0) {
+  <!-- Leyenda interactiva fija por fisioterapeuta (solo admin/recepción) -->
+  @if (!readOnly() && therapists().length > 0) {
     <div class="flex flex-wrap items-center gap-2" aria-label="Filtro rápido por fisioterapeuta">
       <span class="text-muted-foreground text-xs font-medium">Fisioterapeutas:</span>
       <button

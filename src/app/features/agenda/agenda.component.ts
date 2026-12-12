@@ -26,6 +26,7 @@ import { lucideAlertCircle, lucideX } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
+import { AuthService } from '../../core/auth/auth.service';
 import { Appointment, AppointmentStatus } from '../../models/clinic.models';
 import { ClinicStateService } from '../../services/clinic-state.service';
 import { PhysioStationService } from '../../services/physio-station.service';
@@ -64,6 +65,7 @@ import {
 })
 export class AgendaComponent {
   protected readonly state = inject(ClinicStateService);
+  private readonly auth = inject(AuthService);
   private readonly stationService = inject(PhysioStationService);
   private readonly dialogService = inject(HlmDialogService);
   private readonly router = inject(Router);
@@ -80,7 +82,16 @@ export class AgendaComponent {
   protected readonly visibleRange = signal<{ start: string; end: string } | null>(null);
   protected readonly rescheduleError = signal<string | null>(null);
 
+  protected readonly isReadOnlySchedule = computed(() => {
+    const role = this.auth.role();
+    return role === 'fisioterapeuta' || role === 'pasante';
+  });
+
   protected readonly filteredAppointments = computed(() => {
+    if (this.isReadOnlySchedule()) {
+      const myId = this.auth.profile()?.id;
+      return this.state.appointments().filter((a) => !myId || a.therapistId === myId);
+    }
     const therapistId = this.selectedTherapistId();
     return this.state
       .appointments()
@@ -142,33 +153,36 @@ export class AgendaComponent {
       });
   });
 
-  protected readonly calendarOptions: CalendarOptions = {
-    plugins: [dayGridPlugin, timeGridPlugin, interactionPlugin],
-    locale: esLocale,
-    initialView: this.initialViewMode,
-    headerToolbar: false,
-    slotMinTime: '07:00:00',
-    slotMaxTime: '16:00:00',
-    slotDuration: '00:30:00',
-    allDaySlot: false,
-    weekends: false,
-    firstDay: 1,
-    nowIndicator: true,
-    eventDisplay: 'block',
-    selectable: true,
-    selectMirror: true,
-    editable: true,
-    eventOverlap: true,
-    height: 'auto',
-    expandRows: true,
-    datesSet: (arg) => this.handleDatesSet(arg),
-    select: (arg) => this.handleGridSelect(arg),
-    eventClick: (arg) => this.handleEventClick(arg),
-    eventDrop: (arg) => this.handleEventDrop(arg),
-    eventResize: (arg) => this.handleEventResize(arg),
-    eventMouseEnter: (arg) => this.handleEventMouseEnter(arg),
-    eventMouseLeave: (arg) => this.handleEventMouseLeave(arg),
-  };
+  protected readonly calendarOptions = computed<CalendarOptions>(() => {
+    const readOnly = this.isReadOnlySchedule();
+    return {
+      plugins: [dayGridPlugin, timeGridPlugin, interactionPlugin],
+      locale: esLocale,
+      initialView: this.initialViewMode,
+      headerToolbar: false,
+      slotMinTime: '07:00:00',
+      slotMaxTime: '16:00:00',
+      slotDuration: '00:30:00',
+      allDaySlot: false,
+      weekends: false,
+      firstDay: 1,
+      nowIndicator: true,
+      eventDisplay: 'block',
+      selectable: !readOnly,
+      selectMirror: !readOnly,
+      editable: !readOnly,
+      eventOverlap: true,
+      height: 'auto',
+      expandRows: true,
+      datesSet: (arg) => this.handleDatesSet(arg),
+      select: (arg) => this.handleGridSelect(arg),
+      eventClick: (arg) => this.handleEventClick(arg),
+      eventDrop: (arg) => this.handleEventDrop(arg),
+      eventResize: (arg) => this.handleEventResize(arg),
+      eventMouseEnter: (arg) => this.handleEventMouseEnter(arg),
+      eventMouseLeave: (arg) => this.handleEventMouseLeave(arg),
+    };
+  });
 
   protected countTodayByStatus(status: AppointmentStatus): number {
     return this.todayAppointments().filter((a) => a.status === status).length;
@@ -208,7 +222,8 @@ export class AgendaComponent {
     this.dialogService.open<AppointmentFormDialogResult, AppointmentFormDialogContext>(
       AppointmentFormDialogComponent,
       {
-        contentClass: 'sm:max-w-[540px]',
+        contentClass:
+          'w-[calc(100vw-1.5rem)] max-w-[540px] max-h-[90dvh] overflow-y-auto p-4 sm:p-6',
         context: {
           mode: 'create',
           initialDate,
@@ -225,7 +240,8 @@ export class AgendaComponent {
     this.dialogService.open<AppointmentFormDialogResult, AppointmentFormDialogContext>(
       AppointmentFormDialogComponent,
       {
-        contentClass: 'sm:max-w-[540px]',
+        contentClass:
+          'w-[calc(100vw-1.5rem)] max-w-[540px] max-h-[90dvh] overflow-y-auto p-4 sm:p-6',
         context: {
           mode: 'edit',
           appointment,
@@ -256,6 +272,7 @@ export class AgendaComponent {
 
   private handleGridSelect(arg: DateSelectArg): void {
     arg.view.calendar.unselect();
+    if (this.isReadOnlySchedule()) return;
     const date = formatLocalIsoDate(arg.start);
     const time = arg.allDay ? '09:00' : formatLocalTime(arg.start);
     const diffMin = Math.round((arg.end.getTime() - arg.start.getTime()) / 60_000);
@@ -268,7 +285,8 @@ export class AgendaComponent {
       AppointmentDetailDialogResult,
       AppointmentDetailDialogContext
     >(AppointmentDetailDialogComponent, {
-      contentClass: 'sm:max-w-[480px]',
+      contentClass:
+        'w-[calc(100vw-1.5rem)] max-w-[480px] max-h-[90dvh] overflow-y-auto p-4 sm:p-6',
       context: { appointmentId: arg.event.id },
     });
 

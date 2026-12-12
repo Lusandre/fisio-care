@@ -364,7 +364,6 @@ export class BodyMapSvgComponent {
   readonly toggleZone = output<string>();
 
   protected readonly view = signal<BodyView>('anterior');
-  protected readonly hoveredZone = signal<string | null>(null);
 
   protected readonly currentRegions = computed<SvgBodyRegion[]>(() =>
     this.view() === 'anterior' ? ANTERIOR_REGIONS : POSTERIOR_REGIONS,

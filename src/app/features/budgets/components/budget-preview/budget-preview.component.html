@@ -1,0 +1,100 @@
+@let doc = data();
+
+<article
+  class="rounded-2xl border border-border bg-white p-6 text-slate-900 shadow-sm sm:p-8 print:rounded-none print:border-none print:p-0 print:shadow-none"
+>
+  <!-- Encabezado ciudad y fecha -->
+  <div class="flex flex-wrap items-baseline justify-between gap-2">
+    <p class="text-sm font-semibold uppercase tracking-wide text-slate-800">
+      {{ (doc.city || 'PUERTO LA CRUZ').toUpperCase() }}, {{ formattedDate() }}
+    </p>
+    @if (doc.historyNumber) {
+      <span class="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 print:border print:border-slate-300">
+        Historia: {{ doc.historyNumber }}
+      </span>
+    }
+  </div>
+
+  <h2 class="mt-4 text-center text-lg font-extrabold tracking-widest text-slate-900 underline underline-offset-4">
+    PRESUPUESTO
+  </h2>
+
+  <!-- Párrafo de identificación del paciente -->
+  <p class="mt-5 text-sm leading-relaxed text-slate-800">
+    Se trata de paciente {{ doc.patientGender }}
+    <span class="font-bold">{{ doc.patientName || 'Nombre del paciente' }}</span>
+    @if (doc.patientAge > 0) {
+      <span> de {{ doc.patientAge }} años de edad,</span>
+    }
+    C.I: <span class="font-semibold">{{ doc.patientDocument || 'V- ________' }}</span>
+    quien cursa con diagnóstico médico:
+    <span class="font-semibold">{{ doc.medicalDiagnosis || 'Evaluación fisioterapéutica' }}</span>
+  </p>
+
+  <!-- Plan de rehabilitación -->
+  <div class="mt-5">
+    <h3 class="text-sm font-bold uppercase tracking-wide text-slate-900">
+      PLAN DE REHABILITACIÓN FÍSICA:
+    </h3>
+
+    <div class="mt-3 flex flex-col gap-2">
+      @for (step of formattedSteps(); track $index) {
+        <div class="flex items-baseline gap-2 text-sm text-slate-800">
+          <span class="shrink-0">{{ step.label }}</span>
+          <span class="min-w-4 flex-1 border-b border-dotted border-slate-400"></span>
+          <span class="shrink-0 font-semibold tabular-nums">
+            {{ step.subtotal | number: '1.2-2' }}
+          </span>
+        </div>
+      } @empty {
+        <p class="text-xs italic text-slate-400">
+          Agrega al menos un paso en el formulario para visualizar el plan.
+        </p>
+      }
+
+      <div class="mt-2 flex items-baseline gap-2 border-t border-slate-300 pt-2 text-base font-extrabold text-slate-950">
+        <span class="shrink-0">TOTAL</span>
+        <span class="min-w-4 flex-1 border-b border-dotted border-slate-500"></span>
+        <span class="shrink-0 tabular-nums">{{ doc.totalUsd | number: '1.2-2' }}$</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notas legales y datos de pago -->
+  <div class="mt-6 flex flex-col gap-2.5 text-xs leading-relaxed text-slate-700">
+    <p class="font-bold text-slate-900">
+      NOTA: Toda terapia debe ser cancelada antes de realizarse, SIN EXCEPCIÓN.
+    </p>
+
+    @if (doc.paymentBeneficiary) {
+      <p>
+        Favor emitir pago a nombre de {{ doc.paymentBeneficiary }}
+      </p>
+    }
+
+    <p>
+      El pago debe ser realizado por el monto expresado en <span class="font-semibold">EFECTIVO</span> o al
+      <span class="font-semibold">CAMBIO</span> del día que se realizará la transferencia.
+      Este presupuesto tiene una vigencia por <span class="font-bold">{{ doc.validityDays }} Días</span>.
+    </p>
+
+    @if (doc.zelleEmail) {
+      <p>
+        <span class="font-semibold">Cuenta Zelle:</span> {{ doc.zelleEmail }}
+      </p>
+    }
+
+    @if (doc.extraNote) {
+      <p class="font-bold uppercase text-slate-900">
+        {{ doc.extraNote }}
+      </p>
+    }
+  </div>
+
+  <!-- Firma del profesional -->
+  <footer class="mt-10 border-t border-slate-200 pt-4 text-center text-xs text-slate-800">
+    <p class="text-sm font-bold text-slate-900">{{ doc.therapistName }}</p>
+    <p class="font-semibold tracking-wider text-slate-700">{{ doc.therapistTitle }}</p>
+    <p class="text-slate-600">{{ doc.therapistCredentials }}</p>
+  </footer>
+</article>

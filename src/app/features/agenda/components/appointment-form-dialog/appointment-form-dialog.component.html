@@ -1,179 +1,421 @@
-<hlm-dialog-header>
-  <h3 hlmDialogTitle>{{ isEditMode ? 'Editar / Reprogramar Cita' : 'Nueva Cita' }}</h3>
+<hlm-dialog-header class="border-border border-b pb-3">
+  <h3 hlmDialogTitle class="text-foreground text-xl font-bold tracking-tight">
+    {{ isEditMode ? 'Editar / Reprogramar Cita' : 'Nueva Cita' }}
+  </h3>
   <p hlmDialogDescription>
     {{
       isEditMode
         ? 'Actualiza horario, fisioterapeuta o detalles con validación automática de disponibilidad.'
-        : 'Agendar cita con validación automática de disponibilidad.'
+        : 'Selecciona el fisioterapeuta, horario y paciente para agendar.'
     }}
   </p>
 </hlm-dialog-header>
 
-<form (ngSubmit)="submit()" class="flex min-w-0 flex-col gap-4 pt-2">
-  <!-- Paciente -->
+<form (ngSubmit)="submit()" class="flex min-w-0 flex-col gap-4 pt-3">
+  <!-- Bloque 1: Fisioterapeuta y Horario -->
+  <div class="flex min-w-0 flex-col gap-3">
+    <div class="flex min-w-0 flex-col gap-1.5">
+      <label hlmLabel for="apt-therapist">Fisioterapeuta</label>
+      <hlm-select
+        class="w-full min-w-0"
+        [value]="selectedTherapistId()"
+        [itemToString]="therapistItemToString"
+        (valueChange)="onSingleStringSelect(selectedTherapistId, $event)"
+      >
+        <hlm-select-trigger buttonId="apt-therapist" class="w-full min-w-0 max-w-full overflow-hidden">
+          <hlm-select-value class="min-w-0 flex-1 truncate text-left" placeholder="Seleccionar fisioterapeuta" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          @for (t of state.therapists(); track t.id) {
+            <hlm-select-item [value]="t.id">
+              <span class="block truncate">{{ t.fullName }}</span>
+            </hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
+    </div>
+
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div class="flex flex-col gap-1.5">
+        <label hlmLabel for="apt-date">Fecha</label>
+        <app-date-input-es
+          inputId="apt-date"
+          [formControl]="dateControl"
+          [min]="state.todayIso"
+        />
+        @if (dateControl.invalid && dateControl.touched) {
+          <p role="alert" class="text-destructive text-xs font-medium">
+            @if (dateControl.hasError('minDate')) {
+              No puede ser anterior a hoy.
+            } @else {
+              Formato válido: DD/MM/AAAA.
+            }
+          </p>
+        }
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <label hlmLabel for="apt-time">Hora inicio</label>
+        <hlm-select
+          class="w-full"
+          [value]="time()"
+          (valueChange)="onSingleStringSelect(time, $event)"
+        >
+          <hlm-select-trigger buttonId="apt-time" class="w-full">
+            <hlm-select-value placeholder="Hora" />
+          </hlm-select-trigger>
+          <hlm-select-content *hlmSelectPortal>
+            @for (slot of timeSlots; track slot) {
+              <hlm-select-item [value]="slot">{{ slot }}</hlm-select-item>
+            }
+          </hlm-select-content>
+        </hlm-select>
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <label hlmLabel for="apt-duration">Duración ({{ time() }}–{{ computedEndTime() }})</label>
+        <hlm-select
+          class="w-full"
+          [value]="durationMinutes()"
+          [itemToString]="durationItemToString"
+          (valueChange)="onDurationChange($event)"
+        >
+          <hlm-select-trigger buttonId="apt-duration" class="w-full">
+            <hlm-select-value placeholder="Duración" />
+          </hlm-select-trigger>
+          <hlm-select-content *hlmSelectPortal>
+            @for (opt of durationOptions; track opt.value) {
+              <hlm-select-item [value]="opt.value">{{ opt.label }}</hlm-select-item>
+            }
+          </hlm-select-content>
+        </hlm-select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bloque 2: Paciente (Combobox inteligente o Registro rápido bajo demanda) -->
   <div class="flex min-w-0 flex-col gap-1.5">
     <div class="flex items-center justify-between gap-2">
       <label hlmLabel for="apt-patient">Paciente</label>
-      @if (!isEditMode) {
+      @if (quickPatientMode() && !isEditMode) {
         <button
           hlmBtn
           type="button"
           variant="link"
           size="xs"
           class="h-auto p-0"
-          (click)="toggleQuickPatient()"
+          (click)="exitQuickPatientMode()"
         >
-          @if (quickPatientMode()) {
-            Seleccionar existente
-          } @else {
-            <ng-icon name="lucideUserPlus" size="14" aria-hidden="true" />
-            Creación rápida
-          }
+          ← Buscar existente
         </button>
       }
     </div>
 
     @if (!quickPatientMode()) {
-      <hlm-select
-        class="w-full min-w-0"
-        [value]="selectedPatientId()"
-        [itemToString]="patientItemToString"
-        (valueChange)="onSingleStringSelect(selectedPatientId, $event)"
+      <hlm-popover
+        [state]="patientPopoverState()"
+        (stateChanged)="patientPopoverState.set($event)"
+        align="start"
+        [sideOffset]="6"
       >
-        <hlm-select-trigger buttonId="apt-patient" class="w-full min-w-0 max-w-full overflow-hidden">
-          <hlm-select-value class="min-w-0 flex-1 truncate text-left" placeholder="Seleccionar paciente" />
-        </hlm-select-trigger>
-        <hlm-select-content *hlmSelectPortal>
-          @for (p of state.patients(); track p.id) {
-            <hlm-select-item [value]="p.id">
-              <span class="block truncate">{{ p.fullName }} ({{ p.cedula }})</span>
-            </hlm-select-item>
+        <button
+          hlmPopoverTrigger
+          hlmBtn
+          id="apt-patient"
+          type="button"
+          variant="outline"
+          class="min-h-11 w-full min-w-0 justify-between gap-2 px-3 font-normal sm:min-h-9"
+        >
+          @if (selectedPatient(); as pat) {
+            <span class="flex min-w-0 flex-1 items-center gap-2 text-left">
+              <span class="text-foreground truncate font-medium">{{ pat.fullName }}</span>
+              <span class="text-muted-foreground shrink-0 text-xs">{{ pat.cedula }}</span>
+            </span>
+          } @else {
+            <span class="text-muted-foreground truncate">Buscar paciente por nombre o cédula...</span>
           }
-        </hlm-select-content>
-      </hlm-select>
+          <ng-icon name="lucideChevronsUpDown" size="15" class="text-muted-foreground shrink-0" aria-hidden="true" />
+        </button>
+
+        <hlm-popover-content *hlmPopoverPortal class="w-[min(calc(100vw-2.5rem),29rem)] p-2">
+          <div class="flex flex-col gap-2">
+            <!-- Buscador universal -->
+            <div class="relative">
+              <ng-icon
+                name="lucideSearch"
+                size="15"
+                class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2"
+                aria-hidden="true"
+              />
+              <input
+                hlmInput
+                type="search"
+                [ngModel]="patientSearchQuery()"
+                (ngModelChange)="patientSearchQuery.set($event)"
+                name="patientSearchQuery"
+                placeholder="Buscar por nombre o cédula (activos e historial)..."
+                aria-label="Buscar paciente por nombre o cédula"
+                class="h-9 w-full pl-8 text-xs"
+              />
+            </div>
+
+            <div class="max-h-60 overflow-y-auto [scrollbar-gutter:stable]">
+              @if (patientSearchQuery().trim()) {
+                <!-- Resultados de búsqueda universal -->
+                @for (p of searchedPatients(); track p.id) {
+                  <button
+                    type="button"
+                    (click)="selectExistingPatient(p)"
+                    class="hover:bg-accent flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition-colors"
+                  >
+                    <div class="min-w-0 flex-1">
+                      <p class="text-foreground truncate font-medium">{{ p.fullName }}</p>
+                      <p class="text-muted-foreground truncate text-[11px]">{{ p.cedula }}</p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-1.5">
+                      @if (p.activePackage && p.activePackage.remainingSessions > 0) {
+                        <span hlmBadge variant="default" class="text-[10px]">
+                          Activo {{ p.activePackage.remainingSessions }}/{{ p.activePackage.totalSessions }}
+                        </span>
+                      } @else {
+                        <span hlmBadge variant="secondary" class="text-[10px]">Historial</span>
+                      }
+                      @if (selectedPatientId() === p.id) {
+                        <ng-icon name="lucideCheck" size="14" class="text-primary" aria-hidden="true" />
+                      }
+                    </div>
+                  </button>
+                } @empty {
+                  <p class="text-muted-foreground py-4 text-center text-xs">
+                    No se encontró "{{ patientSearchQuery() }}" en el sistema.
+                  </p>
+                }
+              } @else {
+                <!-- Vista por defecto: activos del fisioterapeuta primero -->
+                @if (therapistActivePatients().length > 0) {
+                  <p class="text-muted-foreground px-2 py-1 text-[10px] font-semibold uppercase tracking-wider">
+                    Activos con {{ selectedTherapistName() }}
+                  </p>
+                  @for (p of therapistActivePatients(); track p.id) {
+                    <button
+                      type="button"
+                      (click)="selectExistingPatient(p)"
+                      class="hover:bg-accent flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition-colors"
+                    >
+                      <div class="min-w-0 flex-1">
+                        <p class="text-foreground truncate font-medium">{{ p.fullName }}</p>
+                        <p class="text-muted-foreground truncate text-[11px]">{{ p.cedula }}</p>
+                      </div>
+                      <div class="flex shrink-0 items-center gap-1.5">
+                        @if (p.activePackage; as pkg) {
+                          <span hlmBadge variant="default" class="text-[10px]">
+                            {{ pkg.remainingSessions }}/{{ pkg.totalSessions }}
+                          </span>
+                        }
+                        @if (selectedPatientId() === p.id) {
+                          <ng-icon name="lucideCheck" size="14" class="text-primary" aria-hidden="true" />
+                        }
+                      </div>
+                    </button>
+                  }
+                }
+
+                @if (otherActivePatients().length > 0) {
+                  <p class="text-muted-foreground mt-1 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider">
+                    Otros activos en clínica
+                  </p>
+                  @for (p of otherActivePatients(); track p.id) {
+                    <button
+                      type="button"
+                      (click)="selectExistingPatient(p)"
+                      class="hover:bg-accent flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition-colors"
+                    >
+                      <div class="min-w-0 flex-1">
+                        <p class="text-foreground truncate font-medium">{{ p.fullName }}</p>
+                        <p class="text-muted-foreground truncate text-[11px]">{{ p.cedula }}</p>
+                      </div>
+                      @if (p.activePackage; as pkg) {
+                        <span hlmBadge variant="outline" class="shrink-0 text-[10px]">
+                          {{ pkg.remainingSessions }}/{{ pkg.totalSessions }}
+                        </span>
+                      }
+                    </button>
+                  }
+                }
+
+                @if (therapistActivePatients().length === 0 && otherActivePatients().length === 0) {
+                  @for (p of state.patients().slice(0, 6); track p.id) {
+                    <button
+                      type="button"
+                      (click)="selectExistingPatient(p)"
+                      class="hover:bg-accent flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition-colors"
+                    >
+                      <div class="min-w-0 flex-1">
+                        <p class="text-foreground truncate font-medium">{{ p.fullName }}</p>
+                        <p class="text-muted-foreground truncate text-[11px]">{{ p.cedula }}</p>
+                      </div>
+                      @if (selectedPatientId() === p.id) {
+                        <ng-icon name="lucideCheck" size="14" class="text-primary shrink-0" aria-hidden="true" />
+                      }
+                    </button>
+                  } @empty {
+                    <p class="text-muted-foreground py-4 text-center text-xs">
+                      Aún no hay pacientes registrados.
+                    </p>
+                  }
+                }
+              }
+            </div>
+
+            @if (!isEditMode) {
+              <div class="border-border border-t pt-1.5">
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  class="text-primary w-full justify-start gap-1.5 text-xs font-semibold"
+                  (click)="openQuickPatientFromSearch()"
+                >
+                  <ng-icon name="lucideUserPlus" size="14" aria-hidden="true" />
+                  @if (patientSearchQuery().trim()) {
+                    <span>Registrar a "{{ patientSearchQuery().trim() }}"</span>
+                  } @else {
+                    <span>Registrar paciente nuevo</span>
+                  }
+                </button>
+              </div>
+            }
+          </div>
+        </hlm-popover-content>
+      </hlm-popover>
     } @else {
-      <div class="border-border bg-muted/40 grid grid-cols-1 gap-2.5 rounded-lg border p-3 sm:grid-cols-2">
+      <div class="border-border bg-muted/40 flex flex-col gap-3 rounded-lg border p-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-foreground text-xs font-semibold">Registro rápido de paciente</span>
+          <label class="flex cursor-pointer items-center gap-2 text-xs">
+            <hlm-switch
+              [checked]="quickIsMinor()"
+              (checkedChange)="quickIsMinor.set($event)"
+              aria-label="Menor sin cédula"
+            />
+            <span class="text-muted-foreground font-medium">Menor sin cédula</span>
+          </label>
+        </div>
+
         <input
           hlmInput
           type="text"
           [ngModel]="quickName()"
           (ngModelChange)="quickName.set($event)"
           name="quickName"
-          placeholder="Nombre completo"
+          placeholder="Nombre completo del paciente"
           aria-label="Nombre completo del nuevo paciente"
-          class="sm:col-span-2"
         />
-        <input
-          hlmInput
-          type="text"
-          [ngModel]="quickCedula()"
-          (ngModelChange)="quickCedula.set($event)"
-          name="quickCedula"
-          placeholder="Cédula (ej. V-22.123.456)"
-          aria-label="Cédula del nuevo paciente"
-        />
-        <input
-          hlmInput
-          type="text"
-          [ngModel]="quickPhone()"
-          (ngModelChange)="quickPhone.set($event)"
-          name="quickPhone"
-          placeholder="Teléfono (+58 414 ...)"
-          aria-label="Teléfono del nuevo paciente"
-        />
+
+        @if (!quickIsMinor()) {
+          <div class="grid grid-cols-[5.25rem_1fr] gap-2">
+            <hlm-select
+              [value]="quickDocType()"
+              (valueChange)="onDocTypeChange(quickDocType, $event)"
+            >
+              <hlm-select-trigger class="w-full" aria-label="Tipo de documento">
+                <hlm-select-value />
+              </hlm-select-trigger>
+              <hlm-select-content *hlmSelectPortal>
+                <hlm-select-item value="V">V</hlm-select-item>
+                <hlm-select-item value="E">E</hlm-select-item>
+              </hlm-select-content>
+            </hlm-select>
+
+            <input
+              hlmInput
+              type="text"
+              inputmode="numeric"
+              [ngModel]="quickDocNumber()"
+              (ngModelChange)="onDigitsInput(quickDocNumber, $event)"
+              name="quickDocNumber"
+              placeholder="Cédula (solo números, ej. 22123456)"
+              aria-label="Número de cédula del paciente"
+            />
+          </div>
+        } @else {
+          <div class="border-border bg-background/70 flex flex-col gap-2 rounded-md border p-2.5">
+            <span class="text-muted-foreground text-[11px] font-semibold uppercase tracking-wide">
+              Datos del Representante Legal
+            </span>
+            <input
+              hlmInput
+              type="text"
+              [ngModel]="quickRepName()"
+              (ngModelChange)="quickRepName.set($event)"
+              name="quickRepName"
+              placeholder="Nombre del padre / madre / tutor"
+              aria-label="Nombre completo del representante legal"
+            />
+            <div class="grid grid-cols-[5.25rem_1fr] gap-2">
+              <hlm-select
+                [value]="quickRepDocType()"
+                (valueChange)="onDocTypeChange(quickRepDocType, $event)"
+              >
+                <hlm-select-trigger class="w-full" aria-label="Tipo de documento del representante">
+                  <hlm-select-value />
+                </hlm-select-trigger>
+                <hlm-select-content *hlmSelectPortal>
+                  <hlm-select-item value="V">V</hlm-select-item>
+                  <hlm-select-item value="E">E</hlm-select-item>
+                </hlm-select-content>
+              </hlm-select>
+
+              <input
+                hlmInput
+                type="text"
+                inputmode="numeric"
+                [ngModel]="quickRepDocNumber()"
+                (ngModelChange)="onDigitsInput(quickRepDocNumber, $event)"
+                name="quickRepDocNumber"
+                placeholder="Cédula del representante (solo números)"
+                aria-label="Número de cédula del representante"
+              />
+            </div>
+          </div>
+        }
+
+        <div hlmField>
+          <label hlmFieldLabel for="quick-apt-phone">Teléfono Celular</label>
+          <app-phone-number-picker inputId="quick-apt-phone" [formControl]="quickPhoneControl" />
+          @if (quickPhoneControl.invalid && quickPhoneControl.touched) {
+            <hlm-field-error class="text-xs">
+              @if (quickPhoneControl.hasError('invalidIntlPhone')) {
+                Ingresa un número internacional válido (7 a 15 dígitos).
+              } @else if (quickPhoneControl.hasError('invalidVzlaMobile')) {
+                Número inválido (ej. 412, 414, 416, 422, 424, 426 o 02xx).
+              } @else {
+                El teléfono de contacto es obligatorio.
+              }
+            </hlm-field-error>
+          }
+        </div>
       </div>
     }
   </div>
 
-  <!-- Fisioterapeuta -->
-  <div class="flex min-w-0 flex-col gap-1.5">
-    <label hlmLabel for="apt-therapist">Fisioterapeuta</label>
-    <hlm-select
-      class="w-full min-w-0"
-      [value]="selectedTherapistId()"
-      [itemToString]="therapistItemToString"
-      (valueChange)="onSingleStringSelect(selectedTherapistId, $event)"
-    >
-      <hlm-select-trigger buttonId="apt-therapist" class="w-full min-w-0 max-w-full overflow-hidden">
-        <hlm-select-value class="min-w-0 flex-1 truncate text-left" placeholder="Seleccionar fisioterapeuta" />
-      </hlm-select-trigger>
-      <hlm-select-content *hlmSelectPortal>
-        @for (t of state.therapists(); track t.id) {
-          <hlm-select-item [value]="t.id">
-            <span class="block truncate">{{ t.fullName }}</span>
-          </hlm-select-item>
-        }
-      </hlm-select-content>
-    </hlm-select>
-  </div>
-
-  <!-- Fecha, Hora inicio y Duración -->
-  <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-    <div class="flex flex-col gap-1.5">
-      <label hlmLabel for="apt-date">Fecha</label>
-      <input
-        hlmInput
-        id="apt-date"
-        type="date"
-        [ngModel]="date()"
-        (ngModelChange)="date.set($event)"
-        name="date"
-      />
-    </div>
-
-    <div class="flex flex-col gap-1.5">
-      <label hlmLabel for="apt-time">Hora inicio</label>
-      <hlm-select
-        class="w-full"
-        [value]="time()"
-        (valueChange)="onSingleStringSelect(time, $event)"
-      >
-        <hlm-select-trigger buttonId="apt-time" class="w-full">
-          <hlm-select-value placeholder="Hora" />
-        </hlm-select-trigger>
-        <hlm-select-content *hlmSelectPortal>
-          @for (slot of timeSlots; track slot) {
-            <hlm-select-item [value]="slot">{{ slot }}</hlm-select-item>
-          }
-        </hlm-select-content>
-      </hlm-select>
-    </div>
-
-    <div class="flex flex-col gap-1.5">
-      <label hlmLabel for="apt-duration">Duración ({{ time() }}–{{ computedEndTime() }})</label>
-      <hlm-select
-        class="w-full"
-        [value]="durationMinutes()"
-        [itemToString]="durationItemToString"
-        (valueChange)="onDurationChange($event)"
-      >
-        <hlm-select-trigger buttonId="apt-duration" class="w-full">
-          <hlm-select-value placeholder="Duración" />
-        </hlm-select-trigger>
-        <hlm-select-content *hlmSelectPortal>
-          @for (opt of durationOptions; track opt.value) {
-            <hlm-select-item [value]="opt.value">{{ opt.label }}</hlm-select-item>
-          }
-        </hlm-select-content>
-      </hlm-select>
-    </div>
-  </div>
-
-  <!-- Tipo de cita y Terapia -->
+  <!-- Bloque 3: Tipo de cita, Terapia y Nota -->
   <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
     <div class="flex flex-col gap-1.5">
       <label hlmLabel for="apt-type">Tipo de cita</label>
       <hlm-select
         class="w-full"
         [value]="appointmentType()"
+        [itemToString]="appointmentTypeItemToString"
         (valueChange)="onAppointmentTypeChange($event)"
       >
         <hlm-select-trigger buttonId="apt-type" class="w-full">
           <hlm-select-value placeholder="Tipo de cita" />
         </hlm-select-trigger>
         <hlm-select-content *hlmSelectPortal>
-          @for (type of appointmentTypes; track type) {
-            <hlm-select-item [value]="type">{{ type }}</hlm-select-item>
+          @for (type of appointmentTypes; track type.value) {
+            <hlm-select-item [value]="type.value">{{ type.label }}</hlm-select-item>
           }
         </hlm-select-content>
       </hlm-select>
@@ -198,7 +440,6 @@
     </div>
   </div>
 
-  <!-- Nota -->
   <div class="flex flex-col gap-1.5">
     <label hlmLabel for="apt-notes">Nota breve (opcional)</label>
     <input
@@ -219,7 +460,7 @@
     >
       <ng-icon name="lucideAlertCircle" size="16" class="mt-0.5 shrink-0" aria-hidden="true" />
       <span>
-        Choque de horario: este fisioterapeuta ya tiene una cita activa el {{ date() }} en el bloque
+        Choque de horario: este fisioterapeuta ya tiene una cita activa el {{ dateValue() }} en el bloque
         {{ time() }}–{{ computedEndTime() }}.
       </span>
     </div>
@@ -230,9 +471,16 @@
   }
 
   <hlm-dialog-footer class="pt-2">
-    <button hlmBtn type="button" variant="outline" (click)="cancel()">Cancelar</button>
-    <button hlmBtn type="submit" [disabled]="hasScheduleConflict()">
-      {{ isEditMode ? 'Guardar cambios' : 'Confirmar Cita' }}
+    <button hlmBtn type="button" variant="outline" [disabled]="saving()" (click)="cancel()">
+      Cancelar
+    </button>
+    <button hlmBtn type="submit" [disabled]="saving() || hasScheduleConflict()">
+      @if (saving()) {
+        <hlm-spinner aria-label="Guardando paciente y cita" />
+        <span>Guardando...</span>
+      } @else {
+        <span>{{ isEditMode ? 'Guardar cambios' : 'Confirmar Cita' }}</span>
+      }
     </button>
   </hlm-dialog-footer>
 </form>

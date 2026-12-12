@@ -1,0 +1,96 @@
+<section hlmCard [formGroup]="form()" class="border-primary/30 gap-5 py-5">
+  <div hlmCardHeader class="border-border border-b pb-4">
+    <h2 hlmCardTitle class="text-lg">5. Diagnóstico Funcional y Plan de Sala</h2>
+    <p hlmCardDescription>
+      Define la conclusión fisioterapéutica, las terapias sugeridas y el número de sesiones del plan.
+    </p>
+  </div>
+
+  <div hlmCardContent class="flex flex-col gap-5">
+    <div hlmField>
+      <label hlmFieldLabel for="ev-func-dx">Diagnóstico Funcional Fisioterapéutico *</label>
+      <div class="flex flex-wrap gap-1.5">
+        @for (tpl of diagnosisTemplates; track tpl.label) {
+          <button
+            type="button"
+            (click)="applyFunctionalTemplate(tpl.template)"
+            class="border-border bg-muted/50 text-foreground hover:border-primary hover:bg-primary/10 hover:text-primary focus-visible:outline-primary min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:min-h-9"
+          >
+            Plantilla: {{ tpl.label }}
+          </button>
+        }
+      </div>
+      <textarea
+        hlmTextarea
+        id="ev-func-dx"
+        rows="3"
+        formControlName="functionalDiagnosis"
+        placeholder="Ej. Deficiencia de movilidad y fuerza en complejo articular de hombro derecho secundaria a tendinopatía del supraespinoso..."
+        class="min-h-24 w-full"
+      ></textarea>
+      @if (showError(form().controls.functionalDiagnosis)) {
+        <hlm-field-error>Requerido (mínimo 10 caracteres).</hlm-field-error>
+      }
+    </div>
+
+    <div hlmField>
+      <span hlmFieldLabel>Terapias Sugeridas para Sala * (mínimo 1)</span>
+      <div class="flex flex-wrap gap-2">
+        @for (th of suggestedTherapiesList; track th.label) {
+          @let active = form().controls.suggestedTherapies.value.includes(th.label);
+          <button
+            type="button"
+            (click)="toggleTherapy(th.label)"
+            [attr.aria-pressed]="active"
+            [class]="chipClass(active)"
+            class="focus-visible:outline-primary inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            <span>{{ th.label }}</span>
+            @if (th.isPlus) {
+              <span
+                hlmBadge
+                [variant]="active ? 'secondary' : 'outline'"
+                class="px-1.5 py-0 text-[10px] font-bold"
+              >
+                +Plus
+              </span>
+            }
+          </button>
+        }
+      </div>
+      @if (showError(form().controls.suggestedTherapies)) {
+        <hlm-field-error>Selecciona al menos 1 terapia sugerida.</hlm-field-error>
+      }
+    </div>
+
+    <div hlmField>
+      <label hlmFieldLabel for="ev-sessions">Sesiones Recomendadas (1–60) *</label>
+      <div class="flex flex-wrap items-center gap-2">
+        @for (qty of sessionQuickOptions; track qty) {
+          @let active = form().controls.recommendedSessions.value === qty;
+          <button
+            type="button"
+            (click)="setRecommendedSessions(qty)"
+            [attr.aria-pressed]="active"
+            [class]="chipClass(active)"
+            class="focus-visible:outline-primary min-h-11 min-w-12 rounded-lg border px-3.5 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            {{ qty }}
+          </button>
+        }
+        <input
+          hlmInput
+          id="ev-sessions"
+          type="number"
+          min="1"
+          max="60"
+          formControlName="recommendedSessions"
+          class="text-primary min-h-11 w-28 font-bold sm:min-h-10"
+        />
+      </div>
+      @if (showError(form().controls.recommendedSessions)) {
+        <hlm-field-error>Ingresa un número entre 1 y 60.</hlm-field-error>
+      }
+    </div>
+  </div>
+</section>

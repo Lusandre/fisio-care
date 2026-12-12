@@ -1,11 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
+  computed,
   forwardRef,
   input,
   signal,
-  viewChild,
 } from '@angular/core';
 import {
   AbstractControl,
@@ -15,7 +14,37 @@ import {
   ValidationErrors,
   Validator,
 } from '@angular/forms';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideCalendar, lucideChevronLeft, lucideChevronRight } from '@ng-icons/lucide';
+import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
+import { HlmPopoverImports } from '@spartan-ng/helm/popover';
+
+const MONTH_NAMES_ES = [
+  'Enero',
+  'Febrero',
+  'Marzo',
+  'Abril',
+  'Mayo',
+  'Junio',
+  'Julio',
+  'Agosto',
+  'Septiembre',
+  'Octubre',
+  'Noviembre',
+  'Diciembre',
+] as const;
+
+const WEEKDAY_LABELS_ES = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'] as const;
+
+interface CalendarDayCell {
+  iso: string;
+  day: number;
+  inCurrentMonth: boolean;
+  isDisabled: boolean;
+  isToday: boolean;
+  isSelected: boolean;
+}
 
 function isoToEsDisplay(iso: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
@@ -50,11 +79,19 @@ function formatMaskedDigits(raw: string): string {
   return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
 }
 
+function toIsoDate(year: number, monthIndex: number, day: number): string {
+  const d = new Date(year, monthIndex, day);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${dd}`;
+}
+
 @Component({
   selector: 'app-date-input-es',
-  imports: [HlmInputImports],
-  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [HlmInputImports, HlmPopoverImports, HlmButton, NgIcon],
   providers: [
+    provideIcons({ lucideCalendar, lucideChevronLeft, lucideChevronRight }),
     {
       provide: NG_VALUE_ACCESSOR,
       useExisting: forwardRef(() => DateInputEsComponent),
@@ -66,18 +103,68 @@ function formatMaskedDigits(raw: string): string {
       multi: true,
     },
   ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './date-input-es.component.html',
 })
 export class DateInputEsComponent implements ControlValueAccessor, Validator {
-  private readonly nativePicker = viewChild<ElementRef<HTMLInputElement>>('nativePicker');
-
   readonly inputId = input<string>('date-es-input');
   readonly placeholder = input<string>('DD/MM/AAAA');
+  readonly min = input<string>('');
   readonly max = input<string>('');
+
+  protected readonly weekdayLabels = WEEKDAY_LABELS_ES;
 
   protected readonly displayValue = signal<string>('');
   protected readonly isoValue = signal<string>('');
   protected readonly disabled = signal<boolean>(false);
+  protected readonly popoverState = signal<'open' | 'closed'>('closed');
+
+  private readonly now = new Date();
+  private readonly todayIso = toIsoDate(
+    this.now.getFullYear(),
+    this.now.getMonth(),
+    this.now.getDate(),
+  );
+
+  protected readonly viewYear = signal<number>(this.now.getFullYear());
+  protected readonly viewMonth = signal<number>(this.now.getMonth());
+
+  protected readonly monthYearLabel = computed(
+    () => `${MONTH_NAMES_ES[this.viewMonth()]} ${this.viewYear()}`,
+  );
+
+  protected readonly calendarDays = computed<CalendarDayCell[]>(() => {
+    const year = this.viewYear();
+    const month = this.viewMonth();
+    const minIso = this.min();
+    const maxIso = this.max();
+    const selected = this.isoValue();
+
+    const firstOfMonth = new Date(year, month, 1);
+    const startOffset = (firstOfMonth.getDay() + 6) % 7; // Lunes = 0 .. Domingo = 6
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const totalCells = Math.ceil((startOffset + daysInMonth) / 7) * 7;
+
+    const cells: CalendarDayCell[] = [];
+    for (let i = 0; i < totalCells; i++) {
+      const dayNum = i - startOffset + 1;
+      const cellDate = new Date(year, month, dayNum);
+      const iso = toIsoDate(cellDate.getFullYear(), cellDate.getMonth(), cellDate.getDate());
+      const inCurrentMonth = cellDate.getMonth() === month;
+      const beforeMin = Boolean(minIso) && iso < minIso;
+      const afterMax = Boolean(maxIso) && iso > maxIso;
+
+      cells.push({
+        iso,
+        day: cellDate.getDate(),
+        inCurrentMonth,
+        isDisabled: beforeMin || afterMax,
+        isToday: iso === this.todayIso,
+        isSelected: iso === selected,
+      });
+    }
+    return cells;
+  });
 
   private onChange: (val: string) => void = () => {};
   private onTouched: () => void = () => {};
@@ -94,6 +181,7 @@ export class DateInputEsComponent implements ControlValueAccessor, Validator {
     if (formatted) {
       this.isoValue.set(raw);
       this.displayValue.set(formatted);
+      this.syncCalendarMonthToIso(raw);
     } else {
       this.isoValue.set('');
       this.displayValue.set(raw);
@@ -119,7 +207,13 @@ export class DateInputEsComponent implements ControlValueAccessor, Validator {
   validate(_control: AbstractControl): ValidationErrors | null {
     const text = this.displayValue().trim();
     if (!text) return null;
-    return esDisplayToIso(text) ? null : { invalidDateEs: true };
+    const parsed = esDisplayToIso(text);
+    if (!parsed) return { invalidDateEs: true };
+    const minIso = this.min();
+    if (minIso && parsed < minIso) return { minDate: true };
+    const maxIso = this.max();
+    if (maxIso && parsed > maxIso) return { maxDate: true };
+    return null;
   }
 
   protected onTextInput(event: Event): void {
@@ -140,6 +234,7 @@ export class DateInputEsComponent implements ControlValueAccessor, Validator {
     const parsedIso = esDisplayToIso(masked);
     if (parsedIso) {
       this.isoValue.set(parsedIso);
+      this.syncCalendarMonthToIso(parsedIso);
       this.onChange(parsedIso);
     } else {
       this.isoValue.set('');
@@ -148,30 +243,53 @@ export class DateInputEsComponent implements ControlValueAccessor, Validator {
     this.onValidatorChange();
   }
 
-  protected onNativeDateChange(event: Event): void {
-    const inputEl = event.target as HTMLInputElement | null;
-    const iso = (inputEl?.value ?? '').trim();
-    this.isoValue.set(iso);
-    this.displayValue.set(isoToEsDisplay(iso));
-    this.onChange(iso);
-    this.onTouched();
-    this.onValidatorChange();
+  protected onPopoverStateChange(state: 'open' | 'closed'): void {
+    this.popoverState.set(state);
+    if (state === 'open') {
+      const targetIso = this.isoValue() || this.min() || this.todayIso;
+      this.syncCalendarMonthToIso(targetIso);
+    }
   }
 
-  protected openNativePicker(): void {
-    if (this.disabled()) return;
-    const el = this.nativePicker()?.nativeElement;
-    if (!el) return;
-    const pickerEl = el as HTMLInputElement & { showPicker?: () => void };
-    if (typeof pickerEl.showPicker === 'function') {
-      pickerEl.showPicker();
+  protected prevMonth(): void {
+    const m = this.viewMonth();
+    if (m === 0) {
+      this.viewMonth.set(11);
+      this.viewYear.update((y) => y - 1);
     } else {
-      el.focus();
-      el.click();
+      this.viewMonth.set(m - 1);
     }
+  }
+
+  protected nextMonth(): void {
+    const m = this.viewMonth();
+    if (m === 11) {
+      this.viewMonth.set(0);
+      this.viewYear.update((y) => y + 1);
+    } else {
+      this.viewMonth.set(m + 1);
+    }
+  }
+
+  protected selectDay(cell: CalendarDayCell): void {
+    if (cell.isDisabled || this.disabled()) return;
+    this.isoValue.set(cell.iso);
+    this.displayValue.set(isoToEsDisplay(cell.iso));
+    this.syncCalendarMonthToIso(cell.iso);
+    this.onChange(cell.iso);
+    this.onTouched();
+    this.onValidatorChange();
+    this.popoverState.set('closed');
   }
 
   protected markTouched(): void {
     this.onTouched();
+  }
+
+  private syncCalendarMonthToIso(iso: string): void {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+    if (!match) return;
+    this.viewYear.set(Number(match[1]));
+    this.viewMonth.set(Number(match[2]) - 1);
   }
 }

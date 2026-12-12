@@ -1,6 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideAlertCircle, lucideEye, lucideEyeOff, lucidePlus } from '@ng-icons/lucide';
+import { HlmButton } from '@spartan-ng/helm/button';
+import { HlmCardImports } from '@spartan-ng/helm/card';
+import { HlmFieldImports } from '@spartan-ng/helm/field';
+import { HlmInput } from '@spartan-ng/helm/input';
+import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { environment } from '../../../environments/environment';
 import { AuthService, StaffRole } from '../../core/auth/auth.service';
 
@@ -10,7 +17,7 @@ interface DemoRoleOption {
   subtitle: string;
 }
 
-const DEMO_ROLE_OPTIONS: DemoRoleOption[] = [
+const DEMO_ROLE_OPTIONS: readonly DemoRoleOption[] = [
   {
     role: 'admin',
     title: 'Administrador',
@@ -35,7 +42,23 @@ const DEMO_ROLE_OPTIONS: DemoRoleOption[] = [
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule],
+  imports: [
+    ReactiveFormsModule,
+    HlmCardImports,
+    HlmFieldImports,
+    HlmInput,
+    HlmButton,
+    HlmSpinner,
+    NgIcon,
+  ],
+  providers: [
+    provideIcons({
+      lucidePlus,
+      lucideEye,
+      lucideEyeOff,
+      lucideAlertCircle,
+    }),
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './login.component.html',
 })
@@ -48,6 +71,7 @@ export class LoginComponent {
   protected readonly demoRoles = DEMO_ROLE_OPTIONS;
 
   protected readonly showPassword = signal(false);
+  protected readonly submitted = signal(false);
   protected readonly submitting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
@@ -57,8 +81,15 @@ export class LoginComponent {
   });
 
   protected async submit(): Promise<void> {
-    if (this.loginForm.invalid || this.submitting()) return;
+    if (this.submitting()) return;
+    this.submitted.set(true);
     this.errorMessage.set(null);
+
+    if (this.loginForm.invalid) {
+      this.loginForm.markAllAsTouched();
+      return;
+    }
+
     this.submitting.set(true);
 
     try {

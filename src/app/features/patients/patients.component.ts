@@ -6,11 +6,17 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { AuthService } from '../../core/auth/auth.service';
 import { Patient } from '../../models/clinic.models';
 import { ClinicStateService } from '../../services/clinic-state.service';
 import { MedicalHistoriesService } from '../../services/medical-histories.service';
-import { EvaluationSummaryModalComponent } from '../initial-evaluation/evaluation-summary-modal.component';
+import {
+  EvaluationSummaryDialogContext,
+  EvaluationSummaryDialogResult,
+  EvaluationSummaryModalComponent,
+} from '../initial-evaluation/evaluation-summary-modal.component';
 import { InitialEvaluationComponent } from '../initial-evaluation/initial-evaluation.component';
 import {
   HistoryKind,
@@ -25,9 +31,9 @@ type ViewMode = 'detail' | 'create' | 'edit';
   selector: 'app-patients',
   imports: [
     FormsModule,
+    RouterLink,
     PainChartComponent,
     InitialEvaluationComponent,
-    EvaluationSummaryModalComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './patients.component.html',
@@ -36,13 +42,13 @@ export class PatientsComponent {
   protected readonly state = inject(ClinicStateService);
   protected readonly historiesService = inject(MedicalHistoriesService);
   private readonly auth = inject(AuthService);
+  private readonly dialogService = inject(HlmDialogService);
 
   protected readonly searchQuery = signal('');
   protected readonly activeTab = signal<PatientTab>('datos');
   protected readonly viewMode = signal<ViewMode>('detail');
   protected readonly activeHistoryKind = signal<HistoryKind>('general');
   protected readonly editingHistory = signal<InitialEvaluationRecord | null>(null);
-  protected readonly previewHistory = signal<InitialEvaluationRecord | null>(null);
 
   protected readonly canManageHistories = computed(() =>
     this.auth.hasAnyRole(['admin', 'fisioterapeuta', 'pasante']),
@@ -79,6 +85,64 @@ export class PatientsComponent {
 
   protected readonly patientEvolutionsDesc = computed(() =>
     [...this.patientEvolutions()].reverse(),
+  );
+
+  protected readonly totalSessionsCompleted = computed(
+    () => this.patientEvolutions().length,
+  );
+
+  protected readonly treatmentStartDate = computed<string | null>(() => {
+    const dates = this.patientEvolutions()
+      .map((ev) => ev.date)
+      .filter((d) => Boolean(d))
+      .sort();
+    return dates[0] ?? null;
+  });
+
+  protected readonly treatmentWeeks = computed<number>(() => {
+    const start = this.treatmentStartDate();
+    if (!start) return 0;
+    const startMs = Date.parse(start);
+    const todayMs = Date.parse(this.state.todayIso);
+    if (!Number.isFinite(startMs) || !Number.isFinite(todayMs)) return 1;
+    const diffDays = Math.max(0, Math.floor((todayMs - startMs) / 86400000));
+    return Math.max(1, Math.ceil((diffDays + 1) / 7));
+  });
+
+  protected readonly appliedTherapiesAudit = computed<
+    { name: string; count: number; hasAdditionalCharge: boolean }[]
+  >(() => {
+    const map = new Map<
+      string,
+      { name: string; count: number; hasAdditionalCharge: boolean }
+    >();
+    for (const ev of this.patientEvolutions()) {
+      for (const therapy of ev.appliedTherapies ?? []) {
+        const key = `${therapy.name}__${therapy.hasAdditionalCharge ? '1' : '0'}`;
+        const existing = map.get(key);
+        if (existing) {
+          existing.count++;
+        } else {
+          map.set(key, {
+            name: therapy.name,
+            count: 1,
+            hasAdditionalCharge: Boolean(therapy.hasAdditionalCharge),
+          });
+        }
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => {
+      if (a.hasAdditionalCharge !== b.hasAdditionalCharge) {
+        return a.hasAdditionalCharge ? -1 : 1;
+      }
+      return b.count - a.count || a.name.localeCompare(b.name);
+    });
+  });
+
+  protected readonly totalPlusTreatments = computed(() =>
+    this.appliedTherapiesAudit()
+      .filter((item) => item.hasAdditionalCharge)
+      .reduce((sum, item) => sum + item.count, 0),
   );
 
   protected selectPatient(id: string): void {
@@ -158,6 +222,17 @@ export class PatientsComponent {
       recommendedSessions: 10,
     });
     this.viewMode.set('create');
+  }
+
+  protected openPreviewHistory(hist: InitialEvaluationRecord): void {
+    this.dialogService.open<EvaluationSummaryDialogResult, EvaluationSummaryDialogContext>(
+      EvaluationSummaryModalComponent,
+      {
+        context: { record: hist, confirmMode: false },
+        contentClass:
+          'w-[calc(100vw-1.5rem)] max-w-4xl max-h-[92dvh] overflow-hidden p-4 sm:p-6',
+      },
+    );
   }
 
   protected openEditHistory(hist: InitialEvaluationRecord): void {

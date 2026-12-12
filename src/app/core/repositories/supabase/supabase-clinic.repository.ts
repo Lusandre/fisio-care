@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import {
   AdmissionOrigin,
   AffectedZone,
+  AppliedSessionTherapy,
   Appointment,
   AppointmentStatus,
   AppointmentType,
@@ -9,19 +10,25 @@ import {
   ClinicalAssessment,
   ClinicPersistedState,
   CurrencyCode,
+  DocumentType,
   ExchangeRateRecord,
   ExchangeRateSource,
   MobilityLevel,
   Patient,
+  PatientDominantHand,
   PatientPackage,
-  PaymentMethodName,
+  PatientProfileStatus,
+  PaymentConceptType,
+  PaymentLineItem,
   PaymentRecord,
+  PaymentSplitItem,
   SessionEvolution,
   Therapist,
   TherapyType,
 } from '../../../models/clinic.models';
 import {
   ClinicRepository,
+  CompletePatientProfileDto,
   CreateAppointmentDto,
   CreateEvolutionDto,
   CreatePatientDto,
@@ -99,25 +106,13 @@ export class SupabaseClinicRepository implements ClinicRepository {
       });
     }
 
-    const patients: Patient[] = (patientsRes.data ?? []).map((p) => ({
-      id: p.id as string,
-      fullName: p.full_name as string,
-      cedula: p.cedula as string,
-      phone: p.phone as string,
-      email: (p.email as string | null) ?? undefined,
-      emergencyContactName: p.emergency_contact_name as string,
-      emergencyContactPhone: p.emergency_contact_phone as string,
-      activePackage: packageByPatient.get(p.id as string) ?? null,
-      clinicalAssessment: assessmentByPatient.get(p.id as string) ?? {
-        weightKg: 70,
-        heightCm: 170,
-        origin: 'Particular',
-        medicalDiagnosis: 'Pendiente por valoración',
-        mainSymptom: '',
-        affectedZones: [],
-        updatedAt: new Date().toISOString().slice(0, 10),
-      },
-    }));
+    const patients: Patient[] = (patientsRes.data ?? []).map((p) =>
+      this.mapPatientRow(
+        p,
+        packageByPatient.get(p.id as string) ?? null,
+        assessmentByPatient.get(p.id as string),
+      ),
+    );
 
     const appointments: Appointment[] = (appointmentsRes.data ?? []).map((apt) =>
       this.mapAppointmentRow(apt),
@@ -133,6 +128,7 @@ export class SupabaseClinicRepository implements ClinicRepository {
       mobilityLevel: ev.mobility_level as MobilityLevel,
       mobilityNotes: ev.mobility_notes as string,
       clinicalNotes: ev.clinical_notes as string,
+      appliedTherapies: (ev.applied_therapies as AppliedSessionTherapy[]) ?? [],
       homeRoutine: (ev.home_routine as AssignedExercise[]) ?? [],
     }));
 
@@ -141,11 +137,16 @@ export class SupabaseClinicRepository implements ClinicRepository {
       date: pay.payment_date as string,
       time: pay.payment_time as string,
       patientId: pay.patient_id as string,
+      therapistId: (pay.therapist_id as string | null) ?? null,
+      budgetId: (pay.budget_id as string | null) ?? null,
       concept: pay.concept as string,
-      conceptType: pay.concept_type as 'Cita individual' | 'Paquete 10 sesiones',
+      conceptType: pay.concept_type as PaymentConceptType,
+      sessionsCount: Number(pay.sessions_count ?? 0),
+      lineItems: (pay.line_items as PaymentLineItem[]) ?? [],
+      paymentSplits: (pay.payment_splits as PaymentSplitItem[]) ?? [],
       appointmentId: (pay.appointment_id as string | null) ?? undefined,
       methodId: `pm-${String(pay.method_name).toLowerCase().replace(/\s+/g, '-')}`,
-      methodName: pay.method_name as PaymentMethodName,
+      methodName: pay.method_name as string,
       currency: pay.currency as CurrencyCode,
       amountUsd: Number(pay.amount_usd),
       amountBs: Number(pay.amount_bs),
@@ -172,34 +173,42 @@ export class SupabaseClinicRepository implements ClinicRepository {
     };
   }
 
-  async createPatient(dto: CreatePatientDto): Promise<Patient> {
-    const { data, error } = await this.supabase
-      .from('patients')
-      .insert({
-        full_name: dto.fullName.trim(),
-        cedula: dto.cedula.trim(),
-        phone: dto.phone.trim(),
-        email: dto.email?.trim() || null,
-        emergency_contact_name: dto.emergencyContactName?.trim() || 'Por registrar',
-        emergency_contact_phone: dto.emergencyContactPhone?.trim() || dto.phone.trim(),
-      })
-      .select()
-      .single();
+  private mapPatientRow(
+    row: Record<string, unknown>,
+    activePackage: PatientPackage | null = null,
+    assessment?: ClinicalAssessment,
+  ): Patient {
+    const isMinor = Boolean(row['is_minor_without_id']);
+    const docType = (row['document_type'] as DocumentType | null) ?? null;
+    const docNum = (row['document_number'] as string | null) ?? null;
+    const repDocType = (row['representative_document_type'] as DocumentType | null) ?? null;
+    const repDocNum = (row['representative_document_number'] as string | null) ?? null;
 
-    if (error || !data) {
-      throw new Error(error?.message ?? 'No se pudo registrar el paciente');
-    }
+    const cedula = isMinor
+      ? `Menor (Rep. ${repDocType ?? 'V'}-${repDocNum ?? ''})`
+      : `${docType ?? 'V'}-${docNum ?? ''}`;
 
     return {
-      id: data.id as string,
-      fullName: data.full_name as string,
-      cedula: data.cedula as string,
-      phone: data.phone as string,
-      email: (data.email as string | null) ?? undefined,
-      emergencyContactName: data.emergency_contact_name as string,
-      emergencyContactPhone: data.emergency_contact_phone as string,
-      activePackage: null,
-      clinicalAssessment: {
+      id: row['id'] as string,
+      profileStatus: (row['profile_status'] as PatientProfileStatus | undefined) ?? 'quick',
+      fullName: row['full_name'] as string,
+      isMinorWithoutId: isMinor,
+      documentType: docType,
+      documentNumber: docNum,
+      representativeName: (row['representative_name'] as string | null) ?? null,
+      representativeDocumentType: repDocType,
+      representativeDocumentNumber: repDocNum,
+      cedula,
+      phone: row['phone'] as string,
+      homePhone: (row['home_phone'] as string | null) ?? undefined,
+      email: (row['email'] as string | null) ?? undefined,
+      birthDate: (row['birth_date'] as string | null) ?? undefined,
+      dominantHand: (row['dominant_hand'] as PatientDominantHand | null) ?? undefined,
+      occupation: (row['occupation'] as string | null) ?? undefined,
+      address: (row['address'] as string | null) ?? undefined,
+      referredBy: (row['referred_by'] as string | null) ?? undefined,
+      activePackage,
+      clinicalAssessment: assessment ?? {
         weightKg: 70,
         heightCm: 170,
         origin: 'Particular',
@@ -209,6 +218,71 @@ export class SupabaseClinicRepository implements ClinicRepository {
         updatedAt: new Date().toISOString().slice(0, 10),
       },
     };
+  }
+
+  async createPatient(dto: CreatePatientDto): Promise<Patient> {
+    const cleanDocNum = dto.documentNumber?.replace(/\D/g, '') || null;
+    const cleanRepDocNum = dto.representativeDocumentNumber?.replace(/\D/g, '') || null;
+
+    const { data, error } = await this.supabase
+      .from('patients')
+      .insert({
+        profile_status: 'quick',
+        full_name: dto.fullName.trim(),
+        is_minor_without_id: dto.isMinorWithoutId,
+        document_type: dto.isMinorWithoutId ? null : (dto.documentType ?? 'V'),
+        document_number: dto.isMinorWithoutId ? null : cleanDocNum,
+        representative_name: dto.isMinorWithoutId ? dto.representativeName?.trim() || null : null,
+        representative_document_type: dto.isMinorWithoutId
+          ? (dto.representativeDocumentType ?? 'V')
+          : null,
+        representative_document_number: dto.isMinorWithoutId ? cleanRepDocNum : null,
+        phone: dto.phone.trim(),
+        email: dto.email?.trim() || null,
+      })
+      .select()
+      .single();
+
+    if (error || !data) {
+      if (error?.code === '23505') {
+        throw new Error('Ya existe un paciente registrado con esa cédula.');
+      }
+      throw new Error(error?.message ?? 'No se pudo registrar el paciente.');
+    }
+
+    return this.mapPatientRow(data);
+  }
+
+  async completePatientProfile(
+    patientId: string,
+    dto: CompletePatientProfileDto,
+  ): Promise<Patient> {
+    const patch: Record<string, unknown> = {
+      profile_status: 'complete',
+      birth_date: dto.birthDate,
+      dominant_hand: dto.dominantHand,
+      occupation: dto.occupation.trim(),
+      address: dto.address.trim(),
+      home_phone: dto.homePhone?.trim() || null,
+      email: dto.email?.trim() || null,
+      referred_by: dto.referredBy?.trim() || null,
+    };
+
+    if (dto.fullName?.trim()) patch['full_name'] = dto.fullName.trim();
+    if (dto.phone?.trim()) patch['phone'] = dto.phone.trim();
+
+    const { data, error } = await this.supabase
+      .from('patients')
+      .update(patch)
+      .eq('id', patientId)
+      .select()
+      .single();
+
+    if (error || !data) {
+      throw new Error(error?.message ?? 'No se pudo completar la ficha del paciente.');
+    }
+
+    return this.mapPatientRow(data);
   }
 
   async updateAssessment(
@@ -389,26 +463,29 @@ export class SupabaseClinicRepository implements ClinicRepository {
       mobilityLevel: data.mobility_level as MobilityLevel,
       mobilityNotes: data.mobility_notes as string,
       clinicalNotes: data.clinical_notes as string,
+      appliedTherapies: (data.applied_therapies as AppliedSessionTherapy[]) ?? [],
       homeRoutine: (data.home_routine as AssignedExercise[]) ?? [],
     };
   }
 
   async recordPayment(dto: CreatePaymentDto): Promise<PaymentRecord> {
-    const { data, error } = await this.supabase.rpc(
-      'record_payment_and_package_atomic',
-      {
-        p_patient_id: dto.patientId,
-        p_concept: dto.concept,
-        p_concept_type: dto.conceptType,
-        p_appointment_id: dto.appointmentId ?? null,
-        p_method_name: dto.methodName,
-        p_currency: dto.currency,
-        p_amount_usd: dto.amountUsd,
-        p_amount_bs: dto.amountBs,
-        p_exchange_rate: dto.exchangeRate,
-        p_reference: dto.reference ?? null,
-      },
-    );
+    const { data, error } = await this.supabase.rpc('record_payment_atomic', {
+      p_patient_id: dto.patientId,
+      p_therapist_id: dto.therapistId ?? null,
+      p_budget_id: dto.budgetId ?? null,
+      p_appointment_id: dto.appointmentId ?? null,
+      p_concept: dto.concept,
+      p_concept_type: dto.conceptType,
+      p_sessions_count: dto.sessionsCount ?? 0,
+      p_line_items: dto.lineItems ?? [],
+      p_payment_splits: dto.paymentSplits ?? [],
+      p_method_name: dto.methodName,
+      p_currency: dto.currency,
+      p_amount_usd: dto.amountUsd,
+      p_amount_bs: dto.amountBs,
+      p_exchange_rate: dto.exchangeRate,
+      p_reference: dto.reference ?? null,
+    });
 
     if (error || !data) {
       throw new Error(error?.message ?? 'No se pudo registrar el cobro');
@@ -420,8 +497,13 @@ export class SupabaseClinicRepository implements ClinicRepository {
       date: now.toISOString().slice(0, 10),
       time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
       patientId: dto.patientId,
+      therapistId: dto.therapistId ?? null,
+      budgetId: dto.budgetId ?? null,
       concept: dto.concept,
       conceptType: dto.conceptType,
+      sessionsCount: dto.sessionsCount ?? 0,
+      lineItems: dto.lineItems ?? [],
+      paymentSplits: dto.paymentSplits ?? [],
       appointmentId: dto.appointmentId,
       methodId: `pm-${dto.methodName.toLowerCase().replace(/\s+/g, '-')}`,
       methodName: dto.methodName,

@@ -1,0 +1,53 @@
+<div class="flex flex-col gap-2">
+  <div class="relative">
+    @if (isEmpty()) {
+      <span
+        aria-hidden="true"
+        class="text-muted-foreground pointer-events-none absolute top-2.5 left-3 text-sm"
+      >
+        {{ placeholder() }}
+      </span>
+    }
+
+    <div
+      #editorEl
+      [id]="inputId()"
+      contenteditable="true"
+      role="textbox"
+      aria-multiline="true"
+      [attr.aria-invalid]="invalid() ? 'true' : null"
+      (input)="onInput()"
+      (blur)="onBlur()"
+      (keyup)="onKeyUpOrMouseUp()"
+      (mouseup)="onKeyUpOrMouseUp()"
+      (paste)="onPaste($event)"
+      [class.border-destructive]="invalid()"
+      [class.border-input]="!invalid()"
+      class="bg-background text-foreground focus-visible:border-ring focus-visible:ring-ring/50 min-h-28 w-full rounded-md border px-3 py-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-[3px]"
+    ></div>
+  </div>
+
+  <!-- Campos dinámicos insertables -->
+  <div class="flex flex-col gap-1.5">
+    <div class="flex flex-wrap items-center gap-1.5">
+      <span class="text-muted-foreground text-xs font-medium">Insertar dato dinámico:</span>
+      @for (v of variables; track v.key) {
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          size="xs"
+          class="min-h-9 gap-1 text-xs sm:min-h-7"
+          (mousedown)="preventFocusLoss($event)"
+          (click)="insertVariable(v.key)"
+        >
+          <ng-icon name="lucidePlus" size="12" aria-hidden="true" />
+          {{ v.label }}
+        </button>
+      }
+    </div>
+    <p class="text-muted-foreground text-[11px]">
+      Los campos resaltados se rellenan solos con los datos de la cita y se borran en un solo toque.
+    </p>
+  </div>
+</div>

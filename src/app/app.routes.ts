@@ -63,6 +63,18 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'presupuestos',
+    title: 'Presupuestos | FisioCare',
+    canActivate: [
+      authGuard,
+      roleGuard(['admin', 'recepcion', 'fisioterapeuta']),
+    ],
+    loadComponent: () =>
+      import('./features/budgets/budgets.component').then(
+        (m) => m.BudgetsComponent,
+      ),
+  },
+  {
     path: 'usuarios',
     title: 'Usuarios | FisioCare',
     canActivate: [authGuard, roleGuard(['admin'])],
@@ -72,13 +84,42 @@ export const routes: Routes = [
       ),
   },
   {
-    path: 'catalogos',
-    title: 'Catálogos Clínicos | FisioCare',
-    canActivate: [authGuard, roleGuard(['admin'])],
+    path: 'configuracion',
+    title: 'Configuración | FisioCare',
+    canActivate: [authGuard, roleGuard(['admin', 'recepcion'])],
     loadComponent: () =>
-      import('./features/clinical-catalogs/clinical-catalogs-page.component').then(
-        (m) => m.ClinicalCatalogsPageComponent,
+      import('./features/settings/settings-page.component').then(
+        (m) => m.SettingsPageComponent,
       ),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        redirectTo: 'mensajes',
+      },
+      {
+        path: 'mensajes',
+        title: 'Mensajes y WhatsApp | Configuración | FisioCare',
+        canActivate: [roleGuard(['admin', 'recepcion'])],
+        loadComponent: () =>
+          import('./features/settings/components/message-templates-settings/message-templates-settings.component').then(
+            (m) => m.MessageTemplatesSettingsComponent,
+          ),
+      },
+      {
+        path: 'catalogos',
+        title: 'Catálogos Clínicos | Configuración | FisioCare',
+        canActivate: [roleGuard(['admin'])],
+        loadComponent: () =>
+          import('./features/clinical-catalogs/clinical-catalogs-page.component').then(
+            (m) => m.ClinicalCatalogsPageComponent,
+          ),
+      },
+    ],
+  },
+  {
+    path: 'catalogos',
+    redirectTo: 'configuracion/catalogos',
   },
   {
     path: '**',

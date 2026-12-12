@@ -1,7 +1,7 @@
-<div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-4">
+<div class="border-border bg-card flex flex-col gap-4 rounded-2xl border p-4 shadow-xs">
   <!-- Toggle Vista -->
   <div
-    class="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1"
+    class="bg-muted grid grid-cols-2 gap-2 rounded-xl p-1"
     role="tablist"
     aria-label="Vista del mapa corporal"
   >
@@ -12,10 +12,10 @@
       (click)="view.set('anterior')"
       [class]="
         view() === 'anterior'
-          ? 'bg-[#0F766E] text-white shadow-xs'
-          : 'text-slate-600 hover:text-slate-900'
+          ? 'bg-primary text-primary-foreground shadow-xs'
+          : 'text-muted-foreground hover:text-foreground'
       "
-      class="min-h-11 rounded-lg px-3 py-2 text-xs font-semibold transition-colors"
+      class="focus-visible:outline-primary min-h-11 rounded-lg px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       Vista Anterior
     </button>
@@ -26,16 +26,16 @@
       (click)="view.set('posterior')"
       [class]="
         view() === 'posterior'
-          ? 'bg-[#0F766E] text-white shadow-xs'
-          : 'text-slate-600 hover:text-slate-900'
+          ? 'bg-primary text-primary-foreground shadow-xs'
+          : 'text-muted-foreground hover:text-foreground'
       "
-      class="min-h-11 rounded-lg px-3 py-2 text-xs font-semibold transition-colors"
+      class="focus-visible:outline-primary min-h-11 rounded-lg px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       Vista Posterior
     </button>
   </div>
 
-  <p class="text-center text-[11px] font-medium text-slate-500">
+  <p class="text-muted-foreground text-center text-[11px] font-medium">
     Toca directamente las zonas del cuerpo afectadas ({{
       view() === 'anterior' ? 'Frontal' : 'Espalda'
     }})
@@ -56,7 +56,8 @@
           y1="78"
           x2="120"
           y2="178"
-          stroke="#CBD5E1"
+          stroke="currentColor"
+          class="text-border"
           stroke-width="1.5"
           stroke-dasharray="3 3"
         />
@@ -66,8 +67,8 @@
         @let active = isSelected(region.id);
         <path
           [attr.d]="region.d"
-          [attr.fill]="active ? '#0F766E' : '#F1F5F9'"
-          [attr.stroke]="active ? '#064E3B' : '#94A3B8'"
+          [attr.fill]="active ? 'var(--primary)' : 'var(--muted)'"
+          [attr.stroke]="active ? 'var(--primary)' : 'var(--muted-foreground)'"
           stroke-width="1.5"
           stroke-linejoin="round"
           tabindex="0"
@@ -77,33 +78,31 @@
           (click)="toggleZone.emit(region.id)"
           (keydown.enter)="toggleZone.emit(region.id)"
           (keydown.space)="$event.preventDefault(); toggleZone.emit(region.id)"
-          class="cursor-pointer transition-colors duration-150 hover:fill-teal-200 focus:outline-none"
+          class="hover:fill-primary/30 focus-visible:stroke-primary cursor-pointer transition-colors duration-150 focus-visible:stroke-[3] focus-visible:outline-none"
         >
           <title>{{ region.label }}</title>
         </path>
       }
 
       <!-- Etiquetas Izq / Der anatómicas -->
-      <text x="16" y="28" class="fill-slate-400 text-[10px] font-semibold">
+      <text x="16" y="28" class="fill-muted-foreground text-[10px] font-semibold">
         {{ view() === 'anterior' ? 'DER.' : 'IZQ.' }}
       </text>
-      <text x="200" y="28" class="fill-slate-400 text-[10px] font-semibold">
+      <text x="200" y="28" class="fill-muted-foreground text-[10px] font-semibold">
         {{ view() === 'anterior' ? 'IZQ.' : 'DER.' }}
       </text>
     </svg>
   </div>
 
   <!-- Lista Interactiva de Zonas Afectadas -->
-  <div class="border-t border-slate-200 pt-3">
-    <div class="mb-2 flex items-center justify-between">
-      <span class="text-xs font-bold uppercase tracking-wide text-slate-600">
-        Zonas Afectadas ({{ selectedZones().length }})
-      </span>
-    </div>
+  <div class="border-border flex flex-col gap-2 border-t pt-3">
+    <span class="text-muted-foreground text-xs font-bold uppercase tracking-wide">
+      Zonas Afectadas ({{ selectedZones().length }})
+    </span>
 
     @if (selectedZones().length === 0) {
       <p
-        class="rounded-xl border border-dashed border-slate-200 py-3 text-center text-xs text-slate-400"
+        class="border-border text-muted-foreground rounded-xl border border-dashed py-3 text-center text-xs"
       >
         Ninguna zona seleccionada aún.
       </p>
@@ -113,7 +112,7 @@
           <button
             type="button"
             (click)="toggleZone.emit(zone)"
-            class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-[#0F766E] hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700"
+            class="border-primary/30 bg-primary/10 text-primary hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-primary inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             <span>{{ zone }}</span>
             <span aria-hidden="true">✕</span>

@@ -1,107 +1,115 @@
-<div class="flex min-h-screen items-center justify-center bg-[#F8FAFC] p-4">
-  <div class="w-full max-w-md space-y-6">
+<div class="bg-background flex min-h-screen items-center justify-center p-4">
+  <div class="flex w-full max-w-md flex-col gap-6">
     <!-- Brand Header -->
-    <div class="text-center">
+    <div class="flex flex-col items-center gap-2 text-center">
       <div
-        class="mx-auto flex size-12 items-center justify-center rounded-2xl bg-[#0F766E] text-white shadow-sm"
+        class="bg-primary text-primary-foreground flex size-12 items-center justify-center rounded-2xl shadow-sm"
         aria-hidden="true"
       >
-        <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-        </svg>
+        <ng-icon name="lucidePlus" size="24" />
       </div>
-      <h1 class="mt-3 text-2xl font-bold tracking-tight text-slate-900">FisioCare</h1>
-      <p class="mt-1 text-sm text-slate-500">
-        Sistema de Gestión y Control Clínico
-      </p>
+      <div class="flex flex-col gap-0.5">
+        <h1 class="text-foreground text-2xl font-bold tracking-tight">Somos Fisio</h1>
+        <p class="text-muted-foreground text-sm">Sistema de Gestión y Control Clínico</p>
+      </div>
     </div>
 
     <!-- Login Card -->
-    <section
-      aria-label="Iniciar sesión"
-      class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-7"
-    >
-      <form [formGroup]="loginForm" (ngSubmit)="submit()" class="space-y-4">
-        <div>
-          <label for="login-email" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Correo electrónico
-          </label>
-          <input
-            id="login-email"
-            type="email"
-            formControlName="email"
-            autocomplete="email"
-            placeholder="nombre@fisiocare.com"
-            class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-[#0F766E] focus:outline-none focus:ring-2 focus:ring-teal-500/20"
-          />
-        </div>
-
-        <div>
-          <label for="login-password" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Contraseña
-          </label>
-          <div class="relative">
+    <section hlmCard aria-label="Iniciar sesión" class="py-6 sm:py-7">
+      <div hlmCardContent class="flex flex-col gap-5">
+        <form [formGroup]="loginForm" (ngSubmit)="submit()" class="flex flex-col gap-4">
+          <div hlmField>
+            <label hlmFieldLabel for="login-email">Correo electrónico *</label>
             <input
-              id="login-password"
-              [type]="showPassword() ? 'text' : 'password'"
-              formControlName="password"
-              autocomplete="current-password"
-              placeholder="••••••••"
-              class="min-h-11 w-full rounded-xl border border-slate-300 bg-white py-2 pr-16 pl-3.5 text-sm text-slate-900 focus:border-[#0F766E] focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+              hlmInput
+              id="login-email"
+              type="email"
+              formControlName="email"
+              autocomplete="email"
+              placeholder="nombre@somosfisio.com"
+              class="min-h-11 w-full"
             />
-            <button
-              type="button"
-              (click)="showPassword.update((v) => !v)"
-              class="absolute inset-y-0 right-2 my-auto h-8 rounded-lg px-2 text-xs font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-            >
-              {{ showPassword() ? 'Ocultar' : 'Ver' }}
-            </button>
-          </div>
-        </div>
-
-        @if (errorMessage()) {
-          <div
-            role="alert"
-            class="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800"
-          >
-            {{ errorMessage() }}
-          </div>
-        }
-
-        <button
-          type="submit"
-          [disabled]="loginForm.invalid || submitting()"
-          class="min-h-11 w-full rounded-xl bg-[#0F766E] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          @if (submitting()) {
-            Verificando credenciales...
-          } @else {
-            Iniciar Sesión
-          }
-        </button>
-      </form>
-
-      <!-- Botones rápidos de prueba cuando useSupabase === false -->
-      @if (!useSupabase) {
-        <div class="mt-6 border-t border-slate-200 pt-5">
-          <p class="text-center text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            Accesos rápidos de prueba por rol
-          </p>
-
-          <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            @for (opt of demoRoles; track opt.role) {
-              <button
-                type="button"
-                (click)="loginWithDemoRole(opt.role)"
-                class="min-h-11 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-left transition-colors hover:border-[#0F766E] hover:bg-teal-50/60"
-              >
-                <p class="text-xs font-bold text-slate-900">{{ opt.title }}</p>
-                <p class="text-[11px] text-slate-500">{{ opt.subtitle }}</p>
-              </button>
+            @if ((loginForm.controls.email.touched || submitted()) && loginForm.controls.email.invalid) {
+              <hlm-field-error>Ingresa un correo electrónico válido.</hlm-field-error>
             }
           </div>
-        </div>
-      }
+
+          <div hlmField>
+            <label hlmFieldLabel for="login-password">Contraseña *</label>
+            <div class="relative">
+              <input
+                hlmInput
+                id="login-password"
+                [type]="showPassword() ? 'text' : 'password'"
+                formControlName="password"
+                autocomplete="current-password"
+                placeholder="••••••••"
+                class="min-h-11 w-full pe-12"
+              />
+              <button
+                hlmBtn
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                class="text-muted-foreground hover:text-foreground absolute inset-y-0 end-1.5 my-auto"
+                [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                (click)="showPassword.update((v) => !v)"
+              >
+                <ng-icon [name]="showPassword() ? 'lucideEyeOff' : 'lucideEye'" size="16" aria-hidden="true" />
+              </button>
+            </div>
+            @if ((loginForm.controls.password.touched || submitted()) && loginForm.controls.password.invalid) {
+              <hlm-field-error>La contraseña debe tener al menos 6 caracteres.</hlm-field-error>
+            }
+          </div>
+
+          @if (errorMessage(); as error) {
+            <div
+              role="alert"
+              class="border-destructive/30 bg-destructive/10 text-destructive flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium"
+            >
+              <ng-icon name="lucideAlertCircle" size="16" class="shrink-0" aria-hidden="true" />
+              <span>{{ error }}</span>
+            </div>
+          }
+
+          <button
+            hlmBtn
+            type="submit"
+            class="min-h-11 w-full gap-2"
+            [disabled]="submitting()"
+          >
+            @if (submitting()) {
+              <hlm-spinner />
+              Verificando credenciales...
+            } @else {
+              Iniciar Sesión
+            }
+          </button>
+        </form>
+
+        <!-- Botones rápidos de prueba cuando useSupabase === false -->
+        @if (!useSupabase) {
+          <div class="border-border flex flex-col gap-3 border-t pt-5">
+            <p class="text-muted-foreground text-center text-[11px] font-semibold uppercase tracking-wide">
+              Accesos rápidos de prueba por rol
+            </p>
+
+            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              @for (opt of demoRoles; track opt.role) {
+                <button
+                  type="button"
+                  (click)="loginWithDemoRole(opt.role)"
+                  class="border-border bg-muted/40 hover:border-primary hover:bg-primary/5 focus-visible:outline-primary flex min-h-11 flex-col gap-0.5 rounded-xl border px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                >
+                  <span class="text-foreground text-xs font-bold">{{ opt.title }}</span>
+                  <span class="text-muted-foreground text-[11px]">{{ opt.subtitle }}</span>
+                </button>
+              }
+            </div>
+          </div>
+        }
+      </div>
     </section>
   </div>
 </div>

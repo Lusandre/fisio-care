@@ -1,0 +1,228 @@
+<div class="grid grid-cols-1 gap-6 md:grid-cols-12 md:items-start">
+  <!-- Izquierda (Tablet/Desktop): Silueta SVG fija -->
+  <div class="md:sticky md:top-4 md:col-span-5">
+    <app-body-map-svg
+      [selectedZones]="form().controls.affectedZones.value"
+      (toggleZone)="toggleAffectedZone($event)"
+    />
+  </div>
+
+  <!-- Derecha: Semiología del Dolor -->
+  <section hlmCard [formGroup]="form()" class="gap-5 py-5 md:col-span-7">
+    <div hlmCardHeader class="border-border border-b pb-4">
+      <h2 hlmCardTitle class="text-lg">3. Semiología del Dolor</h2>
+      <p hlmCardDescription>Intensidad, características, comportamiento y limitaciones funcionales.</p>
+    </div>
+
+    <div hlmCardContent class="flex flex-col gap-5">
+      <!-- EVA 0-10 -->
+      <div hlmField>
+        <div class="flex items-center justify-between gap-2">
+          <span hlmFieldLabel>Intensidad (Escala EVA 0–10) *</span>
+          @if (form().controls.evaIntensity.value !== null) {
+            <span class="text-foreground text-xs font-bold">
+              Seleccionado: {{ form().controls.evaIntensity.value }} / 10
+            </span>
+          }
+        </div>
+        <div class="grid grid-cols-6 gap-1.5 sm:grid-cols-11" role="group" aria-label="Escala EVA de dolor">
+          @for (n of evaScale; track n) {
+            @let selected = form().controls.evaIntensity.value === n;
+            <button
+              type="button"
+              (click)="setEvaIntensity(n)"
+              [attr.aria-pressed]="selected"
+              [class]="evaButtonClass(n, selected)"
+              class="focus-visible:outline-primary min-h-11 rounded-lg border text-sm font-bold transition-all focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              {{ n }}
+            </button>
+          }
+        </div>
+        @if (showError(form().controls.evaIntensity)) {
+          <hlm-field-error>Selecciona un valor en la escala EVA (0–10).</hlm-field-error>
+        }
+      </div>
+
+      <!-- Profundidad y Fase -->
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div hlmField>
+          <span hlmFieldLabel>Profundidad</span>
+          <div class="grid grid-cols-2 gap-1.5" role="group" aria-label="Profundidad del dolor">
+            @for (d of painDepthOptions; track d) {
+              @let active = form().controls.painDepth.value === d;
+              <button
+                type="button"
+                (click)="togglePainDepth(d)"
+                [attr.aria-pressed]="active"
+                [class]="chipClass(active)"
+                class="focus-visible:outline-primary min-h-11 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
+                {{ d }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <div hlmField>
+          <span hlmFieldLabel>Fase del Dolor</span>
+          <div class="grid grid-cols-2 gap-1.5" role="group" aria-label="Fase del dolor">
+            @for (ph of painPhaseOptions; track ph) {
+              @let active = form().controls.painPhase.value === ph;
+              <button
+                type="button"
+                (click)="togglePainPhase(ph)"
+                [attr.aria-pressed]="active"
+                [class]="chipClass(active)"
+                class="focus-visible:outline-primary min-h-11 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
+                {{ ph }}
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- Tipo de Dolor -->
+      <div hlmField>
+        <span hlmFieldLabel>Tipo de Dolor</span>
+        <div class="flex flex-wrap gap-1.5">
+          @for (t of painTypeChips; track t) {
+            @let active = form().controls.painTypes.value.includes(t);
+            <button
+              type="button"
+              (click)="toggleArrayControlChip(form().controls.painTypes, t)"
+              [attr.aria-pressed]="active"
+              [class]="chipClass(active)"
+              class="focus-visible:outline-primary min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              {{ t }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Sensaciones Anómalas -->
+      <div hlmField>
+        <span hlmFieldLabel>Sensaciones Anómalas</span>
+        <div class="flex flex-wrap gap-1.5">
+          @for (s of anomalousChips; track s) {
+            @let active = form().controls.anomalousSensations.value.includes(s);
+            <button
+              type="button"
+              (click)="toggleAnomalousSensation(s)"
+              [attr.aria-pressed]="active"
+              [class]="chipClass(active)"
+              class="focus-visible:outline-primary min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              {{ s }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Comportamiento -->
+      <div hlmField>
+        <span hlmFieldLabel>Comportamiento del Dolor</span>
+        <div class="flex flex-wrap gap-1.5">
+          @for (b of painBehaviorChips; track b) {
+            @let active = form().controls.painBehaviorTags.value.includes(b);
+            <button
+              type="button"
+              (click)="toggleArrayControlChip(form().controls.painBehaviorTags, b)"
+              [attr.aria-pressed]="active"
+              [class]="chipClass(active)"
+              class="focus-visible:outline-primary min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              {{ b }}
+            </button>
+          }
+        </div>
+        <input
+          hlmInput
+          type="text"
+          formControlName="painBehaviorNotes"
+          placeholder="Notas cortas de comportamiento (ej. empeora al final de la tarde)"
+          aria-label="Notas de comportamiento del dolor"
+          class="min-h-11 w-full text-xs sm:min-h-10"
+        />
+      </div>
+
+      <!-- Noche / Sueño -->
+      <div class="border-border bg-muted/40 flex flex-col gap-2.5 rounded-xl border p-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-foreground text-xs font-semibold">
+            Noche / Sueño: ¿Interrumpe el sueño?
+          </span>
+          <div class="flex gap-1.5" role="group" aria-label="Interrupción del sueño">
+            <button
+              type="button"
+              (click)="setInterruptsSleep(false)"
+              [attr.aria-pressed]="!form().controls.interruptsSleep.value"
+              [class]="chipClass(!form().controls.interruptsSleep.value)"
+              class="focus-visible:outline-primary min-h-11 rounded-lg border px-3 py-1 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              No
+            </button>
+            <button
+              type="button"
+              (click)="setInterruptsSleep(true)"
+              [attr.aria-pressed]="form().controls.interruptsSleep.value"
+              [class]="chipClass(form().controls.interruptsSleep.value)"
+              class="focus-visible:outline-primary min-h-11 rounded-lg border px-3 py-1 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              Sí
+            </button>
+          </div>
+        </div>
+        @if (form().controls.interruptsSleep.value) {
+          <input
+            hlmInput
+            type="text"
+            formControlName="sleepNotes"
+            placeholder="Especifica en qué postura o momento despierta al paciente (opcional)"
+            aria-label="Detalle de interrupción del sueño"
+            class="bg-card min-h-11 w-full text-xs sm:min-h-10"
+          />
+        }
+      </div>
+
+      <!-- Agravantes y Mitigantes -->
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div hlmField>
+          <span hlmFieldLabel>Agravantes</span>
+          <app-hybrid-tag-selector
+            formControlName="aggravatingFactors"
+            [frequentOptions]="catalogService.aggravatingFrequent()"
+            [catalogOptions]="catalogService.aggravatingCatalog()"
+            [noneOption]="null"
+            placeholder="Buscar o agregar agravante..."
+          />
+        </div>
+
+        <div hlmField>
+          <span hlmFieldLabel>Mitigantes</span>
+          <app-hybrid-tag-selector
+            formControlName="mitigatingFactors"
+            [frequentOptions]="catalogService.mitigatingFrequent()"
+            [catalogOptions]="catalogService.mitigatingCatalog()"
+            [noneOption]="null"
+            placeholder="Buscar o agregar mitigante..."
+          />
+        </div>
+      </div>
+
+      <!-- Limitaciones Funcionales -->
+      <div hlmField>
+        <span hlmFieldLabel>Limitaciones Funcionales</span>
+        <app-hybrid-tag-selector
+          formControlName="functionalLimitations"
+          [frequentOptions]="catalogService.functionalLimitationFrequent()"
+          [catalogOptions]="catalogService.functionalLimitationCatalog()"
+          noneOption="Ninguna"
+          placeholder="Buscar o agregar limitación funcional..."
+        />
+      </div>
+    </div>
+  </section>
+</div>

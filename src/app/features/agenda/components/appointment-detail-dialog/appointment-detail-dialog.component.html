@@ -1,125 +1,295 @@
 @if (appointment(); as apt) {
-  <hlm-dialog-header>
-    <div class="flex items-start justify-between gap-3 pe-6">
-      <div class="min-w-0">
-        <h3 hlmDialogTitle class="truncate">{{ patient()?.fullName ?? 'Paciente' }}</h3>
-        <p hlmDialogDescription class="truncate">
+  <hlm-dialog-header class="min-w-0">
+    <div class="flex min-w-0 flex-wrap items-start justify-between gap-2 pe-7">
+      <div class="min-w-0 flex-1">
+        <h3 hlmDialogTitle class="text-foreground truncate text-lg font-bold">
+          {{ patient()?.fullName ?? 'Paciente' }}
+        </h3>
+        <p hlmDialogDescription class="truncate text-xs">
           {{ patient()?.cedula }} · {{ patient()?.phone }}
         </p>
       </div>
-      <app-status-badge [status]="apt.status" />
+      <app-status-badge [status]="apt.status" class="shrink-0" />
     </div>
   </hlm-dialog-header>
 
-  <div class="flex flex-col gap-4 pt-2">
+  <div class="flex min-w-0 flex-col gap-4 pt-2">
     <!-- Metadatos de la cita -->
-    <div class="border-border bg-muted/40 flex flex-col gap-2 rounded-lg border p-3.5 text-xs">
-      <div class="flex flex-wrap items-center gap-4">
+    <div class="border-border bg-muted/40 flex min-w-0 flex-col gap-2 rounded-lg border p-3.5 text-xs">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
         <span class="text-foreground flex items-center gap-1.5 font-medium">
-          <ng-icon name="lucideCalendar" size="14" class="text-muted-foreground" aria-hidden="true" />
+          <ng-icon name="lucideCalendar" size="14" class="text-muted-foreground shrink-0" aria-hidden="true" />
           {{ apt.date }}
         </span>
         <span class="text-foreground flex items-center gap-1.5 font-medium">
-          <ng-icon name="lucideClock" size="14" class="text-muted-foreground" aria-hidden="true" />
+          <ng-icon name="lucideClock" size="14" class="text-muted-foreground shrink-0" aria-hidden="true" />
           {{ timeRange() }}
         </span>
       </div>
 
-      <div class="flex items-center gap-1.5">
+      <div class="flex min-w-0 items-center gap-1.5">
         <ng-icon name="lucideUser" size="14" class="text-muted-foreground shrink-0" aria-hidden="true" />
         <span
           class="size-2 shrink-0 rounded-full"
           [style.backgroundColor]="therapistDot()"
           aria-hidden="true"
         ></span>
-        <span class="text-foreground font-medium">{{ therapist()?.fullName }}</span>
+        <span class="text-foreground truncate font-medium">{{ therapist()?.fullName }}</span>
       </div>
 
-      <div class="flex items-center gap-1.5">
+      <div class="flex min-w-0 items-center gap-1.5">
         <ng-icon name="lucideStethoscope" size="14" class="text-muted-foreground shrink-0" aria-hidden="true" />
-        <span class="text-muted-foreground">{{ apt.type }} · {{ apt.therapyType }}</span>
+        <span class="text-muted-foreground truncate">{{ apt.type }} · {{ apt.therapyType }}</span>
       </div>
 
       @if (apt.notes) {
-        <p class="text-muted-foreground border-border border-t pt-2">
+        <p class="text-muted-foreground border-border border-t pt-2 break-words">
           <strong class="text-foreground">Nota:</strong> {{ apt.notes }}
         </p>
       }
 
       @if (patient()?.activePackage; as pkg) {
         <div class="pt-1">
-          <span hlmBadge variant="secondary">
-            Paquete activo: {{ pkg.remainingSessions }}/{{ pkg.totalSessions }} sesiones
+          <span hlmBadge variant="secondary" class="max-w-full truncate">
+            Paquete: {{ pkg.remainingSessions }}/{{ pkg.totalSessions }} sesiones
           </span>
         </div>
       }
     </div>
 
-    <!-- Cambio rápido de estado -->
-    <div class="flex flex-col gap-2">
-      <span class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-        Cambiar estado (1 clic)
-      </span>
-      <div class="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-        @for (st of allStatuses; track st) {
+    <!-- Flujo contextual de estado -->
+    <div class="flex min-w-0 flex-col gap-2.5">
+      @if (apt.status === 'Pendiente') {
+        <div class="flex flex-col gap-2 sm:flex-row">
           <button
             hlmBtn
             type="button"
-            size="sm"
-            [variant]="apt.status === st ? 'default' : 'outline'"
-            class="min-h-10 text-xs"
-            (click)="onStatusChange(st)"
+            variant="outline"
+            class="min-h-11 w-full flex-1 gap-1.5"
+            (click)="applyStatus('Confirmada')"
           >
-            {{ st }}
+            <ng-icon name="lucideCheckCircle2" size="16" aria-hidden="true" />
+            Confirmar cita
           </button>
-        }
-      </div>
-      <p class="text-muted-foreground text-[11px]">
-        Al marcar "Completada" o "No asistió" se descuenta 1 sesión si tiene paquete activo.
-      </p>
+          <button
+            hlmBtn
+            type="button"
+            class="min-h-11 w-full flex-1 gap-1.5"
+            (click)="startSession()"
+          >
+            <ng-icon name="lucidePlay" size="16" aria-hidden="true" />
+            Iniciar Atención
+          </button>
+        </div>
+      } @else if (apt.status === 'Confirmada') {
+        <button
+          hlmBtn
+          type="button"
+          class="min-h-11 w-full gap-1.5"
+          (click)="startSession()"
+        >
+          <ng-icon name="lucidePlay" size="16" aria-hidden="true" />
+          Iniciar Atención
+        </button>
+      } @else if (apt.status === 'En sala') {
+        <div class="flex flex-col gap-2 sm:flex-row">
+          <button
+            hlmBtn
+            type="button"
+            class="min-h-11 w-full flex-1 gap-1.5"
+            (click)="startSession()"
+          >
+            <ng-icon name="lucidePlay" size="16" aria-hidden="true" />
+            Continuar en Estación
+          </button>
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            class="min-h-11 w-full flex-1 gap-1.5"
+            (click)="applyStatus('Completada')"
+          >
+            <ng-icon name="lucideCheckCircle2" size="16" aria-hidden="true" />
+            Marcar Completada
+          </button>
+        </div>
+      } @else {
+        <div class="border-border bg-muted/50 rounded-lg border px-3 py-2.5 text-xs">
+          <span class="text-foreground font-semibold">Estado final: {{ apt.status }}</span>
+          @if (apt.packageDeducted) {
+            <span class="text-muted-foreground ml-1">· 1 sesión descontada del paquete.</span>
+          }
+        </div>
+      }
+
+      <!-- Acciones críticas protegidas (2 pasos) + Corrección manual -->
+      @if (pendingCriticalAction(); as critical) {
+        <div
+          role="alert"
+          class="border-destructive/30 bg-destructive/10 flex flex-col gap-2.5 rounded-lg border p-3 text-xs"
+        >
+          <p class="text-destructive font-medium">
+            @if (critical === 'No asistió') {
+              ¿Confirmar <strong>No asistió</strong>? Si el paciente tiene paquete activo, se descontará 1 sesión.
+            } @else {
+              ¿Confirmar <strong>Cancelar cita</strong>? El horario quedará libre en la agenda.
+            }
+          </p>
+          <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
+            <button
+              hlmBtn
+              type="button"
+              variant="outline"
+              size="sm"
+              class="min-h-10 sm:min-h-8"
+              (click)="pendingCriticalAction.set(null)"
+            >
+              No, volver
+            </button>
+            <button
+              hlmBtn
+              type="button"
+              variant="destructive"
+              size="sm"
+              class="min-h-10 sm:min-h-8"
+              (click)="confirmCriticalAction()"
+            >
+              Sí, confirmar {{ critical }}
+            </button>
+          </div>
+        </div>
+      } @else {
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          @if (!isTerminalStatus()) {
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button
+                hlmBtn
+                type="button"
+                variant="ghost"
+                size="xs"
+                class="text-muted-foreground hover:text-destructive min-h-9 gap-1"
+                (click)="pendingCriticalAction.set('No asistió')"
+              >
+                <ng-icon name="lucideUserX" size="13" aria-hidden="true" />
+                No asistió
+              </button>
+              <button
+                hlmBtn
+                type="button"
+                variant="ghost"
+                size="xs"
+                class="text-muted-foreground hover:text-destructive min-h-9 gap-1"
+                (click)="pendingCriticalAction.set('Cancelada')"
+              >
+                <ng-icon name="lucideBan" size="13" aria-hidden="true" />
+                Cancelar cita
+              </button>
+            </div>
+          }
+
+          <hlm-select
+            class="w-full sm:ms-auto sm:w-44"
+            [value]="apt.status"
+            (valueChange)="onManualStatusSelect($event)"
+          >
+            <hlm-select-trigger class="min-h-10 w-full text-xs sm:min-h-8" aria-label="Cambiar estado manualmente">
+              <hlm-select-value placeholder="Estado" />
+            </hlm-select-trigger>
+            <hlm-select-content *hlmSelectPortal>
+              @for (st of allStatuses; track st) {
+                <hlm-select-item [value]="st">{{ st }}</hlm-select-item>
+              }
+            </hlm-select-content>
+          </hlm-select>
+        </div>
+      }
     </div>
 
     <hlm-separator />
 
-    <!-- Acciones -->
-    <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+    <!-- Mensaje preconfigurado por WhatsApp -->
+    @if (whatsAppUrl(); as url) {
+      <div class="border-border bg-muted/30 flex min-w-0 flex-col gap-2.5 rounded-lg border p-3">
+        @if (orderedTemplates().length > 0 && effectiveTemplate(); as activeTpl) {
+          <div class="flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-muted-foreground text-[11px] font-medium">
+                Mensaje de WhatsApp
+              </span>
+              @if (isUsingSuggestedTemplate()) {
+                <span hlmBadge variant="outline" class="px-1.5 py-0 text-[10px]">
+                  Sugerido para {{ apt.status }}
+                </span>
+              }
+            </div>
+
+            <hlm-select
+              class="w-full min-w-0"
+              [value]="activeTpl.id"
+              [itemToString]="templateItemToString"
+              (valueChange)="onTemplateSelect($event)"
+            >
+              <hlm-select-trigger
+                class="min-h-11 w-full text-xs sm:min-h-9"
+                aria-label="Seleccionar plantilla de mensaje para WhatsApp"
+              >
+                <hlm-select-value class="min-w-0 flex-1 truncate text-left" placeholder="Plantilla de mensaje" />
+              </hlm-select-trigger>
+              <hlm-select-content *hlmSelectPortal>
+                @for (tpl of orderedTemplates(); track tpl.id) {
+                  <hlm-select-item [value]="tpl.id">{{ tpl.name }}</hlm-select-item>
+                }
+              </hlm-select-content>
+            </hlm-select>
+          </div>
+        }
+
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            size="sm"
+            class="min-h-11 w-full gap-1.5 sm:min-h-9"
+            (click)="openMessagePreview()"
+          >
+            <ng-icon name="lucideEye" size="15" aria-hidden="true" />
+            Previsualizar
+          </button>
+
+          <a
+            hlmBtn
+            variant="secondary"
+            size="sm"
+            [href]="url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="min-h-11 w-full gap-1.5 sm:min-h-9"
+          >
+            <ng-icon name="lucideMessageCircle" size="15" aria-hidden="true" />
+            Enviar WhatsApp
+          </a>
+        </div>
+
+        <p class="text-muted-foreground line-clamp-2 text-[11px] leading-relaxed break-words">
+          {{ renderedWhatsAppMessage() }}
+        </p>
+      </div>
+    }
+
+    <!-- Acción secundaria: Editar (solo admin/recepción) -->
+    @if (canEditSchedule()) {
       <button
         hlmBtn
         type="button"
         variant="outline"
         size="sm"
-        class="min-h-11 flex-1 gap-1.5"
+        class="min-h-11 w-full gap-1.5"
         (click)="editAppointment()"
       >
         <ng-icon name="lucidePencil" size="15" aria-hidden="true" />
         Editar / Reprogramar
       </button>
-
-      @if (whatsAppUrl(); as url) {
-        <a
-          hlmBtn
-          variant="secondary"
-          size="sm"
-          [href]="url"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="min-h-11 flex-1 gap-1.5"
-        >
-          <ng-icon name="lucideMessageCircle" size="15" aria-hidden="true" />
-          WhatsApp
-        </a>
-      }
-
-      <button
-        hlmBtn
-        type="button"
-        size="sm"
-        class="min-h-11 w-full gap-1.5 sm:flex-1"
-        (click)="startSession()"
-      >
-        <ng-icon name="lucidePlay" size="15" aria-hidden="true" />
-        Iniciar Atención
-      </button>
-    </div>
+    }
   </div>
 }

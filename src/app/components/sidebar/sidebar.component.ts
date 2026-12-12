@@ -18,9 +18,10 @@ import {
   lucideCheck,
   lucideChevronLeft,
   lucideCoins,
-  lucideListChecks,
+  lucideFileText,
   lucidePencil,
   lucideRotateCcw,
+  lucideSettings,
   lucideShield,
   lucideUsers,
   lucideWallet,
@@ -42,8 +43,9 @@ interface NavItem {
     | 'lucideUsers'
     | 'lucideActivity'
     | 'lucideWallet'
+    | 'lucideFileText'
     | 'lucideShield'
-    | 'lucideListChecks';
+    | 'lucideSettings';
   section: NavSection;
   badgeKey?: 'agenda' | 'station';
   allowedRoles: readonly StaffRole[];
@@ -98,6 +100,14 @@ const NAV_ITEMS: NavItem[] = [
     allowedRoles: ['admin', 'recepcion'],
   },
   {
+    label: 'Presupuestos',
+    route: '/presupuestos',
+    description: 'Planes y cotizaciones',
+    icon: 'lucideFileText',
+    section: 'gestion',
+    allowedRoles: ['admin', 'recepcion', 'fisioterapeuta'],
+  },
+  {
     label: 'Usuarios',
     route: '/usuarios',
     description: 'Personal y roles',
@@ -106,12 +116,12 @@ const NAV_ITEMS: NavItem[] = [
     allowedRoles: ['admin'],
   },
   {
-    label: 'Catálogos Clínicos',
-    route: '/catalogos',
-    description: 'Listas y chips rápidos',
-    icon: 'lucideListChecks',
+    label: 'Configuración',
+    route: '/configuracion',
+    description: 'Mensajes y catálogos',
+    icon: 'lucideSettings',
     section: 'gestion',
-    allowedRoles: ['admin'],
+    allowedRoles: ['admin', 'recepcion'],
   },
 ];
 
@@ -123,9 +133,10 @@ const NAV_ITEMS: NavItem[] = [
       lucideCalendar,
       lucideActivity,
       lucideUsers,
+      lucideFileText,
       lucideWallet,
       lucideShield,
-      lucideListChecks,
+      lucideSettings,
       lucideChevronLeft,
       lucideCoins,
       lucideRotateCcw,
@@ -217,7 +228,14 @@ export class SidebarComponent {
 
   private loadCollapsedState(): boolean {
     try {
-      return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === 'true';
+      const saved = localStorage.getItem(SIDEBAR_COLLAPSED_KEY);
+      if (saved !== null) {
+        return saved === 'true';
+      }
+      if (typeof window !== 'undefined') {
+        return window.innerWidth >= 1024 && window.innerWidth < 1280;
+      }
+      return false;
     } catch {
       return false;
     }

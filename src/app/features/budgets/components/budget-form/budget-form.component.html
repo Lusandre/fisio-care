@@ -1,0 +1,457 @@
+@let d = draft();
+
+<div class="flex flex-col gap-4">
+  <!-- Paciente e Historia Inicial vinculada -->
+  <section hlmCard class="flex flex-col gap-4 p-4">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 class="text-sm font-semibold text-foreground">Datos del Paciente e Historia</h2>
+      <button
+        hlmBtn
+        type="button"
+        variant="ghost"
+        size="sm"
+        class="min-h-9 gap-1.5 text-xs"
+        (click)="resetForm.emit()"
+      >
+        <ng-icon name="lucideRotateCcw" class="h-3.5 w-3.5" />
+        <span>Limpiar</span>
+      </button>
+    </div>
+
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div class="flex flex-col gap-1.5">
+        <label hlmLabel class="text-xs text-muted-foreground">Paciente registrado</label>
+        <hlm-select
+          [value]="d.patientId ?? 'manual'"
+          [itemToString]="patientItemToString"
+          (valueChange)="onPatientChange($event)"
+        >
+          <hlm-select-trigger class="min-h-11 w-full sm:min-h-10" aria-label="Seleccionar paciente">
+            <hlm-select-value placeholder="Seleccionar paciente" />
+          </hlm-select-trigger>
+          <hlm-select-content *hlmSelectPortal>
+            <hlm-select-item value="manual">Ingreso manual (sin vincular)</hlm-select-item>
+            @for (pt of patients(); track pt.id) {
+              <hlm-select-item [value]="pt.id">
+                {{ pt.fullName }} ({{ pt.cedula }})
+              </hlm-select-item>
+            }
+          </hlm-select-content>
+        </hlm-select>
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <label hlmLabel class="text-xs text-muted-foreground">Historia Inicial vinculada</label>
+        <hlm-select
+          [value]="d.historyNumber ?? 'none'"
+          [itemToString]="historyItemToString"
+          (valueChange)="onHistoryChange($event)"
+        >
+          <hlm-select-trigger class="min-h-11 w-full sm:min-h-10" aria-label="Vincular historia inicial">
+            <hlm-select-value placeholder="Sin historia inicial" />
+          </hlm-select-trigger>
+          <hlm-select-content *hlmSelectPortal>
+            <hlm-select-item value="none">Sin historia inicial vinculada</hlm-select-item>
+            @for (hist of filteredHistories(); track hist.historyNumber) {
+              <hlm-select-item [value]="hist.historyNumber">
+                {{ hist.historyNumber }} · {{ hist.fullName }}
+              </hlm-select-item>
+            }
+          </hlm-select-content>
+        </hlm-select>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-12">
+      <div class="flex flex-col gap-1.5 sm:col-span-6">
+        <label hlmLabel for="budget-patient-name" class="text-xs text-muted-foreground">
+          Nombre completo
+        </label>
+        <input
+          hlmInput
+          id="budget-patient-name"
+          type="text"
+          class="min-h-11 sm:min-h-10"
+          [value]="d.patientName"
+          (input)="onStringField('patientName', $event)"
+          placeholder="Ej. Lusandre Marcano"
+        />
+      </div>
+
+      <div class="flex flex-col gap-1.5 sm:col-span-3">
+        <label hlmLabel for="budget-patient-doc" class="text-xs text-muted-foreground">
+          Cédula
+        </label>
+        <input
+          hlmInput
+          id="budget-patient-doc"
+          type="text"
+          class="min-h-11 sm:min-h-10"
+          [value]="d.patientDocument"
+          (input)="onStringField('patientDocument', $event)"
+          placeholder="V- 28.349.644"
+        />
+      </div>
+
+      <div class="flex flex-col gap-1.5 sm:col-span-3">
+        <label hlmLabel for="budget-patient-age" class="text-xs text-muted-foreground">
+          Edad
+        </label>
+        <input
+          hlmInput
+          id="budget-patient-age"
+          type="number"
+          min="0"
+          class="min-h-11 sm:min-h-10"
+          [value]="d.patientAge"
+          (input)="onNumberField('patientAge', $event)"
+        />
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-12">
+      <div class="flex flex-col gap-1.5 sm:col-span-4">
+        <label hlmLabel class="text-xs text-muted-foreground">Género en texto</label>
+        <hlm-select
+          [value]="d.patientGender"
+          [itemToString]="genderItemToString"
+          (valueChange)="onGenderChange($event)"
+        >
+          <hlm-select-trigger class="min-h-11 w-full sm:min-h-10" aria-label="Género del paciente">
+            <hlm-select-value />
+          </hlm-select-trigger>
+          <hlm-select-content *hlmSelectPortal>
+            <hlm-select-item value="masculino">Masculino</hlm-select-item>
+            <hlm-select-item value="femenino">Femenino</hlm-select-item>
+          </hlm-select-content>
+        </hlm-select>
+      </div>
+
+      <div class="flex flex-col gap-1.5 sm:col-span-4">
+        <label hlmLabel for="budget-city" class="text-xs text-muted-foreground">Ciudad</label>
+        <input
+          hlmInput
+          id="budget-city"
+          type="text"
+          class="min-h-11 sm:min-h-10"
+          [value]="d.city"
+          (input)="onStringField('city', $event)"
+        />
+      </div>
+
+      <div class="flex flex-col gap-1.5 sm:col-span-4">
+        <label hlmLabel for="budget-date" class="text-xs text-muted-foreground">Fecha</label>
+        <input
+          hlmInput
+          id="budget-date"
+          type="date"
+          class="min-h-11 sm:min-h-10"
+          [value]="d.issuedDate"
+          (input)="onStringField('issuedDate', $event)"
+        />
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label hlmLabel for="budget-diagnosis" class="text-xs text-muted-foreground">
+        Diagnóstico médico
+      </label>
+      <input
+        hlmInput
+        id="budget-diagnosis"
+        type="text"
+        class="min-h-11 sm:min-h-10"
+        [value]="d.medicalDiagnosis"
+        (input)="onStringField('medicalDiagnosis', $event)"
+        placeholder="Ej. 1) Cervicalgia"
+      />
+    </div>
+  </section>
+
+  <!-- Plan de Rehabilitación Física (Pasos) -->
+  <section hlmCard class="flex flex-col gap-3 p-4">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h2 class="text-sm font-semibold text-foreground">Plan de Rehabilitación Física</h2>
+        <p class="text-xs text-muted-foreground">Agrega los pasos de sesiones y equipos.</p>
+      </div>
+      <button
+        hlmBtn
+        type="button"
+        variant="outline"
+        size="sm"
+        class="min-h-10 gap-1.5"
+        (click)="addBlankItem()"
+      >
+        <ng-icon name="lucidePlus" class="h-4 w-4" />
+        <span>Paso libre</span>
+      </button>
+    </div>
+
+    <!-- Accesos rápidos -->
+    <div class="flex flex-wrap gap-1.5">
+      @for (preset of presets; track preset.label) {
+        <button
+          hlmBtn
+          type="button"
+          variant="secondary"
+          size="sm"
+          class="min-h-9 gap-1 text-xs"
+          (click)="addPresetItem(preset)"
+        >
+          <ng-icon name="lucideFilePlus2" class="h-3.5 w-3.5" />
+          <span>{{ preset.label }}</span>
+        </button>
+      }
+    </div>
+
+    <!-- Lista de pasos -->
+    <div class="flex flex-col gap-2.5">
+      @for (item of d.items; track item.id) {
+        <div class="flex flex-col gap-2 rounded-xl border border-border bg-muted/20 p-3">
+          <div class="flex items-center justify-between gap-2">
+            <span hlmBadge variant="outline" class="text-xs font-semibold">
+              Paso {{ $index + 1 }}
+            </span>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-foreground tabular-nums">
+                Subtotal: ${{ (item.quantity * item.unitPriceUsd) | number: '1.2-2' }}
+              </span>
+              <button
+                hlmBtn
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                class="min-h-9 min-w-9 text-destructive hover:bg-destructive/10"
+                aria-label="Eliminar paso"
+                (click)="removeItem(item.id)"
+              >
+                <ng-icon name="lucideTrash2" class="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-12">
+            <div class="sm:col-span-6">
+              <input
+                hlmInput
+                type="text"
+                class="min-h-11 text-xs sm:min-h-9"
+                [value]="item.description"
+                (input)="onItemDesc(item.id, $event)"
+                placeholder="Descripción del paso"
+                [attr.aria-label]="'Descripción del paso ' + ($index + 1)"
+              />
+            </div>
+            <div class="grid grid-cols-2 gap-2 sm:col-span-6">
+              <input
+                hlmInput
+                type="number"
+                min="1"
+                class="min-h-11 text-xs sm:min-h-9"
+                [value]="item.quantity"
+                (input)="onItemQty(item.id, $event)"
+                placeholder="Cant."
+                [attr.aria-label]="'Cantidad del paso ' + ($index + 1)"
+              />
+              <input
+                hlmInput
+                type="number"
+                min="0"
+                step="0.01"
+                class="min-h-11 text-xs sm:min-h-9"
+                [value]="item.unitPriceUsd"
+                (input)="onItemPrice(item.id, $event)"
+                placeholder="USD c/u"
+                [attr.aria-label]="'Costo unitario del paso ' + ($index + 1)"
+              />
+            </div>
+          </div>
+        </div>
+      } @empty {
+        <p class="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+          Usa los botones rápidos o "Paso libre" para armar el presupuesto.
+        </p>
+      }
+    </div>
+
+    <!-- Total USD + Referencia Bs -->
+    <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3">
+      <div>
+        <p class="text-xs font-medium text-muted-foreground">Total del Presupuesto</p>
+        <p class="text-xl font-extrabold text-primary tabular-nums">
+          ${{ d.totalUsd | number: '1.2-2' }}
+        </p>
+      </div>
+      <div class="text-right">
+        <p class="text-[11px] text-muted-foreground">
+          Ref. BCV ({{ bcvRate() | number: '1.2-2' }} Bs/$)
+        </p>
+        <p class="text-sm font-bold text-foreground tabular-nums">
+          {{ totalBs() | number: '1.2-2' }} Bs
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Configuración de pago, vigencia y firma (colapsable) -->
+  <section hlmCard class="flex flex-col gap-3 p-4">
+    <button
+      type="button"
+      class="flex min-h-10 w-full items-center justify-between text-left text-sm font-semibold text-foreground"
+      (click)="showSettings.set(!showSettings())"
+    >
+      <span>Datos de pago, vigencia y firma</span>
+      <ng-icon
+        [name]="showSettings() ? 'lucideChevronUp' : 'lucideChevronDown'"
+        class="h-4 w-4 text-muted-foreground"
+      />
+    </button>
+
+    @if (showSettings()) {
+      <div class="flex flex-col gap-3 border-t border-border pt-3">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div class="flex flex-col gap-1.5">
+            <label hlmLabel for="budget-validity" class="text-xs text-muted-foreground">
+              Vigencia (días)
+            </label>
+            <input
+              hlmInput
+              id="budget-validity"
+              type="number"
+              min="1"
+              class="min-h-11 sm:min-h-9"
+              [value]="d.validityDays"
+              (input)="onNumberField('validityDays', $event)"
+            />
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label hlmLabel for="budget-zelle" class="text-xs text-muted-foreground">
+              Cuenta Zelle
+            </label>
+            <input
+              hlmInput
+              id="budget-zelle"
+              type="text"
+              class="min-h-11 sm:min-h-9"
+              [value]="d.zelleEmail"
+              (input)="onStringField('zelleEmail', $event)"
+            />
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <label hlmLabel for="budget-beneficiary" class="text-xs text-muted-foreground">
+            Beneficiario / Cuenta Bancaria
+          </label>
+          <textarea
+            hlmTextarea
+            id="budget-beneficiary"
+            rows="2"
+            class="text-xs"
+            [value]="d.paymentBeneficiary"
+            (input)="onStringField('paymentBeneficiary', $event)"
+          ></textarea>
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <label hlmLabel for="budget-extra-note" class="text-xs text-muted-foreground">
+            Nota adicional destacada
+          </label>
+          <textarea
+            hlmTextarea
+            id="budget-extra-note"
+            rows="2"
+            class="text-xs"
+            [value]="d.extraNote"
+            (input)="onStringField('extraNote', $event)"
+          ></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div class="flex flex-col gap-1.5">
+            <label hlmLabel for="budget-therapist-name" class="text-xs text-muted-foreground">
+              Firmante
+            </label>
+            <input
+              hlmInput
+              id="budget-therapist-name"
+              type="text"
+              class="min-h-11 sm:min-h-9"
+              [value]="d.therapistName"
+              (input)="onStringField('therapistName', $event)"
+            />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label hlmLabel for="budget-therapist-title" class="text-xs text-muted-foreground">
+              Cargo
+            </label>
+            <input
+              hlmInput
+              id="budget-therapist-title"
+              type="text"
+              class="min-h-11 sm:min-h-9"
+              [value]="d.therapistTitle"
+              (input)="onStringField('therapistTitle', $event)"
+            />
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label hlmLabel for="budget-therapist-creds" class="text-xs text-muted-foreground">
+              MPPS / EVCF
+            </label>
+            <input
+              hlmInput
+              id="budget-therapist-creds"
+              type="text"
+              class="min-h-11 sm:min-h-9"
+              [value]="d.therapistCredentials"
+              (input)="onStringField('therapistCredentials', $event)"
+            />
+          </div>
+        </div>
+      </div>
+    }
+  </section>
+
+  <!-- Acciones -->
+  <div class="flex flex-wrap items-center gap-2">
+    <button
+      hlmBtn
+      type="button"
+      class="min-h-11 flex-1 gap-2 sm:flex-initial"
+      [disabled]="saving()"
+      (click)="save.emit()"
+    >
+      @if (saving()) {
+        <hlm-spinner class="size-4" />
+        <span>Guardando...</span>
+      } @else {
+        <ng-icon name="lucideSave" class="h-4 w-4" />
+        <span>Guardar Presupuesto</span>
+      }
+    </button>
+
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      class="min-h-11 gap-2"
+      (click)="copyText.emit()"
+    >
+      <ng-icon name="lucideCopy" class="h-4 w-4" />
+      <span>{{ copiedFeedback() ? '¡Copiado!' : 'Copiar texto' }}</span>
+    </button>
+
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      class="min-h-11 gap-2"
+      (click)="printDoc.emit()"
+    >
+      <ng-icon name="lucidePrinter" class="h-4 w-4" />
+      <span>Imprimir / PDF</span>
+    </button>
+  </div>
+</div>

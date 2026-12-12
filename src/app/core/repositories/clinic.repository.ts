@@ -7,22 +7,41 @@ import {
   ClinicalAssessment,
   ClinicPersistedState,
   CurrencyCode,
+  DocumentType,
   ExchangeRateRecord,
   MobilityLevel,
   Patient,
-  PaymentMethodName,
+  PatientDominantHand,
+  PaymentConceptType,
+  PaymentLineItem,
   PaymentRecord,
+  PaymentSplitItem,
   SessionEvolution,
   TherapyType,
 } from '../../models/clinic.models';
 
 export interface CreatePatientDto {
   fullName: string;
-  cedula: string;
+  isMinorWithoutId: boolean;
+  documentType?: DocumentType | null;
+  documentNumber?: string | null;
+  representativeName?: string | null;
+  representativeDocumentType?: DocumentType | null;
+  representativeDocumentNumber?: string | null;
   phone: string;
   email?: string;
-  emergencyContactName?: string;
-  emergencyContactPhone?: string;
+}
+
+export interface CompletePatientProfileDto {
+  fullName?: string;
+  phone?: string;
+  homePhone?: string;
+  email?: string;
+  birthDate: string;
+  dominantHand: PatientDominantHand;
+  occupation: string;
+  address: string;
+  referredBy?: string;
 }
 
 export interface CreateAppointmentDto {
@@ -58,10 +77,15 @@ export interface CreateEvolutionDto {
 
 export interface CreatePaymentDto {
   patientId: string;
+  therapistId?: string | null;
+  budgetId?: string | null;
   concept: string;
-  conceptType: 'Cita individual' | 'Paquete 10 sesiones';
+  conceptType: PaymentConceptType;
+  sessionsCount?: number;
+  lineItems?: PaymentLineItem[];
+  paymentSplits?: PaymentSplitItem[];
   appointmentId?: string;
-  methodName: PaymentMethodName;
+  methodName: string;
   currency: CurrencyCode;
   amountUsd: number;
   amountBs: number;
@@ -72,6 +96,7 @@ export interface CreatePaymentDto {
 export interface ClinicRepository {
   loadSnapshot(): Promise<ClinicPersistedState>;
   createPatient(dto: CreatePatientDto): Promise<Patient>;
+  completePatientProfile(patientId: string, dto: CompletePatientProfileDto): Promise<Patient>;
   updateAssessment(patientId: string, assessment: ClinicalAssessment): Promise<void>;
   createAppointment(dto: CreateAppointmentDto): Promise<Appointment>;
   updateAppointment(appointmentId: string, dto: UpdateAppointmentDto): Promise<Appointment>;

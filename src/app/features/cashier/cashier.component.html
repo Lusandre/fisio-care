@@ -1,295 +1,143 @@
-<div class="space-y-6">
-  <!-- Header + Tasa BCV -->
-  <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-    <div>
-      <h1 class="text-2xl font-bold tracking-tight text-slate-900">
-        Caja y Pagos Multimoneda
-      </h1>
-      <p class="text-sm text-slate-500">
-        Cobro de citas o paquetes de 10 sesiones en USD y Bolívares con tasa BCV en tiempo real
-      </p>
+<div class="mx-auto flex w-full max-w-7xl flex-col gap-5 p-4 sm:p-6">
+  <!-- Encabezado -->
+  <header class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+        <ng-icon name="lucideWallet" class="h-5 w-5" />
+      </div>
+      <div>
+        <h1 class="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+          Caja Multimoneda
+        </h1>
+        <p class="text-xs text-muted-foreground sm:text-sm">
+          Cobro de sesiones, adelantos, tratamientos adicionales y abonos a presupuestos en USD y Bolívares
+        </p>
+      </div>
     </div>
+  </header>
 
-    <div class="flex flex-col items-end gap-1 rounded-2xl border border-teal-200 bg-white px-4 py-2.5 shadow-xs">
+  <!-- Alertas de feedback -->
+  @if (successMessage(); as msg) {
+    <div
+      role="status"
+      aria-live="polite"
+      class="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+    >
       <div class="flex items-center gap-2.5">
-        <label for="bcv-rate" class="text-xs font-semibold uppercase tracking-wide text-slate-600">
-          Tasa BCV (Bs/USD):
-        </label>
-        @if (canEditBcv()) {
-          <input
-            id="bcv-rate"
-            type="number"
-            step="0.01"
-            min="0.01"
-            [ngModel]="bcvDraft()"
-            (ngModelChange)="bcvDraft.set(+$event)"
-            (blur)="commitBcvRate()"
-            (keydown.enter)="commitBcvRate()"
-            class="min-h-11 w-28 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-right text-sm font-bold text-[#0F766E] focus:border-[#0F766E] focus:bg-white focus:outline-none"
-          />
-        } @else {
-          <span class="text-sm font-bold text-[#0F766E]">
-            {{ state.bcvRate() | number: '1.2-2' }}
-          </span>
-        }
+        <ng-icon name="lucideCheckCircle2" class="h-5 w-5 shrink-0 text-emerald-600" />
+        <span class="font-medium">{{ msg }}</span>
       </div>
-      <div class="flex items-center gap-1.5 text-[11px] text-slate-500">
-        <span
-          class="inline-flex rounded-full px-1.5 py-0.5 font-medium"
-          [class.bg-emerald-50]="state.bcvSource() === 'dolarapi'"
-          [class.text-emerald-700]="state.bcvSource() === 'dolarapi'"
-          [class.bg-slate-100]="state.bcvSource() === 'manual'"
-          [class.text-slate-600]="state.bcvSource() === 'manual'"
-        >
-          {{ state.bcvSource() === 'dolarapi' ? 'Automática (BCV)' : 'Manual' }}
-        </span>
-        @if (state.bcvUpdatedAt(); as updatedAt) {
-          <span>· {{ updatedAt | date: 'dd/MM HH:mm' }}</span>
-        }
-      </div>
+      <button
+        hlmBtn
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        class="min-h-9 min-w-9 text-emerald-800 hover:bg-emerald-100"
+        aria-label="Cerrar notificación"
+        (click)="dismissFeedback()"
+      >
+        <ng-icon name="lucideX" class="h-4 w-4" />
+      </button>
     </div>
+  }
+
+  @if (errorMessage(); as err) {
+    <div
+      role="alert"
+      class="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+    >
+      <div class="flex items-center gap-2.5">
+        <ng-icon name="lucideAlertCircle" class="h-5 w-5 shrink-0" />
+        <span class="font-medium">{{ err }}</span>
+      </div>
+      <button
+        hlmBtn
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        class="min-h-9 min-w-9 text-destructive hover:bg-destructive/15"
+        aria-label="Cerrar alerta"
+        (click)="dismissFeedback()"
+      >
+        <ng-icon name="lucideX" class="h-4 w-4" />
+      </button>
+    </div>
+  }
+
+  <!-- Tarjetas de resumen y Tasa BCV -->
+  <app-cashier-summary-cards
+    [usdTotal]="state.todayUsdTotal()"
+    [bsTotal]="state.todayBsTotal()"
+    [movementsCount]="state.todayPayments().length"
+    [todayIso]="state.todayIso"
+    [bcvRate]="state.bcvRate()"
+    [bcvSource]="state.bcvSource()"
+    [bcvUpdatedAt]="state.bcvUpdatedAt()"
+    [canEditBcv]="canEditBcv()"
+    (updateBcvRate)="onUpdateBcvRate($event)"
+  />
+
+  <!-- Pestañas móviles (< lg) -->
+  <div class="grid grid-cols-2 gap-1 rounded-xl border border-border bg-muted p-1 lg:hidden">
+    <button
+      type="button"
+      (click)="mobileTab.set('form')"
+      class="flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-all"
+      [class.bg-card]="mobileTab() === 'form'"
+      [class.text-foreground]="mobileTab() === 'form'"
+      [class.shadow-xs]="mobileTab() === 'form'"
+      [class.text-muted-foreground]="mobileTab() !== 'form'"
+    >
+      <ng-icon name="lucideCreditCard" class="h-4 w-4" />
+      <span>Registrar Cobro</span>
+    </button>
+
+    <button
+      type="button"
+      (click)="mobileTab.set('table')"
+      class="flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-all"
+      [class.bg-card]="mobileTab() === 'table'"
+      [class.text-foreground]="mobileTab() === 'table'"
+      [class.shadow-xs]="mobileTab() === 'table'"
+      [class.text-muted-foreground]="mobileTab() !== 'table'"
+    >
+      <ng-icon name="lucideReceipt" class="h-4 w-4" />
+      <span>Movimientos ({{ state.todayPayments().length }})</span>
+    </button>
   </div>
 
-  <!-- Cierre de Caja del Día (Cards separadas por divisa real recibida) -->
-  <section aria-label="Resumen de cierre de caja del día" class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-    <div class="rounded-2xl border border-emerald-200 bg-white p-5 shadow-xs">
-      <p class="text-xs font-semibold uppercase tracking-wide text-emerald-700">
-        Total Recibido en USD
-      </p>
-      <p class="mt-2 text-3xl font-bold text-slate-900">
-        \${{ state.todayUsdTotal() | number: '1.2-2' }}
-      </p>
-      <p class="mt-1 text-xs text-slate-500">
-        Efectivo USD, Zelle y Binance USDT
-      </p>
+  <!-- Contenido principal: Formulario + Tabla -->
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+    <div
+      class="lg:col-span-5 lg:block"
+      [class.hidden]="mobileTab() !== 'form'"
+    >
+      <app-cashier-payment-form
+        [patients]="state.patients()"
+        [therapists]="state.therapists()"
+        [appointments]="state.appointments()"
+        [evolutions]="state.evolutions()"
+        [payments]="state.payments()"
+        [budgets]="budgetService.budgets()"
+        [paidByBudgetId]="state.paidByBudgetId()"
+        [paymentMethods]="state.paymentMethods"
+        [bcvRate]="state.bcvRate()"
+        [todayIso]="state.todayIso"
+        [onSubmitPayment]="handlePaymentSubmit"
+      />
     </div>
 
-    <div class="rounded-2xl border border-sky-200 bg-white p-5 shadow-xs">
-      <p class="text-xs font-semibold uppercase tracking-wide text-sky-700">
-        Total Recibido en Bolívares
-      </p>
-      <p class="mt-2 text-3xl font-bold text-slate-900">
-        Bs {{ state.todayBsTotal() | number: '1.2-2' }}
-      </p>
-      <p class="mt-1 text-xs text-slate-500">
-        Pago Móvil, Punto de Venta y Efectivo Bs
-      </p>
+    <div
+      class="lg:col-span-7 lg:block"
+      [class.hidden]="mobileTab() !== 'table'"
+    >
+      <app-cashier-payments-table
+        [payments]="state.payments()"
+        [patients]="state.patients()"
+        [therapists]="state.therapists()"
+        [paymentMethods]="state.paymentMethods"
+        [todayIso]="state.todayIso"
+      />
     </div>
-
-    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-      <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">
-        Movimientos del Día
-      </p>
-      <p class="mt-2 text-3xl font-bold text-[#0F766E]">
-        {{ state.todayPayments().length }}
-      </p>
-      <p class="mt-1 text-xs text-slate-500">
-        Fecha operativa: {{ state.todayIso }}
-      </p>
-    </div>
-  </section>
-
-  <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
-    <!-- Registrar Cobro -->
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-5">
-      <h2 class="text-base font-bold text-slate-900">Registrar Cobro</h2>
-      <p class="text-xs text-slate-500">
-        El monto en Bs se recalcula automáticamente con la tasa BCV
-      </p>
-
-      <form (ngSubmit)="submitPayment()" class="mt-4 space-y-4">
-        <div>
-          <label for="pay-patient" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Paciente
-          </label>
-          <select
-            id="pay-patient"
-            [ngModel]="selectedPatientId()"
-            (ngModelChange)="selectedPatientId.set($event)"
-            name="patientId"
-            class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#0F766E] focus:outline-none"
-          >
-            @for (p of state.patients(); track p.id) {
-              <option [value]="p.id">{{ p.fullName }} ({{ p.cedula }})</option>
-            }
-          </select>
-        </div>
-
-        <div>
-          <span class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Concepto de Cobro
-          </span>
-          <div class="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              (click)="conceptType.set('Cita individual')"
-              [class]="
-                conceptType() === 'Cita individual'
-                  ? 'border-[#0F766E] bg-[#0F766E] text-white'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-              "
-              class="rounded-xl border px-3 py-2 text-xs font-semibold transition-colors"
-            >
-              Cita individual
-            </button>
-            <button
-              type="button"
-              (click)="conceptType.set('Paquete 10 sesiones')"
-              [class]="
-                conceptType() === 'Paquete 10 sesiones'
-                  ? 'border-[#0F766E] bg-[#0F766E] text-white'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-              "
-              class="rounded-xl border px-3 py-2 text-xs font-semibold transition-colors"
-            >
-              Paquete 10 sesiones
-            </button>
-          </div>
-        </div>
-
-        <div>
-          <label for="pay-method" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Método de Pago
-          </label>
-          <select
-            id="pay-method"
-            [ngModel]="selectedMethodId()"
-            (ngModelChange)="selectedMethodId.set($event)"
-            name="methodId"
-            class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#0F766E] focus:outline-none"
-          >
-            @for (m of state.paymentMethods; track m.id) {
-              <option [value]="m.id">{{ m.name }} ({{ m.currency }})</option>
-            }
-          </select>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label for="pay-usd" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Monto Base (USD)
-            </label>
-            <input
-              id="pay-usd"
-              type="number"
-              step="0.01"
-              min="1"
-              [ngModel]="amountUsd()"
-              (ngModelChange)="amountUsd.set(+$event)"
-              name="amountUsd"
-              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-[#0F766E] focus:outline-none"
-            />
-          </div>
-
-          <div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-            <span class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              Equivalente en Bs
-            </span>
-            <span class="mt-0.5 block text-base font-bold text-[#0F766E]">
-              Bs {{ amountBs() | number: '1.2-2' }}
-            </span>
-          </div>
-        </div>
-
-        <div class="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs">
-          <span class="text-slate-600">Moneda recibida en caja:</span>
-          <span class="font-bold text-slate-900">{{ selectedMethod().currency }}</span>
-        </div>
-
-        @if (selectedMethod().requiresReference) {
-          <div>
-            <label for="pay-ref" class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Referencia Bancaria <span class="text-rose-600">*</span>
-            </label>
-            <input
-              id="pay-ref"
-              type="text"
-              [ngModel]="reference()"
-              (ngModelChange)="reference.set($event)"
-              name="reference"
-              placeholder="Ej. 00481920 / ZL-9921"
-              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0F766E] focus:outline-none"
-            />
-          </div>
-        }
-
-        @if (paymentError()) {
-          <p role="alert" class="text-xs font-medium text-rose-700">{{ paymentError() }}</p>
-        }
-
-        @if (paymentSuccess()) {
-          <p class="text-xs font-semibold text-emerald-700">
-            Cobro registrado correctamente en caja.
-          </p>
-        }
-
-        <button
-          type="submit"
-          class="w-full rounded-xl bg-[#0F766E] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-teal-800"
-        >
-          Registrar Cobro ({{ selectedMethod().currency }})
-        </button>
-      </form>
-    </section>
-
-    <!-- Tabla de Movimientos del Día -->
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-7">
-      <div class="mb-4 flex items-center justify-between">
-        <div>
-          <h2 class="text-base font-bold text-slate-900">Movimientos del Día</h2>
-          <p class="text-xs text-slate-500">Detalle de ingresos registrados hoy</p>
-        </div>
-      </div>
-
-      <div class="overflow-x-auto">
-        <table class="w-full border-collapse text-left text-sm">
-          <thead>
-            <tr class="border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              <th class="py-2.5 pr-3">Hora</th>
-              <th class="py-2.5 pr-3">Paciente / Concepto</th>
-              <th class="py-2.5 pr-3">Método</th>
-              <th class="py-2.5 pr-3">Ref.</th>
-              <th class="py-2.5 text-right">Recibido</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            @for (pay of state.todayPayments(); track pay.id) {
-              @let patient = state.getPatientById(pay.patientId);
-              <tr class="hover:bg-slate-50/70">
-                <td class="py-3 pr-3 text-xs font-medium text-slate-500 whitespace-nowrap">
-                  {{ pay.time }}
-                </td>
-                <td class="py-3 pr-3">
-                  <p class="font-semibold text-slate-900">{{ patient?.fullName ?? 'Paciente' }}</p>
-                  <p class="text-xs text-slate-500">{{ pay.concept }}</p>
-                </td>
-                <td class="py-3 pr-3 text-xs font-medium text-slate-700 whitespace-nowrap">
-                  {{ pay.methodName }}
-                </td>
-                <td class="py-3 pr-3 text-xs text-slate-500 whitespace-nowrap">
-                  {{ pay.reference ?? '—' }}
-                </td>
-                <td class="py-3 text-right whitespace-nowrap">
-                  @if (pay.currency === 'USD') {
-                    <span class="block font-bold text-emerald-700">\${{ pay.amountUsd | number: '1.2-2' }}</span>
-                  } @else {
-                    <span class="block font-bold text-sky-700">Bs {{ pay.amountBs | number: '1.2-2' }}</span>
-                  }
-                  <span class="text-[11px] font-normal text-slate-400">
-                    Tasa: {{ pay.exchangeRate | number: '1.2-2' }} Bs/$
-                  </span>
-                </td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="5" class="py-8 text-center text-xs text-slate-400">
-                  No hay movimientos registrados hoy.
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    </section>
   </div>
 </div>

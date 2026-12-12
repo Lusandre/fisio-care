@@ -1,0 +1,86 @@
+<section hlmCard [formGroup]="form()" class="gap-5 py-5">
+  <div hlmCardHeader class="border-border border-b pb-4">
+    <h2 hlmCardTitle class="text-lg">2. Subjetivo (Motivo y Anamnesis)</h2>
+    <p hlmCardDescription>Motivo de consulta, antecedentes relevantes e historia del cuadro actual.</p>
+  </div>
+
+  <div hlmCardContent class="flex flex-col gap-5">
+    <div hlmField>
+      <label hlmFieldLabel for="ev-dx">DX Médico / Motivo de Consulta *</label>
+      <app-diagnosis-selector
+        inputId="ev-dx"
+        formControlName="medicalDiagnosis"
+        [options]="catalogService.diagnoses()"
+        (optionAdded)="catalogService.addDiagnosis($event)"
+      />
+      @if (showError(form().controls.medicalDiagnosis)) {
+        <hlm-field-error>Requerido (mínimo 5 caracteres).</hlm-field-error>
+      }
+    </div>
+
+    <div hlmField>
+      <span hlmFieldLabel>Antecedentes Personales / Familiares / Tratamientos Previos</span>
+      <app-hybrid-tag-selector
+        formControlName="personalHistoryTags"
+        [frequentOptions]="catalogService.personalHistoryFrequent()"
+        [catalogOptions]="catalogService.personalHistoryCatalog()"
+        noneOption="Niega"
+        placeholder="Buscar o agregar antecedente..."
+      />
+      @if (!hidePersonalHistoryNotes()) {
+        <textarea
+          hlmTextarea
+          rows="2"
+          formControlName="personalHistoryNotes"
+          [placeholder]="
+            requiresPersonalHistoryDetail()
+              ? 'Obligatorio: especifica alergias, cirugías o implantes marcados...'
+              : 'Detalle adicional de antecedentes (opcional)...'
+          "
+          class="min-h-20 w-full"
+        ></textarea>
+        @if (showError(form().controls.personalHistoryNotes)) {
+          <hlm-field-error>
+            Debes especificar los detalles para Alergias, Cirugías previas o Marcapasos / Implantes.
+          </hlm-field-error>
+        }
+      }
+    </div>
+
+    <div hlmField>
+      <span hlmFieldLabel>Tratamiento Farmacológico Actual</span>
+      <app-hybrid-tag-selector
+        formControlName="pharmacologicalTags"
+        [frequentOptions]="catalogService.pharmacologicalFrequent()"
+        [catalogOptions]="catalogService.pharmacologicalCatalog()"
+        noneOption="Niega"
+        placeholder="Buscar o agregar medicamento..."
+      />
+      @if (!hidePharmacologicalNotes()) {
+        <input
+          hlmInput
+          type="text"
+          formControlName="pharmacologicalNotes"
+          placeholder="Dosis, frecuencia o nombre comercial (opcional)"
+          aria-label="Detalle farmacológico"
+          class="min-h-11 w-full sm:min-h-10"
+        />
+      }
+    </div>
+
+    <div hlmField>
+      <label hlmFieldLabel for="ev-anam">Anamnesis *</label>
+      <textarea
+        hlmTextarea
+        id="ev-anam"
+        rows="4"
+        formControlName="anamnesis"
+        placeholder="Describe cómo inició la molestia, mecanismo de lesión, tiempo de evolución y tratamientos previos..."
+        class="min-h-28 w-full"
+      ></textarea>
+      @if (showError(form().controls.anamnesis)) {
+        <hlm-field-error>Requerida (mínimo 15 caracteres).</hlm-field-error>
+      }
+    </div>
+  </div>
+</section>

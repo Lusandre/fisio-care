@@ -17,6 +17,7 @@ import {
   ClinicalAssessment,
   ClinicPersistedState,
   CurrencyCode,
+  DocumentType,
   ExchangeRateSource,
   MobilityLevel,
   Patient,
@@ -60,16 +61,42 @@ export class ClinicStateService {
   );
 
   readonly todayUsdTotal = computed(() =>
-    this.todayPayments()
-      .filter((p) => p.currency === 'USD')
-      .reduce((acc, p) => acc + p.amountUsd, 0),
+    this.todayPayments().reduce((acc, p) => {
+      if (p.paymentSplits && p.paymentSplits.length > 0) {
+        return (
+          acc +
+          p.paymentSplits
+            .filter((sp) => sp.currency === 'USD')
+            .reduce((s, sp) => s + sp.amountUsd, 0)
+        );
+      }
+      return p.currency === 'USD' ? acc + p.amountUsd : acc;
+    }, 0),
   );
 
   readonly todayBsTotal = computed(() =>
-    this.todayPayments()
-      .filter((p) => p.currency === 'Bs')
-      .reduce((acc, p) => acc + p.amountBs, 0),
+    this.todayPayments().reduce((acc, p) => {
+      if (p.paymentSplits && p.paymentSplits.length > 0) {
+        return (
+          acc +
+          p.paymentSplits
+            .filter((sp) => sp.currency === 'Bs')
+            .reduce((s, sp) => s + sp.amountBs, 0)
+        );
+      }
+      return p.currency === 'Bs' ? acc + p.amountBs : acc;
+    }, 0),
   );
+
+  readonly paidByBudgetId = computed(() => {
+    const map = new Map<string, number>();
+    for (const pay of this.payments()) {
+      if (pay.budgetId) {
+        map.set(pay.budgetId, (map.get(pay.budgetId) ?? 0) + pay.amountUsd);
+      }
+    }
+    return map;
+  });
 
   constructor() {
     effect(() => {
@@ -431,18 +458,76 @@ export class ClinicStateService {
     return { ok: true };
   }
 
-  quickCreatePatient(payload: {
+  async quickCreatePatient(payload: {
     fullName: string;
-    cedula: string;
+    isMinorWithoutId: boolean;
+    documentType?: DocumentType | null;
+    documentNumber?: string | null;
+    representativeName?: string | null;
+    representativeDocumentType?: DocumentType | null;
+    representativeDocumentNumber?: string | null;
     phone: string;
-  }): Patient {
+  }): Promise<{ patient?: Patient; error?: string }> {
+    const cleanDocNum = payload.documentNumber?.replace(/\D/g, '') || null;
+    const cleanRepDocNum = payload.representativeDocumentNumber?.replace(/\D/g, '') || null;
+
+    if (environment.useSupabase && this.clinicRepo && this.auth.user()) {
+      try {
+        const saved = await this.clinicRepo.createPatient({
+          fullName: payload.fullName.trim(),
+          isMinorWithoutId: payload.isMinorWithoutId,
+          documentType: payload.documentType ?? 'V',
+          documentNumber: cleanDocNum,
+          representativeName: payload.representativeName?.trim() || null,
+          representativeDocumentType: payload.representativeDocumentType ?? 'V',
+          representativeDocumentNumber: cleanRepDocNum,
+          phone: payload.phone.trim(),
+        });
+
+        this.state.update((s) => ({
+          ...s,
+          patients: [saved, ...s.patients],
+        }));
+
+        return { patient: saved };
+      } catch (err) {
+        return {
+          error: err instanceof Error ? err.message : 'No se pudo registrar el paciente.',
+        };
+      }
+    }
+
+    if (!payload.isMinorWithoutId && cleanDocNum) {
+      const docType = payload.documentType ?? 'V';
+      const duplicate = this.patients().some(
+        (p) =>
+          !p.isMinorWithoutId &&
+          p.documentType === docType &&
+          p.documentNumber === cleanDocNum,
+      );
+      if (duplicate) {
+        return { error: 'Ya existe un paciente registrado con esa cédula.' };
+      }
+    }
+
+    const cedula = payload.isMinorWithoutId
+      ? `Menor (Rep. ${payload.representativeDocumentType ?? 'V'}-${cleanRepDocNum ?? ''})`
+      : `${payload.documentType ?? 'V'}-${cleanDocNum ?? ''}`;
+
     const newPatient: Patient = {
       id: `pat-${Date.now()}`,
+      profileStatus: 'quick',
       fullName: payload.fullName.trim(),
-      cedula: payload.cedula.trim(),
+      isMinorWithoutId: payload.isMinorWithoutId,
+      documentType: payload.isMinorWithoutId ? null : (payload.documentType ?? 'V'),
+      documentNumber: payload.isMinorWithoutId ? null : cleanDocNum,
+      representativeName: payload.isMinorWithoutId ? payload.representativeName?.trim() || null : null,
+      representativeDocumentType: payload.isMinorWithoutId
+        ? (payload.representativeDocumentType ?? 'V')
+        : null,
+      representativeDocumentNumber: payload.isMinorWithoutId ? cleanRepDocNum : null,
+      cedula,
       phone: payload.phone.trim(),
-      emergencyContactName: 'Por registrar',
-      emergencyContactPhone: payload.phone.trim(),
       activePackage: null,
       clinicalAssessment: {
         weightKg: 70,
@@ -460,7 +545,7 @@ export class ClinicStateService {
       patients: [newPatient, ...s.patients],
     }));
 
-    return newPatient;
+    return { patient: newPatient };
   }
 
   updatePatientAssessment(patientId: string, assessment: ClinicalAssessment): void {
@@ -586,19 +671,45 @@ export class ClinicStateService {
     return evolution;
   }
 
-  addPayment(payload: {
+  async addPayment(payload: {
     patientId: string;
+    therapistId?: string | null;
+    budgetId?: string | null;
     concept: string;
-    conceptType: 'Cita individual' | 'Paquete 10 sesiones';
+    conceptType:
+      | 'Cita individual'
+      | 'Paquete 10 sesiones'
+      | 'Sesión / Adelanto'
+      | 'Tratamiento adicional'
+      | 'Sesiones + Adicionales'
+      | 'Abono a presupuesto'
+      | 'Presupuesto completo';
+    sessionsCount?: number;
+    lineItems?: {
+      id: string;
+      description: string;
+      quantity: number;
+      unitPriceUsd: number;
+      kind: 'session' | 'extra' | 'budget';
+    }[];
+    paymentSplits?: {
+      id: string;
+      methodId: string;
+      methodName: PaymentMethodName;
+      currency: 'USD' | 'Bs';
+      amountUsd: number;
+      amountBs: number;
+      reference?: string;
+    }[];
     appointmentId?: string;
     methodId: string;
-    methodName: PaymentMethodName;
+    methodName: string;
     currency: CurrencyCode;
     amountUsd: number;
     amountBs: number;
     exchangeRate: number;
     reference?: string;
-  }): PaymentRecord {
+  }): Promise<PaymentRecord> {
     const now = new Date();
     const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(
       now.getMinutes(),
@@ -611,13 +722,44 @@ export class ClinicStateService {
     const frozenUsd = Number(payload.amountUsd.toFixed(2));
     const frozenBs = Number((frozenUsd * frozenRate).toFixed(2));
 
+    if (environment.useSupabase && this.clinicRepo && this.auth.user()) {
+      const saved = await this.clinicRepo.recordPayment({
+        patientId: payload.patientId,
+        therapistId: payload.therapistId ?? null,
+        budgetId: payload.budgetId ?? null,
+        appointmentId: payload.appointmentId,
+        concept: payload.concept,
+        conceptType: payload.conceptType,
+        sessionsCount: payload.sessionsCount ?? 0,
+        lineItems: payload.lineItems ?? [],
+        paymentSplits: payload.paymentSplits ?? [],
+        methodName: payload.methodName,
+        currency: payload.currency,
+        amountUsd: frozenUsd,
+        amountBs: frozenBs,
+        exchangeRate: frozenRate,
+        reference: payload.reference?.trim() || undefined,
+      });
+
+      this.state.update((s) => ({
+        ...s,
+        payments: [saved, ...s.payments],
+      }));
+      return saved;
+    }
+
     const record: PaymentRecord = {
       id: `pay-${Date.now()}`,
       date: this.todayIso,
       time: timeStr,
       patientId: payload.patientId,
+      therapistId: payload.therapistId ?? null,
+      budgetId: payload.budgetId ?? null,
       concept: payload.concept,
       conceptType: payload.conceptType,
+      sessionsCount: payload.sessionsCount ?? 0,
+      lineItems: payload.lineItems ?? [],
+      paymentSplits: payload.paymentSplits ?? [],
       appointmentId: payload.appointmentId,
       methodId: payload.methodId,
       methodName: payload.methodName,
@@ -628,33 +770,10 @@ export class ClinicStateService {
       reference: payload.reference?.trim() || undefined,
     };
 
-    this.state.update((s) => {
-      let updatedPatients = s.patients;
-      if (payload.conceptType === 'Paquete 10 sesiones') {
-        updatedPatients = s.patients.map((p) =>
-          p.id === payload.patientId
-            ? {
-                ...p,
-                activePackage: {
-                  id: `pkg-${Date.now()}`,
-                  name: 'Paquete 10 Sesiones Fisioterapia',
-                  totalSessions: 10,
-                  remainingSessions:
-                    (p.activePackage?.remainingSessions ?? 0) + 10,
-                  priceUsd: payload.amountUsd,
-                  purchasedAt: this.todayIso,
-                },
-              }
-            : p,
-        );
-      }
-
-      return {
-        ...s,
-        patients: updatedPatients,
-        payments: [record, ...s.payments],
-      };
-    });
+    this.state.update((s) => ({
+      ...s,
+      payments: [record, ...s.payments],
+    }));
 
     return record;
   }

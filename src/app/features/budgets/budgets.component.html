@@ -1,0 +1,175 @@
+<div class="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 sm:p-6 print:p-0">
+  <!-- Encabezado (oculto al imprimir) -->
+  <header class="flex flex-wrap items-center justify-between gap-3 print:hidden">
+    <div class="flex items-center gap-3">
+      <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+        <ng-icon name="lucideFileText" class="h-5 w-5" />
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+            Presupuestos
+          </h1>
+          @if (viewMode() === 'list') {
+            <span hlmBadge variant="secondary" class="text-xs">
+              {{ budgetService.budgets().length }}
+            </span>
+          }
+        </div>
+        <p class="text-xs text-muted-foreground sm:text-sm">
+          @if (viewMode() === 'list') {
+            Consulta, filtra, imprime o crea presupuestos clínicos vinculados a la historia inicial.
+          } @else {
+            Configura los pasos del plan y previsualiza el documento oficial en tiempo real.
+          }
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      @if (viewMode() === 'list' && canCreateBudget()) {
+        <button
+          hlmBtn
+          type="button"
+          class="min-h-11 gap-2"
+          (click)="openCreateBudget()"
+        >
+          <ng-icon name="lucidePlus" class="h-4 w-4" />
+          <span>Crear presupuesto</span>
+        </button>
+      } @else if (viewMode() === 'editor') {
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          class="min-h-11 gap-2"
+          (click)="backToList()"
+        >
+          <ng-icon name="lucideArrowLeft" class="h-4 w-4" />
+          <span>Volver al listado</span>
+        </button>
+      }
+    </div>
+  </header>
+
+  <!-- Notificaciones -->
+  @if (successMessage(); as msg) {
+    <div
+      role="status"
+      aria-live="polite"
+      class="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 print:hidden"
+    >
+      <div class="flex items-center gap-2.5">
+        <ng-icon name="lucideCheckCircle2" class="h-5 w-5 shrink-0 text-emerald-600" />
+        <span class="font-medium">{{ msg }}</span>
+      </div>
+      <button
+        hlmBtn
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        class="min-h-9 min-w-9 text-emerald-800 hover:bg-emerald-100"
+        aria-label="Cerrar notificación"
+        (click)="dismissFeedback()"
+      >
+        <ng-icon name="lucideX" class="h-4 w-4" />
+      </button>
+    </div>
+  }
+
+  @if (actionError(); as err) {
+    <div
+      role="alert"
+      class="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive print:hidden"
+    >
+      <div class="flex items-center gap-2.5">
+        <ng-icon name="lucideAlertCircle" class="h-5 w-5 shrink-0" />
+        <span class="font-medium">{{ err }}</span>
+      </div>
+      <button
+        hlmBtn
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        class="min-h-9 min-w-9 text-destructive hover:bg-destructive/15"
+        aria-label="Cerrar alerta"
+        (click)="dismissFeedback()"
+      >
+        <ng-icon name="lucideX" class="h-4 w-4" />
+      </button>
+    </div>
+  }
+
+  @if (viewMode() === 'list') {
+    <!-- Vista principal: Tabla con filtros y paginación -->
+    <app-budget-table
+      [budgets]="budgetService.budgets()"
+      [todayIso]="clinicState.todayIso"
+      [isAdmin]="isAdmin()"
+      [loading]="budgetService.loading()"
+      (createNew)="openCreateBudget()"
+      (viewBudget)="onViewSavedBudget($event)"
+      (copyBudget)="onCopyText($event)"
+      (deleteBudget)="onDeleteSavedBudget($event)"
+    />
+  } @else {
+    <!-- Vista editor: Pestañas móviles (< lg) + 2 columnas en desktop -->
+    <div class="grid grid-cols-2 gap-1 rounded-xl border border-border bg-muted p-1 lg:hidden print:hidden">
+      <button
+        type="button"
+        (click)="editorMobileTab.set('form')"
+        class="flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-all"
+        [class.bg-card]="editorMobileTab() === 'form'"
+        [class.text-foreground]="editorMobileTab() === 'form'"
+        [class.shadow-xs]="editorMobileTab() === 'form'"
+        [class.text-muted-foreground]="editorMobileTab() !== 'form'"
+      >
+        <ng-icon name="lucideFileSpreadsheet" class="h-4 w-4" />
+        <span>Editar</span>
+      </button>
+
+      <button
+        type="button"
+        (click)="editorMobileTab.set('preview')"
+        class="flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-all"
+        [class.bg-card]="editorMobileTab() === 'preview'"
+        [class.text-foreground]="editorMobileTab() === 'preview'"
+        [class.shadow-xs]="editorMobileTab() === 'preview'"
+        [class.text-muted-foreground]="editorMobileTab() !== 'preview'"
+      >
+        <ng-icon name="lucideEye" class="h-4 w-4" />
+        <span>Documento</span>
+      </button>
+    </div>
+
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start print:block">
+      <div
+        class="lg:col-span-6 lg:block print:hidden"
+        [class.hidden]="editorMobileTab() !== 'form'"
+      >
+        <app-budget-form
+          [draft]="draft()"
+          [patients]="clinicState.patients()"
+          [histories]="historiesService.histories()"
+          [bcvRate]="clinicState.bcvRate()"
+          [saving]="budgetService.saving() || isSubmitting()"
+          [copiedFeedback]="copiedFeedback()"
+          (draftChange)="draft.set($event)"
+          (selectPatient)="onSelectPatient($event)"
+          (selectHistory)="onSelectHistory($event)"
+          (save)="onSave()"
+          (copyText)="onCopyText()"
+          (printDoc)="onPrint()"
+          (resetForm)="onResetDraft()"
+        />
+      </div>
+
+      <div
+        class="lg:sticky lg:top-4 lg:col-span-6 lg:block print:static print:block"
+        [class.hidden]="editorMobileTab() !== 'preview'"
+      >
+        <app-budget-preview [data]="previewData()" />
+      </div>
+    </div>
+  }
+</div>

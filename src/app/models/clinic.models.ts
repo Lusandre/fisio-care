@@ -28,15 +28,24 @@ export type MobilityLevel =
   | 'Funcional'
   | 'Completa';
 
-export type CurrencyCode = 'USD' | 'Bs';
+export type CurrencyCode = 'USD' | 'Bs' | 'Mixto';
 
 export type PaymentMethodName =
   | 'Efectivo USD'
   | 'Zelle'
   | 'Binance USDT'
   | 'Pago Móvil'
-  | 'Punto de Venta'
+  | 'Transferencia Bancaria'
   | 'Efectivo Bs';
+
+export type PaymentConceptType =
+  | 'Cita individual'
+  | 'Paquete 10 sesiones'
+  | 'Sesión / Adelanto'
+  | 'Tratamiento adicional'
+  | 'Sesiones + Adicionales'
+  | 'Abono a presupuesto'
+  | 'Presupuesto completo';
 
 export interface PatientPackage {
   id: string;
@@ -63,14 +72,31 @@ export interface ClinicalAssessment {
   updatedAt: string;
 }
 
+export type DocumentType = 'V' | 'E';
+export type PatientProfileStatus = 'quick' | 'complete';
+export type PatientDominantHand = 'Diestro' | 'Zurdo' | 'Ambidiestro';
+
 export interface Patient {
   id: string;
+  profileStatus?: PatientProfileStatus;
   fullName: string;
+  isMinorWithoutId?: boolean;
+  documentType?: DocumentType | null;
+  documentNumber?: string | null;
+  representativeName?: string | null;
+  representativeDocumentType?: DocumentType | null;
+  representativeDocumentNumber?: string | null;
   cedula: string;
   phone: string;
+  homePhone?: string;
   email?: string;
-  emergencyContactName: string;
-  emergencyContactPhone: string;
+  birthDate?: string;
+  dominantHand?: PatientDominantHand;
+  occupation?: string;
+  address?: string;
+  referredBy?: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
   activePackage: PatientPackage | null;
   clinicalAssessment: ClinicalAssessment;
 }
@@ -119,6 +145,15 @@ export interface AssignedExercise {
   notes: string;
 }
 
+export interface AppliedSessionTherapy {
+  optionId: string;
+  name: string;
+  category?: string;
+  hasAdditionalCharge: boolean;
+  zone?: string;
+  parameters?: string;
+}
+
 export interface SessionEvolution {
   id: string;
   appointmentId?: string;
@@ -129,14 +164,33 @@ export interface SessionEvolution {
   mobilityLevel: MobilityLevel;
   mobilityNotes: string;
   clinicalNotes: string;
+  appliedTherapies?: AppliedSessionTherapy[];
   homeRoutine: AssignedExercise[];
 }
 
 export interface PaymentMethodConfig {
   id: string;
   name: PaymentMethodName;
-  currency: CurrencyCode;
+  currency: 'USD' | 'Bs';
   requiresReference: boolean;
+}
+
+export interface PaymentLineItem {
+  id: string;
+  description: string;
+  quantity: number;
+  unitPriceUsd: number;
+  kind: 'session' | 'extra' | 'budget';
+}
+
+export interface PaymentSplitItem {
+  id: string;
+  methodId: string;
+  methodName: PaymentMethodName;
+  currency: 'USD' | 'Bs';
+  amountUsd: number;
+  amountBs: number;
+  reference?: string;
 }
 
 export interface PaymentRecord {
@@ -144,11 +198,16 @@ export interface PaymentRecord {
   date: string;
   time: string;
   patientId: string;
+  therapistId?: string | null;
+  budgetId?: string | null;
   concept: string;
-  conceptType: 'Cita individual' | 'Paquete 10 sesiones';
+  conceptType: PaymentConceptType;
+  sessionsCount?: number;
+  lineItems?: PaymentLineItem[];
+  paymentSplits?: PaymentSplitItem[];
   appointmentId?: string;
   methodId: string;
-  methodName: PaymentMethodName;
+  methodName: string;
   currency: CurrencyCode;
   amountUsd: number;
   amountBs: number;

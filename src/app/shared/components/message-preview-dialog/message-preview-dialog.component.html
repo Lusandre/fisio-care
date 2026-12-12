@@ -1,0 +1,90 @@
+<hlm-dialog-header>
+  <div class="flex flex-wrap items-center gap-2 pe-7">
+    <h3 hlmDialogTitle class="text-foreground text-base font-bold">
+      Vista previa del mensaje
+    </h3>
+    @if (ctx.isSample) {
+      <span hlmBadge variant="secondary" class="text-[10px]">Datos de ejemplo</span>
+    }
+  </div>
+  <p hlmDialogDescription class="text-xs">
+    Plantilla: <strong class="text-foreground">{{ ctx.templateName }}</strong>
+  </p>
+</hlm-dialog-header>
+
+<div class="flex flex-col gap-3 pt-2">
+  <!-- Simulación de chat WhatsApp -->
+  <div class="border-border overflow-hidden rounded-xl border">
+    <!-- Barra superior del destinatario -->
+    <div class="bg-primary text-primary-foreground flex items-center gap-2.5 px-3.5 py-2.5">
+      <span
+        class="bg-primary-foreground/15 flex size-8 shrink-0 items-center justify-center rounded-full"
+        aria-hidden="true"
+      >
+        <ng-icon name="lucideMessageCircle" size="16" />
+      </span>
+      <div class="min-w-0 flex-1 leading-tight">
+        <p class="truncate text-sm font-semibold">{{ ctx.recipientLabel }}</p>
+        @if (ctx.recipientSublabel) {
+          <p class="truncate text-[11px] opacity-85">{{ ctx.recipientSublabel }}</p>
+        }
+      </div>
+    </div>
+
+    <!-- Fondo del chat y burbuja saliente -->
+    <div class="bg-muted/60 flex justify-end p-4">
+      <div class="bg-card border-border text-foreground flex max-w-[92%] flex-col gap-1.5 rounded-2xl rounded-tr-sm border px-3.5 py-2.5 shadow-xs">
+        <p class="text-sm leading-relaxed break-words whitespace-pre-wrap">
+          {{ ctx.message }}
+        </p>
+        <div class="text-muted-foreground flex items-center justify-end gap-1 text-[10px]">
+          <span>Ahora</span>
+          <ng-icon name="lucideCheckCheck" size="13" class="text-primary" aria-hidden="true" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <hlm-dialog-footer class="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      size="sm"
+      class="min-h-11 gap-1.5 sm:min-h-9"
+      (click)="copyMessage()"
+    >
+      @if (copied()) {
+        <ng-icon name="lucideCheck" size="15" aria-hidden="true" />
+        Texto copiado
+      } @else {
+        <ng-icon name="lucideCopy" size="15" aria-hidden="true" />
+        Copiar texto
+      }
+    </button>
+
+    @if (ctx.whatsAppUrl; as url) {
+      <a
+        hlmBtn
+        size="sm"
+        [href]="url"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="min-h-11 gap-1.5 sm:min-h-9"
+      >
+        <ng-icon name="lucideMessageCircle" size="15" aria-hidden="true" />
+        Abrir en WhatsApp
+      </a>
+    } @else {
+      <button
+        hlmBtn
+        type="button"
+        size="sm"
+        class="min-h-11 sm:min-h-9"
+        (click)="close()"
+      >
+        Cerrar
+      </button>
+    }
+  </hlm-dialog-footer>
+</div>

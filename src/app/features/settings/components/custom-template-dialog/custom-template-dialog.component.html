@@ -1,0 +1,123 @@
+<hlm-dialog-header>
+  <h3 hlmDialogTitle class="text-foreground text-lg font-bold">Nueva plantilla de mensaje</h3>
+  <p hlmDialogDescription class="text-xs">
+    Crea un mensaje preconfigurado para enviar rápidamente por WhatsApp desde la agenda.
+  </p>
+</hlm-dialog-header>
+
+<form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pt-2">
+  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div hlmField>
+      <label hlmFieldLabel for="custom-tpl-name">Nombre de la plantilla *</label>
+      <input
+        hlmInput
+        id="custom-tpl-name"
+        type="text"
+        formControlName="name"
+        placeholder="Ej. Ubicación de la clínica"
+        class="min-h-11 sm:min-h-9"
+      />
+      @if ((form.controls.name.touched || submitted()) && form.controls.name.invalid) {
+        <hlm-field-error>Ingresa un nombre para identificar la plantilla.</hlm-field-error>
+      }
+    </div>
+
+    <div hlmField>
+      <label hlmFieldLabel for="custom-tpl-category">Categoría *</label>
+      <hlm-select
+        [value]="form.controls.category.value"
+        [itemToString]="categoryItemToString"
+        (valueChange)="onCategoryChange($event)"
+      >
+        <hlm-select-trigger
+          id="custom-tpl-category"
+          class="min-h-11 w-full sm:min-h-9"
+          aria-label="Seleccionar categoría de plantilla"
+        >
+          <hlm-select-value placeholder="Selecciona una categoría" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          <hlm-select-item value="confirmacion_cita">Confirmación de cita</hlm-select-item>
+          <hlm-select-item value="whatsapp">Mensaje WhatsApp</hlm-select-item>
+        </hlm-select-content>
+      </hlm-select>
+    </div>
+  </div>
+
+  <div hlmField>
+    <label hlmFieldLabel for="custom-tpl-description">Descripción corta (opcional)</label>
+    <input
+      hlmInput
+      id="custom-tpl-description"
+      type="text"
+      formControlName="description"
+      placeholder="¿Cuándo conviene usar este mensaje?"
+      class="min-h-11 sm:min-h-9"
+    />
+  </div>
+
+  <div hlmField>
+    <label hlmFieldLabel for="custom-tpl-body">Mensaje *</label>
+    <app-message-template-editor
+      inputId="custom-tpl-body"
+      placeholder="Escribe el texto del mensaje..."
+      [value]="form.controls.body.value"
+      [invalid]="(form.controls.body.touched || submitted()) && form.controls.body.invalid"
+      (valueChange)="onBodyChange($event)"
+      (blurred)="onBodyBlurred()"
+    />
+    @if ((form.controls.body.touched || submitted()) && form.controls.body.invalid) {
+      <hlm-field-error>El mensaje es obligatorio (mínimo 5 caracteres).</hlm-field-error>
+    }
+  </div>
+
+  <!-- Vista previa en vivo -->
+  <div class="border-border bg-muted/40 flex flex-col gap-1.5 rounded-lg border p-3">
+    <div class="text-muted-foreground flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide">
+      <ng-icon name="lucideMessageCircle" size="13" aria-hidden="true" />
+      Vista previa WhatsApp
+    </div>
+    <p class="bg-card border-border text-foreground rounded-lg border px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap">
+      {{ previewText() }}
+    </p>
+  </div>
+
+  <label class="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-xs">
+    <span class="text-foreground font-medium">Plantilla activa y visible en la Agenda</span>
+    <hlm-switch
+      [checked]="form.controls.isActive.value"
+      (checkedChange)="form.controls.isActive.setValue($event)"
+      aria-label="Activar plantilla"
+    />
+  </label>
+
+  @if (submitError(); as err) {
+    <p role="alert" class="text-destructive text-xs font-medium">{{ err }}</p>
+  }
+
+  <hlm-dialog-footer class="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      class="min-h-11 sm:min-h-9"
+      [disabled]="saving()"
+      (click)="cancel()"
+    >
+      Cancelar
+    </button>
+    <button
+      hlmBtn
+      type="submit"
+      class="min-h-11 gap-2 sm:min-h-9"
+      [disabled]="saving()"
+    >
+      @if (saving()) {
+        <hlm-spinner />
+        Guardando...
+      } @else {
+        Crear plantilla
+      }
+    </button>
+  </hlm-dialog-footer>
+</form>

@@ -88,7 +88,7 @@ export const PAYMENT_METHODS: PaymentMethodConfig[] = [
   { id: 'pm-zelle', name: 'Zelle', currency: 'USD', requiresReference: true },
   { id: 'pm-binance', name: 'Binance USDT', currency: 'USD', requiresReference: true },
   { id: 'pm-pago-movil', name: 'Pago Móvil', currency: 'Bs', requiresReference: true },
-  { id: 'pm-pos', name: 'Punto de Venta', currency: 'Bs', requiresReference: true },
+  { id: 'pm-transfer', name: 'Transferencia Bancaria', currency: 'Bs', requiresReference: true },
   { id: 'pm-cash-bs', name: 'Efectivo Bs', currency: 'Bs', requiresReference: false },
 ];
 

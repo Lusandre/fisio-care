@@ -1,5 +1,5 @@
 <header
-  class="grid h-16 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-slate-200 bg-white px-3 sm:px-5 print:hidden"
+  class="grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-slate-200 bg-white px-3 sm:px-4 lg:h-12 print:hidden"
 >
   <!-- Izquierda: Botón menú móvil + Brand FisioCare -->
   <div class="flex min-w-0 items-center gap-2.5 justify-self-start">
@@ -14,10 +14,10 @@
 
     <div class="flex min-w-0 items-center gap-2.5">
       <div
-        class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#0F766E] text-white shadow-xs"
+        class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#0F766E] text-white shadow-xs lg:size-7"
         aria-hidden="true"
       >
-        <ng-icon name="lucidePlus" size="20" />
+        <ng-icon name="lucidePlus" size="18" />
       </div>
       <div class="hidden min-w-0 sm:block">
         <p class="truncate text-sm font-bold tracking-tight text-slate-900">FisioCare</p>
@@ -30,10 +30,10 @@
   <div class="min-w-0 justify-self-center">
     @if (auth.profile(); as prof) {
       <div
-        class="flex items-center gap-2 rounded-full border border-slate-200/80 bg-slate-50/80 py-1 pr-3 pl-1.5"
+        class="flex items-center gap-2 rounded-full border border-slate-200/80 bg-slate-50/80 py-0.5 pr-2.5 pl-1"
       >
         <div
-          class="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#0F766E] text-xs font-bold text-white"
+          class="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#0F766E] text-[11px] font-bold text-white"
           aria-hidden="true"
         >
           {{ prof.avatarInitials }}
@@ -53,7 +53,7 @@
       (click)="auth.signOut()"
       aria-label="Cerrar sesión"
       title="Cerrar sesión"
-      class="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
+      class="flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E] lg:min-h-8"
     >
       <ng-icon name="lucideLogOut" size="17" aria-hidden="true" />
       <span class="hidden sm:inline">Cerrar sesión</span>

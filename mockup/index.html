@@ -1,0 +1,1568 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FisioFlow — Mockup Sistema de Gestión de Citas y Clínica</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'system-ui', 'sans-serif'],
+            },
+            colors: {
+              brand: {
+                50: '#f0fdfa',
+                100: '#ccfbf1',
+                500: '#14b8a6',
+                600: '#0d9488',
+                700: '#0f766e',
+                800: '#115e59',
+              },
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      body {
+        font-family: 'Inter', system-ui, sans-serif;
+      }
+      .tabular-nums {
+        font-variant-numeric: tabular-nums;
+      }
+      /* Scrollbar sutil */
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 9999px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #94a3b8;
+      }
+    </style>
+  </head>
+  <body class="bg-slate-50 text-slate-900 antialiased selection:bg-brand-100 selection:text-brand-800">
+    <div class="min-h-screen flex flex-col lg:flex-row">
+      <!-- Sidebar de Navegación -->
+      <aside
+        class="w-full lg:w-64 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col shrink-0 z-20"
+      >
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div
+              class="w-9 h-9 rounded-xl bg-brand-700 text-white flex items-center justify-center shadow-sm"
+            >
+              <i data-lucide="activity" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <span class="font-bold text-slate-900 tracking-tight block leading-none"
+                >FisioFlow</span
+              >
+              <span class="text-[11px] font-medium text-slate-500">Mockup Clínico UX/UI</span>
+            </div>
+          </div>
+          <span
+            class="lg:hidden text-xs font-medium px-2 py-1 rounded-full bg-brand-50 text-brand-700"
+            >4 Pantallas</span
+          >
+        </div>
+
+        <nav
+          aria-label="Navegación principal"
+          class="p-3 flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-visible"
+        >
+          <button
+            type="button"
+            data-nav="agenda"
+            class="nav-btn min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap text-left"
+          >
+            <i data-lucide="calendar-days" class="w-4 h-4 shrink-0"></i>
+            <span>1. Agenda Semanal</span>
+          </button>
+
+          <button
+            type="button"
+            data-nav="nueva-cita"
+            class="nav-btn min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap text-left"
+          >
+            <i data-lucide="calendar-plus" class="w-4 h-4 shrink-0"></i>
+            <span>2. Crear Cita</span>
+          </button>
+
+          <button
+            type="button"
+            data-nav="consulta"
+            class="nav-btn min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap text-left"
+          >
+            <i data-lucide="stethoscope" class="w-4 h-4 shrink-0"></i>
+            <span>3. En Consulta</span>
+            <span
+              id="badge-en-sala"
+              class="ml-auto text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700"
+              >1</span
+            >
+          </button>
+
+          <button
+            type="button"
+            data-nav="pacientes"
+            class="nav-btn min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap text-left"
+          >
+            <i data-lucide="folder-heart" class="w-4 h-4 shrink-0"></i>
+            <span>4. Historia y Pagos</span>
+            <span
+              id="badge-pendientes"
+              class="ml-auto text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800"
+              >2</span
+            >
+          </button>
+        </nav>
+
+        <div class="hidden lg:block mt-auto p-4 border-t border-slate-100">
+          <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5">
+            <p class="text-xs font-semibold text-slate-800 mb-1">Flujo interactivo</p>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              Crea citas en la agenda, registra tratamientos extra en consulta y cobra el saldo en
+              la ficha del paciente.
+            </p>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Área Principal -->
+      <div class="flex-1 flex flex-col min-w-0">
+        <!-- Topbar Contextual -->
+        <header
+          class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-10"
+        >
+          <div>
+            <h1 id="page-title" class="text-lg sm:text-xl font-bold text-slate-900">
+              Agenda Semanal por Fisioterapeuta
+            </h1>
+            <p id="page-subtitle" class="text-xs sm:text-sm text-slate-500">
+              Visualiza la carga semanal de cada especialista y gestiona citas con un clic.
+            </p>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <button
+              type="button"
+              onclick="navigateTo('nueva-cita')"
+              class="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-sm font-semibold shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-2"
+            >
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Nueva Cita</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Contenido de Pantallas -->
+        <main class="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
+          <!-- ========================================================= -->
+          <!-- PANTALLA 1: AGENDA SEMANAL POR FISIOTERAPEUTA             -->
+          <!-- ========================================================= -->
+          <section id="screen-agenda" class="screen-section space-y-5">
+            <!-- KPIs rápidos -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div class="bg-white rounded-2xl border border-slate-200 p-4">
+                <div class="flex items-center justify-between text-slate-500 text-xs font-medium">
+                  <span>Citas esta semana</span>
+                  <i data-lucide="calendar-check" class="w-4 h-4 text-brand-600"></i>
+                </div>
+                <p id="kpi-total-citas" class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">
+                  0
+                </p>
+              </div>
+              <div class="bg-white rounded-2xl border border-slate-200 p-4">
+                <div class="flex items-center justify-between text-slate-500 text-xs font-medium">
+                  <span>En consulta ahora</span>
+                  <i data-lucide="activity" class="w-4 h-4 text-indigo-600"></i>
+                </div>
+                <p id="kpi-en-sala" class="text-2xl font-bold text-indigo-700 mt-1 tabular-nums">
+                  0
+                </p>
+              </div>
+              <div class="bg-white rounded-2xl border border-slate-200 p-4">
+                <div class="flex items-center justify-between text-slate-500 text-xs font-medium">
+                  <span>Extras registrados</span>
+                  <i data-lucide="sparkles" class="w-4 h-4 text-amber-600"></i>
+                </div>
+                <p id="kpi-extras" class="text-2xl font-bold text-amber-700 mt-1 tabular-nums">
+                  $0.00
+                </p>
+              </div>
+              <div class="bg-white rounded-2xl border border-slate-200 p-4">
+                <div class="flex items-center justify-between text-slate-500 text-xs font-medium">
+                  <span>Saldo por cobrar</span>
+                  <i data-lucide="wallet" class="w-4 h-4 text-rose-600"></i>
+                </div>
+                <p id="kpi-por-cobrar" class="text-2xl font-bold text-rose-700 mt-1 tabular-nums">
+                  $0.00
+                </p>
+              </div>
+            </div>
+
+            <!-- Barra de filtros por fisioterapeuta -->
+            <div
+              class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-4"
+            >
+              <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar por fisioterapeuta">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 mr-1"
+                  >Fisioterapeuta:</span
+                >
+                <button
+                  type="button"
+                  data-physio="all"
+                  class="physio-filter-btn min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium border transition-colors"
+                >
+                  Todos (Vista general)
+                </button>
+                <button
+                  type="button"
+                  data-physio="valeria"
+                  class="physio-filter-btn min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium border transition-colors flex items-center gap-2"
+                >
+                  <span class="w-2.5 h-2.5 rounded-full bg-teal-500"></span>
+                  Lic. Valeria Mendoza
+                </button>
+                <button
+                  type="button"
+                  data-physio="carlos"
+                  class="physio-filter-btn min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium border transition-colors flex items-center gap-2"
+                >
+                  <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+                  Lic. Carlos Rivas
+                </button>
+                <button
+                  type="button"
+                  data-physio="sofia"
+                  class="physio-filter-btn min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-medium border transition-colors flex items-center gap-2"
+                >
+                  <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                  Lic. Sofía Navarro
+                </button>
+              </div>
+
+              <div class="flex items-center gap-2 text-xs text-slate-500">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 font-medium text-slate-700">
+                  <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                  Semana: 7 – 12 Dic 2026
+                </span>
+              </div>
+            </div>
+
+            <!-- Calendario Semanal Gráfico -->
+            <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+              <div class="overflow-x-auto">
+                <div class="min-w-[820px]">
+                  <!-- Cabecera días -->
+                  <div
+                    class="grid grid-cols-[80px_repeat(6,minmax(0,1fr))] bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600"
+                  >
+                    <div class="p-3 text-center border-r border-slate-200">Hora</div>
+                    <div class="p-3 text-center border-r border-slate-200">Lunes 7</div>
+                    <div class="p-3 text-center border-r border-slate-200 bg-brand-50/50 text-brand-800">
+                      Martes 8 <span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-brand-100">Hoy</span>
+                    </div>
+                    <div class="p-3 text-center border-r border-slate-200">Miércoles 9</div>
+                    <div class="p-3 text-center border-r border-slate-200">Jueves 10</div>
+                    <div class="p-3 text-center border-r border-slate-200">Viernes 11</div>
+                    <div class="p-3 text-center">Sábado 12</div>
+                  </div>
+                  <!-- Cuerpo de franjas horarias -->
+                  <div id="weekly-grid" class="divide-y divide-slate-100"></div>
+                </div>
+              </div>
+              <div
+                class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500"
+              >
+                <div class="flex flex-wrap items-center gap-4">
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Completada
+                  </span>
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span> En consulta
+                  </span>
+                  <span class="flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-teal-500"></span> Confirmada
+                  </span>
+                  <span class="flex items-center gap-1.5">
+                    <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold"
+                      >+$ Extra</span
+                    >
+                    Incluye tratamiento adicional
+                  </span>
+                </div>
+                <span>Haz clic en una cita para atenderla o en un espacio vacío (+) para agendar.</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- ========================================================= -->
+          <!-- PANTALLA 2: CREACIÓN DE CITA                              -->
+          <!-- ========================================================= -->
+          <section id="screen-nueva-cita" class="screen-section hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <form
+                id="appointment-form"
+                class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5 shadow-sm"
+              >
+                <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                  <div>
+                    <h2 class="text-base sm:text-lg font-bold text-slate-900">
+                      Programar Nueva Cita
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-500">
+                      Asigna paciente, fisioterapeuta, horario y motivo de sesión.
+                    </p>
+                  </div>
+                  <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600"
+                    >Duración estándar: 60 min</span
+                  >
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div class="sm:col-span-2">
+                    <label for="form-patient" class="block text-sm font-medium text-slate-700 mb-1.5"
+                      >Paciente *</label
+                    >
+                    <select
+                      id="form-patient"
+                      required
+                      class="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                    ></select>
+                  </div>
+
+                  <div>
+                    <label for="form-physio" class="block text-sm font-medium text-slate-700 mb-1.5"
+                      >Fisioterapeuta *</label
+                    >
+                    <select
+                      id="form-physio"
+                      required
+                      class="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                    >
+                      <option value="valeria">Lic. Valeria Mendoza (Traumatología)</option>
+                      <option value="carlos">Lic. Carlos Rivas (Deportiva)</option>
+                      <option value="sofia">Lic. Sofía Navarro (Neuro / Postural)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label for="form-type" class="block text-sm font-medium text-slate-700 mb-1.5"
+                      >Tipo de sesión *</label
+                    >
+                    <select
+                      id="form-type"
+                      required
+                      class="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                    >
+                      <option value="Sesión de Seguimiento|35">Sesión de Seguimiento ($35.00)</option>
+                      <option value="Evaluación Inicial|45">Evaluación Inicial ($45.00)</option>
+                      <option value="Sesión de Paquete|0">Sesión de Paquete ($0.00 / Cubierta)</option>
+                      <option value="Rehabilitación Deportiva|40">
+                        Rehabilitación Deportiva ($40.00)
+                      </option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label for="form-day" class="block text-sm font-medium text-slate-700 mb-1.5"
+                      >Día de la semana *</label
+                    >
+                    <select
+                      id="form-day"
+                      required
+                      class="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                    >
+                      <option value="0">Lunes 7 Dic</option>
+                      <option value="1" selected>Martes 8 Dic (Hoy)</option>
+                      <option value="2">Miércoles 9 Dic</option>
+                      <option value="3">Jueves 10 Dic</option>
+                      <option value="4">Viernes 11 Dic</option>
+                      <option value="5">Sábado 12 Dic</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label for="form-hour" class="block text-sm font-medium text-slate-700 mb-1.5"
+                      >Hora de inicio *</label
+                    >
+                    <select
+                      id="form-hour"
+                      required
+                      class="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                    >
+                      <option value="8">08:00 AM</option>
+                      <option value="9">09:00 AM</option>
+                      <option value="10">10:00 AM</option>
+                      <option value="11">11:00 AM</option>
+                      <option value="14">02:00 PM</option>
+                      <option value="15">03:00 PM</option>
+                      <option value="16">04:00 PM</option>
+                      <option value="17">05:00 PM</option>
+                    </select>
+                  </div>
+
+                  <div class="sm:col-span-2">
+                    <label for="form-notes" class="block text-sm font-medium text-slate-700 mb-1.5"
+                      >Motivo / Observaciones previas</label
+                    >
+                    <textarea
+                      id="form-notes"
+                      rows="3"
+                      placeholder="Ej. Dolor lumbar agudo al flexionar, verificar tolerancia a electroterapia..."
+                      class="w-full rounded-xl border border-slate-300 bg-white p-3.5 text-sm text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                    ></textarea>
+                  </div>
+                </div>
+
+                <!-- Alerta de conflicto en vivo -->
+                <div
+                  id="conflict-warning"
+                  class="hidden rounded-xl bg-rose-50 border border-rose-200 p-3.5 flex items-start gap-2.5 text-xs text-rose-800"
+                >
+                  <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5 text-rose-600"></i>
+                  <div>
+                    <span class="font-semibold">Horario ocupado:</span> El fisioterapeuta
+                    seleccionado ya tiene una cita en esa franja. Elige otro horario o especialista.
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onclick="navigateTo('agenda')"
+                    class="min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50 transition-colors"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    class="min-h-[44px] inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-sm font-semibold shadow-sm transition-colors"
+                  >
+                    <i data-lucide="check" class="w-4 h-4"></i>
+                    <span>Confirmar y Agendar Cita</span>
+                  </button>
+                </div>
+              </form>
+
+              <!-- Panel lateral de disponibilidad rápida -->
+              <aside class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 h-fit">
+                <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <i data-lucide="clock" class="w-4 h-4 text-brand-600"></i>
+                  Resumen de disponibilidad
+                </h3>
+                <p class="text-xs text-slate-500 leading-relaxed">
+                  Al agendar desde aquí, la cita aparecerá inmediatamente en el calendario semanal
+                  del fisioterapeuta y quedará lista para su atención en sala.
+                </p>
+                <div id="availability-preview" class="space-y-2.5 pt-2"></div>
+              </aside>
+            </div>
+          </section>
+
+          <!-- ========================================================= -->
+          <!-- PANTALLA 3: EN CONSULTA / REGISTRO DE TRATAMIENTOS EXTRA  -->
+          <!-- ========================================================= -->
+          <section id="screen-consulta" class="screen-section hidden space-y-5">
+            <!-- Selector de cita activa -->
+            <div
+              class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-4"
+            >
+              <div class="flex flex-wrap items-center gap-3">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400"
+                  >Cita en atención:</span
+                >
+                <select
+                  id="consulta-appointment-select"
+                  class="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-900 focus:border-brand-600 focus:outline-none"
+                ></select>
+              </div>
+              <div id="consulta-status-pill"></div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <!-- Columna izquierda: Catálogo de tratamientos -->
+              <div class="lg:col-span-2 space-y-5">
+                <!-- Ficha rápida del paciente en sala -->
+                <div
+                  id="consulta-patient-banner"
+                  class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-wrap items-start justify-between gap-4"
+                ></div>
+
+                <!-- Tratamientos con Pago Extra (Prioritarios) -->
+                <div class="bg-white rounded-2xl border border-amber-200/90 p-5 space-y-4 shadow-sm">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                        Tratamientos con Pago Extra
+                      </h2>
+                      <p class="text-xs text-slate-500">
+                        Marca los procedimientos adicionales aplicados en esta cita para sumarlos
+                        automáticamente al cobro.
+                      </p>
+                    </div>
+                    <span
+                      class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800"
+                      >Facturación adicional</span
+                    >
+                  </div>
+
+                  <div id="extra-treatments-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                </div>
+
+                <!-- Tratamientos Estándar Incluidos -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+                  <div>
+                    <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                      <span class="w-2.5 h-2.5 rounded-full bg-brand-600"></span>
+                      Tratamientos Incluidos en Sesión Base
+                    </h2>
+                    <p class="text-xs text-slate-500">
+                      Registro clínico sin costo extra sobre la tarifa de la cita.
+                    </p>
+                  </div>
+                  <div id="base-treatments-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                </div>
+              </div>
+
+              <!-- Columna derecha: Resumen de la cita y Notas SOAP -->
+              <aside class="bg-white rounded-2xl border border-slate-200 p-5 space-y-5 h-fit sticky top-24">
+                <h3 class="text-base font-bold text-slate-900 border-b border-slate-100 pb-3">
+                  Resumen de Sesión y Cobro
+                </h3>
+
+                <div>
+                  <label for="consulta-soap" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5"
+                    >Nota de evolución clínica</label
+                  >
+                  <textarea
+                    id="consulta-soap"
+                    rows="3"
+                    placeholder="Ej. Paciente refiere disminución de dolor (EVA 4/10). Se aplica punción seca en trapecio superior..."
+                    class="w-full rounded-xl border border-slate-300 bg-slate-50/50 p-3 text-sm text-slate-900 focus:bg-white focus:border-brand-600 focus:outline-none"
+                  ></textarea>
+                </div>
+
+                <div class="space-y-2.5 text-sm border-t border-slate-100 pt-4">
+                  <div class="flex items-center justify-between text-slate-600">
+                    <span id="summary-base-label">Sesión base</span>
+                    <span id="summary-base-price" class="font-medium tabular-nums">$0.00</span>
+                  </div>
+                  <div id="summary-extras-list" class="space-y-1.5"></div>
+                  <div
+                    class="flex items-center justify-between pt-3 border-t border-slate-200 text-base font-bold text-slate-900"
+                  >
+                    <span>Total de esta cita</span>
+                    <span id="summary-total-price" class="text-brand-700 tabular-nums">$0.00</span>
+                  </div>
+                </div>
+
+                <div class="space-y-2.5 pt-2">
+                  <button
+                    type="button"
+                    id="btn-finish-consulta"
+                    class="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-sm font-semibold shadow-sm transition-colors"
+                  >
+                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                    <span>Finalizar Cita y Enviar a Pagos</span>
+                  </button>
+                  <button
+                    type="button"
+                    onclick="navigateTo('pacientes')"
+                    class="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50 transition-colors"
+                  >
+                    <i data-lucide="folder-heart" class="w-4 h-4"></i>
+                    <span>Ver Historia del Paciente</span>
+                  </button>
+                </div>
+              </aside>
+            </div>
+          </section>
+
+          <!-- ========================================================= -->
+          <!-- PANTALLA 4: HISTORIA CLÍNICA Y PAGOS DEL PACIENTE         -->
+          <!-- ========================================================= -->
+          <section id="screen-pacientes" class="screen-section hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <!-- Lista de pacientes (Maestro) -->
+              <div
+                class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-4 flex flex-col gap-3 h-fit"
+              >
+                <div class="relative">
+                  <i
+                    data-lucide="search"
+                    class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"
+                  ></i>
+                  <input
+                    id="patient-search"
+                    type="search"
+                    placeholder="Buscar paciente por nombre o teléfono..."
+                    class="w-full min-h-[44px] pl-10 pr-3.5 rounded-xl border border-slate-300 text-sm focus:border-brand-600 focus:outline-none"
+                  />
+                </div>
+                <div id="patient-list" class="space-y-2"></div>
+              </div>
+
+              <!-- Detalle del paciente (Historia + Pagos) -->
+              <div class="lg:col-span-8 space-y-5">
+                <div id="patient-detail-header" class="bg-white rounded-2xl border border-slate-200 p-5"></div>
+
+                <!-- Tabs Historia / Pagos -->
+                <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                  <div class="border-b border-slate-200 px-4 sm:px-6 flex gap-6" role="tablist">
+                    <button
+                      type="button"
+                      role="tab"
+                      data-tab="historia"
+                      class="patient-tab-btn min-h-[48px] text-sm font-semibold border-b-2 transition-colors flex items-center gap-2"
+                    >
+                      <i data-lucide="file-heart" class="w-4 h-4"></i>
+                      Historia Clínica y Sesiones
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      data-tab="pagos"
+                      class="patient-tab-btn min-h-[48px] text-sm font-semibold border-b-2 transition-colors flex items-center gap-2"
+                    >
+                      <i data-lucide="credit-card" class="w-4 h-4"></i>
+                      Estado de Cuenta y Pagos
+                    </button>
+                  </div>
+
+                  <!-- Tab 1: Historia -->
+                  <div id="tab-historia" class="p-5 sm:p-6 space-y-6"></div>
+
+                  <!-- Tab 2: Pagos -->
+                  <div id="tab-pagos" class="p-5 sm:p-6 space-y-6 hidden"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <!-- Toast de notificación -->
+    <div
+      id="toast"
+      role="status"
+      aria-live="polite"
+      class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-lg"
+    >
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+      <span id="toast-message">Acción completada</span>
+    </div>
+
+    <script>
+      // =========================================================
+      // DATOS INICIALES DEL MOCKUP (EN MEMORIA)
+      // =========================================================
+      const DAYS = ['Lunes 7', 'Martes 8', 'Miércoles 9', 'Jueves 10', 'Viernes 11', 'Sábado 12'];
+      const HOURS = [8, 9, 10, 11, 14, 15, 16, 17];
+
+      const PHYSIOS = {
+        valeria: {
+          name: 'Lic. Valeria Mendoza',
+          specialty: 'Traumatología y Ortopedia',
+          dot: 'bg-teal-500',
+          card: 'bg-teal-50 border-teal-200 text-teal-950 hover:bg-teal-100/70',
+        },
+        carlos: {
+          name: 'Lic. Carlos Rivas',
+          specialty: 'Fisioterapia Deportiva',
+          dot: 'bg-indigo-500',
+          card: 'bg-indigo-50 border-indigo-200 text-indigo-950 hover:bg-indigo-100/70',
+        },
+        sofia: {
+          name: 'Lic. Sofía Navarro',
+          specialty: 'Rehabilitación Postural',
+          dot: 'bg-rose-500',
+          card: 'bg-rose-50 border-rose-200 text-rose-950 hover:bg-rose-100/70',
+        },
+      };
+
+      const TREATMENTS = [
+        { id: 'puncion', name: 'Punción Seca', price: 18, extra: true, desc: 'Puntos gatillo miofasciales' },
+        { id: 'ondas', name: 'Ondas de Choque', price: 30, extra: true, desc: 'Tendinopatías crónicas' },
+        { id: 'kinesio', name: 'Vendaje Neuromuscular', price: 12, extra: true, desc: 'Kinesiotaping funcional' },
+        { id: 'laser', name: 'Láser Alta Potencia', price: 22, extra: true, desc: 'Analgesia y regeneración' },
+        { id: 'manual', name: 'Terapia Manual', price: 0, extra: false, desc: 'Movilización articular' },
+        { id: 'tens', name: 'Electroterapia (TENS)', price: 0, extra: false, desc: 'Control de dolor agudo' },
+        { id: 'termo', name: 'Termoterapia / Crioterapia', price: 0, extra: false, desc: 'Compresas clínicas' },
+        { id: 'ejercicio', name: 'Ejercicio Terapéutico', price: 0, extra: false, desc: 'Readaptación guiada' },
+      ];
+
+      const state = {
+        currentScreen: 'agenda',
+        physioFilter: 'all',
+        selectedAppointmentId: 2,
+        selectedPatientId: 1,
+        patientTab: 'historia',
+        patients: [
+          {
+            id: 1,
+            name: 'María Fernanda López',
+            age: 34,
+            phone: '+58 414-555-0192',
+            diagnosis: 'Tendinopatía del manguito rotador derecho',
+            allergies: 'Ninguna conocida',
+            painEva: 4,
+            packageRemaining: 3,
+            history: [
+              {
+                date: '02 Dic 2026',
+                physio: 'Lic. Valeria Mendoza',
+                treatments: ['Terapia Manual', 'Punción Seca (+$18.00)'],
+                note: 'Mejoría en abducción a 110°. Buena tolerancia a punción seca en supraespinoso.',
+              },
+              {
+                date: '27 Nov 2026',
+                physio: 'Lic. Valeria Mendoza',
+                treatments: ['Evaluación Inicial', 'Electroterapia (TENS)'],
+                note: 'Dolor inicial EVA 7/10. Se inicia plan de 6 sesiones.',
+              },
+            ],
+            charges: [
+              { id: 101, date: '27 Nov 2026', concept: 'Evaluación Inicial', amount: 45, paid: true, method: 'Tarjeta' },
+              { id: 102, date: '02 Dic 2026', concept: 'Sesión + Punción Seca (Extra)', amount: 53, paid: false, method: '—' },
+            ],
+          },
+          {
+            id: 2,
+            name: 'Andrés Eduardo Gómez',
+            age: 28,
+            phone: '+58 412-555-0831',
+            diagnosis: 'Esguince de tobillo grado II (lateral externo)',
+            allergies: 'AINEs (Ibuprofeno)',
+            painEva: 5,
+            packageRemaining: 0,
+            history: [
+              {
+                date: '04 Dic 2026',
+                physio: 'Lic. Carlos Rivas',
+                treatments: ['Termoterapia / Crioterapia', 'Vendaje Neuromuscular (+$12.00)'],
+                note: 'Edema perimaleolar moderado. Se aplica vendaje linfático.',
+              },
+            ],
+            charges: [
+              { id: 201, date: '04 Dic 2026', concept: 'Rehabilitación + Kinesiotaping (Extra)', amount: 52, paid: true, method: 'Transferencia' },
+            ],
+          },
+          {
+            id: 3,
+            name: 'Elena Beatriz Torres',
+            age: 52,
+            phone: '+58 424-555-4410',
+            diagnosis: 'Lumbalgia mecánica crónica L4-L5',
+            allergies: 'Látex',
+            painEva: 6,
+            packageRemaining: 2,
+            history: [
+              {
+                date: '01 Dic 2026',
+                physio: 'Lic. Sofía Navarro',
+                treatments: ['Terapia Manual', 'Ejercicio Terapéutico'],
+                note: 'Trabajo de estabilidad de core y movilidad pélvica.',
+              },
+            ],
+            charges: [
+              { id: 301, date: '01 Dic 2026', concept: 'Paquete 5 Sesiones', amount: 150, paid: true, method: 'Efectivo' },
+            ],
+          },
+        ],
+        appointments: [
+          {
+            id: 1,
+            patientId: 3,
+            physioId: 'sofia',
+            day: 0,
+            hour: 9,
+            type: 'Sesión de Paquete',
+            basePrice: 0,
+            status: 'completada',
+            treatments: ['manual', 'ejercicio'],
+            soap: 'Sin dolor agudo al finalizar estiramientos.',
+          },
+          {
+            id: 2,
+            patientId: 1,
+            physioId: 'valeria',
+            day: 1,
+            hour: 10,
+            type: 'Sesión de Seguimiento',
+            basePrice: 35,
+            status: 'en_consulta',
+            treatments: ['manual', 'puncion'],
+            soap: 'Paciente refiere menor rigidez matutina. Se aplica punción seca.',
+          },
+          {
+            id: 3,
+            patientId: 2,
+            physioId: 'carlos',
+            day: 1,
+            hour: 11,
+            type: 'Rehabilitación Deportiva',
+            basePrice: 40,
+            status: 'confirmada',
+            treatments: [],
+            soap: '',
+          },
+          {
+            id: 4,
+            patientId: 1,
+            physioId: 'valeria',
+            day: 3,
+            hour: 15,
+            type: 'Sesión de Seguimiento',
+            basePrice: 35,
+            status: 'confirmada',
+            treatments: [],
+            soap: '',
+          },
+          {
+            id: 5,
+            patientId: 2,
+            physioId: 'carlos',
+            day: 4,
+            hour: 16,
+            type: 'Rehabilitación Deportiva',
+            basePrice: 40,
+            status: 'confirmada',
+            treatments: ['kinesio'],
+            soap: '',
+          },
+          {
+            id: 6,
+            patientId: 3,
+            physioId: 'sofia',
+            day: 2,
+            hour: 14,
+            type: 'Sesión de Paquete',
+            basePrice: 0,
+            status: 'confirmada',
+            treatments: [],
+            soap: '',
+          },
+        ],
+      };
+
+      // =========================================================
+      // UTILIDADES Y NAVEGACIÓN
+      // =========================================================
+      const SCREEN_META = {
+        agenda: {
+          title: 'Agenda Semanal por Fisioterapeuta',
+          subtitle: 'Visualiza la carga semanal de cada especialista y gestiona citas con un clic.',
+        },
+        'nueva-cita': {
+          title: 'Programar Nueva Cita',
+          subtitle: 'Verifica disponibilidad en tiempo real y evita solapamientos de horario.',
+        },
+        consulta: {
+          title: 'En Consulta — Tratamientos Aplicados',
+          subtitle: 'Registra tratamientos estándar y procedimientos con pago extra durante la cita.',
+        },
+        pacientes: {
+          title: 'Historia Clínica y Pagos del Paciente',
+          subtitle: 'Consulta evolución médica, sesiones previas y gestiona el estado de cuenta.',
+        },
+      };
+
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        document.getElementById('toast-message').textContent = msg;
+        toast.classList.remove('hidden');
+        toast.classList.add('flex');
+        setTimeout(() => {
+          toast.classList.add('hidden');
+          toast.classList.remove('flex');
+        }, 3200);
+      }
+
+      function getPatient(id) {
+        return state.patients.find((p) => p.id === id);
+      }
+
+      function formatHour(h) {
+        return h < 12 ? `${String(h).padStart(2, '0')}:00 AM` : h === 12 ? '12:00 PM' : `${String(h - 12).padStart(2, '0')}:00 PM`;
+      }
+
+      function getAppointmentExtrasTotal(apt) {
+        return apt.treatments.reduce((sum, tid) => {
+          const t = TREATMENTS.find((x) => x.id === tid);
+          return sum + (t && t.extra ? t.price : 0);
+        }, 0);
+      }
+
+      function navigateTo(screen) {
+        state.currentScreen = screen;
+        document.querySelectorAll('.screen-section').forEach((s) => s.classList.add('hidden'));
+        document.getElementById(`screen-${screen}`).classList.remove('hidden');
+
+        document.getElementById('page-title').textContent = SCREEN_META[screen].title;
+        document.getElementById('page-subtitle').textContent = SCREEN_META[screen].subtitle;
+
+        document.querySelectorAll('.nav-btn').forEach((btn) => {
+          const active = btn.dataset.nav === screen;
+          btn.className = active
+            ? 'nav-btn min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors whitespace-nowrap text-left bg-brand-50 text-brand-800 border border-brand-200/70'
+            : 'nav-btn min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap text-left text-slate-600 hover:bg-slate-100';
+        });
+
+        renderAll();
+      }
+
+      // =========================================================
+      // RENDER PANTALLA 1: AGENDA SEMANAL
+      // =========================================================
+      function renderAgenda() {
+        // KPIs
+        const totalCitas = state.appointments.length;
+        const enSala = state.appointments.filter((a) => a.status === 'en_consulta').length;
+        const totalExtras = state.appointments.reduce((s, a) => s + getAppointmentExtrasTotal(a), 0);
+        const totalPorCobrar = state.patients.reduce(
+          (s, p) => s + p.charges.filter((c) => !c.paid).reduce((cs, c) => cs + c.amount, 0),
+          0
+        );
+
+        document.getElementById('kpi-total-citas').textContent = totalCitas;
+        document.getElementById('kpi-en-sala').textContent = enSala;
+        document.getElementById('kpi-extras').textContent = `$${totalExtras.toFixed(2)}`;
+        document.getElementById('kpi-por-cobrar').textContent = `$${totalPorCobrar.toFixed(2)}`;
+        document.getElementById('badge-en-sala').textContent = enSala;
+
+        const pendingCount = state.patients.filter((p) => p.charges.some((c) => !c.paid)).length;
+        document.getElementById('badge-pendientes').textContent = pendingCount;
+
+        // Botones de filtro
+        document.querySelectorAll('.physio-filter-btn').forEach((btn) => {
+          const active = btn.dataset.physio === state.physioFilter;
+          btn.classList.toggle('bg-slate-900', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('border-slate-900', active);
+          btn.classList.toggle('bg-white', !active);
+          btn.classList.toggle('text-slate-700', !active);
+          btn.classList.toggle('border-slate-200', !active);
+        });
+
+        const grid = document.getElementById('weekly-grid');
+        grid.innerHTML = '';
+
+        HOURS.forEach((hour) => {
+          const row = document.createElement('div');
+          row.className = 'grid grid-cols-[80px_repeat(6,minmax(0,1fr))] min-h-[84px]';
+
+          const hourCell = document.createElement('div');
+          hourCell.className =
+            'p-2.5 text-xs font-medium text-slate-500 border-r border-slate-200 flex items-start justify-center tabular-nums bg-slate-50/40';
+          hourCell.textContent = formatHour(hour);
+          row.appendChild(hourCell);
+
+          DAYS.forEach((_, dayIdx) => {
+            const cell = document.createElement('div');
+            cell.className = `p-1.5 border-r last:border-r-0 border-slate-100 relative group ${
+              dayIdx === 1 ? 'bg-brand-50/20' : ''
+            }`;
+
+            const slotApts = state.appointments.filter(
+              (a) =>
+                a.day === dayIdx &&
+                a.hour === hour &&
+                (state.physioFilter === 'all' || a.physioId === state.physioFilter)
+            );
+
+            if (slotApts.length === 0) {
+              const addBtn = document.createElement('button');
+              addBtn.type = 'button';
+              addBtn.title = `Agendar el ${DAYS[dayIdx]} a las ${formatHour(hour)}`;
+              addBtn.className =
+                'w-full h-full min-h-[68px] rounded-xl border border-dashed border-transparent group-hover:border-brand-300 group-hover:bg-brand-50/50 flex items-center justify-center text-brand-700 opacity-0 group-hover:opacity-100 transition-all text-xs font-medium gap-1';
+              addBtn.innerHTML = '<i data-lucide="plus" class="w-3.5 h-3.5"></i> Agendar';
+              addBtn.onclick = () => {
+                document.getElementById('form-day').value = String(dayIdx);
+                document.getElementById('form-hour').value = String(hour);
+                if (state.physioFilter !== 'all') {
+                  document.getElementById('form-physio').value = state.physioFilter;
+                }
+                navigateTo('nueva-cita');
+              };
+              cell.appendChild(addBtn);
+            } else {
+              const stack = document.createElement('div');
+              stack.className = 'space-y-1.5';
+              slotApts.forEach((apt) => {
+                const patient = getPatient(apt.patientId);
+                const physio = PHYSIOS[apt.physioId];
+                const extras = getAppointmentExtrasTotal(apt);
+
+                const statusBadge =
+                  apt.status === 'completada'
+                    ? '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">Completada</span>'
+                    : apt.status === 'en_consulta'
+                      ? '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-600 text-white">En consulta</span>'
+                      : '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/80 text-slate-700 border border-slate-200">Confirmada</span>';
+
+                const card = document.createElement('button');
+                card.type = 'button';
+                card.className = `w-full text-left p-2 rounded-xl border transition-all shadow-xs ${physio.card}`;
+                card.innerHTML = `
+                  <div class="flex items-center justify-between gap-1 mb-1">
+                    ${statusBadge}
+                    ${
+                      extras > 0
+                        ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 tabular-nums">+$${extras}</span>`
+                        : ''
+                    }
+                  </div>
+                  <p class="text-xs font-bold leading-tight truncate">${patient.name}</p>
+                  <p class="text-[11px] opacity-80 truncate mt-0.5">${physio.name}</p>
+                `;
+                card.onclick = () => {
+                  state.selectedAppointmentId = apt.id;
+                  navigateTo('consulta');
+                };
+                stack.appendChild(card);
+              });
+              cell.appendChild(stack);
+            }
+
+            row.appendChild(cell);
+          });
+
+          grid.appendChild(row);
+        });
+      }
+
+      // =========================================================
+      // RENDER PANTALLA 2: CREACIÓN DE CITA
+      // =========================================================
+      function renderAppointmentForm() {
+        const patientSelect = document.getElementById('form-patient');
+        const currentVal = patientSelect.value;
+        patientSelect.innerHTML = state.patients
+          .map((p) => `<option value="${p.id}">${p.name} — ${p.diagnosis}</option>`)
+          .join('');
+        if (currentVal) patientSelect.value = currentVal;
+
+        checkAppointmentConflict();
+      }
+
+      function checkAppointmentConflict() {
+        const physioId = document.getElementById('form-physio').value;
+        const day = Number(document.getElementById('form-day').value);
+        const hour = Number(document.getElementById('form-hour').value);
+
+        const conflict = state.appointments.some(
+          (a) => a.physioId === physioId && a.day === day && a.hour === hour
+        );
+        document.getElementById('conflict-warning').classList.toggle('hidden', !conflict);
+
+        const preview = document.getElementById('availability-preview');
+        const occupiedHours = state.appointments
+          .filter((a) => a.physioId === physioId && a.day === day)
+          .map((a) => a.hour);
+
+        preview.innerHTML = `
+          <div class="text-xs font-semibold text-slate-700">${PHYSIOS[physioId].name} · ${DAYS[day]}</div>
+          <div class="grid grid-cols-2 gap-2">
+            ${HOURS.map((h) => {
+              const isBusy = occupiedHours.includes(h);
+              return `<div class="px-2.5 py-1.5 rounded-lg text-xs font-medium tabular-nums border ${
+                isBusy
+                  ? 'bg-slate-100 border-slate-200 text-slate-400 line-through'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              }">${formatHour(h)} ${isBusy ? '(Ocupado)' : '(Libre)'}</div>`;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      // =========================================================
+      // RENDER PANTALLA 3: EN CONSULTA / TRATAMIENTOS EXTRA
+      // =========================================================
+      function renderConsulta() {
+        const select = document.getElementById('consulta-appointment-select');
+        select.innerHTML = state.appointments
+          .map((a) => {
+            const p = getPatient(a.patientId);
+            return `<option value="${a.id}">${DAYS[a.day]} ${formatHour(a.hour)} — ${p.name} (${PHYSIOS[a.physioId].name})</option>`;
+          })
+          .join('');
+        select.value = String(state.selectedAppointmentId);
+
+        const apt =
+          state.appointments.find((a) => a.id === state.selectedAppointmentId) ||
+          state.appointments[0];
+        if (!apt) return;
+        const patient = getPatient(apt.patientId);
+        const physio = PHYSIOS[apt.physioId];
+
+        document.getElementById('consulta-status-pill').innerHTML =
+          apt.status === 'completada'
+            ? '<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800"><span class="w-2 h-2 rounded-full bg-emerald-600"></span>Cita Completada</span>'
+            : '<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800"><span class="w-2 h-2 rounded-full bg-indigo-600 animate-pulse"></span>En Atención</span>';
+
+        document.getElementById('consulta-patient-banner').innerHTML = `
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <h2 class="text-lg font-bold text-slate-900">${patient.name}</h2>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium">${patient.age} años</span>
+            </div>
+            <p class="text-sm text-slate-600"><strong>Diagnóstico:</strong> ${patient.diagnosis}</p>
+            <p class="text-xs text-slate-500"><strong>Atiende:</strong> ${physio.name} · ${apt.type}</p>
+          </div>
+          <div class="flex flex-col sm:items-end gap-1.5">
+            <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200">
+              <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>
+              Alergias: ${patient.allergies}
+            </span>
+            <span class="text-xs text-slate-500">Sesiones de paquete disponibles: <strong>${patient.packageRemaining}</strong></span>
+          </div>
+        `;
+
+        // Tratamientos Extra
+        const extraGrid = document.getElementById('extra-treatments-grid');
+        extraGrid.innerHTML = TREATMENTS.filter((t) => t.extra)
+          .map((t) => {
+            const checked = apt.treatments.includes(t.id);
+            return `
+              <button
+                type="button"
+                onclick="toggleTreatment('${t.id}')"
+                class="min-h-[68px] text-left p-3.5 rounded-xl border transition-all flex items-start justify-between gap-3 ${
+                  checked
+                    ? 'bg-amber-50 border-amber-400 ring-2 ring-amber-400/20'
+                    : 'bg-white border-slate-200 hover:border-amber-300 hover:bg-amber-50/30'
+                }"
+              >
+                <div class="flex items-start gap-2.5">
+                  <div class="mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
+                    checked ? 'bg-amber-600 border-amber-600 text-white' : 'border-slate-300 bg-white'
+                  }">
+                    ${checked ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
+                  </div>
+                  <div>
+                    <p class="text-sm font-semibold text-slate-900">${t.name}</p>
+                    <p class="text-xs text-slate-500">${t.desc}</p>
+                  </div>
+                </div>
+                <span class="text-xs font-bold px-2 py-1 rounded-lg bg-amber-100 text-amber-900 tabular-nums shrink-0">+$${t.price.toFixed(2)}</span>
+              </button>
+            `;
+          })
+          .join('');
+
+        // Tratamientos Base
+        const baseGrid = document.getElementById('base-treatments-grid');
+        baseGrid.innerHTML = TREATMENTS.filter((t) => !t.extra)
+          .map((t) => {
+            const checked = apt.treatments.includes(t.id);
+            return `
+              <button
+                type="button"
+                onclick="toggleTreatment('${t.id}')"
+                class="min-h-[64px] text-left p-3.5 rounded-xl border transition-all flex items-start justify-between gap-3 ${
+                  checked
+                    ? 'bg-brand-50 border-brand-500 ring-2 ring-brand-500/20'
+                    : 'bg-white border-slate-200 hover:border-brand-300'
+                }"
+              >
+                <div class="flex items-start gap-2.5">
+                  <div class="mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
+                    checked ? 'bg-brand-700 border-brand-700 text-white' : 'border-slate-300 bg-white'
+                  }">
+                    ${checked ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
+                  </div>
+                  <div>
+                    <p class="text-sm font-semibold text-slate-900">${t.name}</p>
+                    <p class="text-xs text-slate-500">${t.desc}</p>
+                  </div>
+                </div>
+                <span class="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">Incluido</span>
+              </button>
+            `;
+          })
+          .join('');
+
+        // Resumen lateral
+        document.getElementById('consulta-soap').value = apt.soap || '';
+        document.getElementById('summary-base-label').textContent = apt.type;
+        document.getElementById('summary-base-price').textContent = `$${apt.basePrice.toFixed(2)}`;
+
+        const selectedExtras = apt.treatments
+          .map((id) => TREATMENTS.find((t) => t.id === id))
+          .filter((t) => t && t.extra);
+
+        document.getElementById('summary-extras-list').innerHTML =
+          selectedExtras.length === 0
+            ? '<p class="text-xs text-slate-400 italic">Sin tratamientos extra seleccionados</p>'
+            : selectedExtras
+                .map(
+                  (t) => `
+                  <div class="flex items-center justify-between text-amber-800 bg-amber-50/70 px-2.5 py-1.5 rounded-lg text-xs font-medium">
+                    <span>+ ${t.name}</span>
+                    <span class="tabular-nums font-bold">$${t.price.toFixed(2)}</span>
+                  </div>
+                `
+                )
+                .join('');
+
+        const total = apt.basePrice + getAppointmentExtrasTotal(apt);
+        document.getElementById('summary-total-price').textContent = `$${total.toFixed(2)}`;
+      }
+
+      window.toggleTreatment = function (tid) {
+        const apt = state.appointments.find((a) => a.id === state.selectedAppointmentId);
+        if (!apt) return;
+        if (apt.treatments.includes(tid)) {
+          apt.treatments = apt.treatments.filter((x) => x !== tid);
+        } else {
+          apt.treatments.push(tid);
+        }
+        renderConsulta();
+        lucide.createIcons();
+      };
+
+      // =========================================================
+      // RENDER PANTALLA 4: HISTORIA CLÍNICA Y PAGOS
+      // =========================================================
+      function renderPacientes() {
+        const q = (document.getElementById('patient-search').value || '').toLowerCase();
+        const filtered = state.patients.filter(
+          (p) => p.name.toLowerCase().includes(q) || p.phone.toLowerCase().includes(q)
+        );
+
+        const listEl = document.getElementById('patient-list');
+        listEl.innerHTML = filtered
+          .map((p) => {
+            const debt = p.charges.filter((c) => !c.paid).reduce((s, c) => s + c.amount, 0);
+            const active = p.id === state.selectedPatientId;
+            return `
+              <button
+                type="button"
+                onclick="selectPatient(${p.id})"
+                class="w-full text-left p-3.5 rounded-xl border transition-all ${
+                  active
+                    ? 'bg-brand-50 border-brand-400 ring-2 ring-brand-500/15'
+                    : 'bg-white border-slate-200 hover:bg-slate-50'
+                }"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-semibold text-sm text-slate-900 truncate">${p.name}</span>
+                  ${
+                    debt > 0
+                      ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 tabular-nums shrink-0">Debe $${debt.toFixed(2)}</span>`
+                      : `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 shrink-0">Al día</span>`
+                  }
+                </div>
+                <p class="text-xs text-slate-500 truncate mt-1">${p.diagnosis}</p>
+              </button>
+            `;
+          })
+          .join('');
+
+        const patient = getPatient(state.selectedPatientId) || state.patients[0];
+        const totalPaid = patient.charges.filter((c) => c.paid).reduce((s, c) => s + c.amount, 0);
+        const totalDebt = patient.charges.filter((c) => !c.paid).reduce((s, c) => s + c.amount, 0);
+
+        document.getElementById('patient-detail-header').innerHTML = `
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2.5">
+                <h2 class="text-xl font-bold text-slate-900">${patient.name}</h2>
+                <span class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">${patient.age} años</span>
+              </div>
+              <p class="text-sm text-slate-600 mt-1">${patient.diagnosis}</p>
+              <div class="flex flex-wrap items-center gap-4 text-xs text-slate-500 mt-2">
+                <span class="flex items-center gap-1"><i data-lucide="phone" class="w-3.5 h-3.5"></i>${patient.phone}</span>
+                <span class="flex items-center gap-1 text-rose-700 font-medium"><i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>Alergias: ${patient.allergies}</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-3">
+              <div class="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-right">
+                <span class="text-[11px] text-slate-500 block">Saldo pendiente</span>
+                <span class="text-base font-bold tabular-nums ${totalDebt > 0 ? 'text-amber-700' : 'text-emerald-700'}">$${totalDebt.toFixed(2)}</span>
+              </div>
+              <div class="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-right">
+                <span class="text-[11px] text-slate-500 block">Total abonado</span>
+                <span class="text-base font-bold text-slate-900 tabular-nums">$${totalPaid.toFixed(2)}</span>
+              </div>
+            </div>
+          </div>
+        `;
+
+        // Tabs styling
+        document.querySelectorAll('.patient-tab-btn').forEach((btn) => {
+          const active = btn.dataset.tab === state.patientTab;
+          btn.classList.toggle('border-brand-700', active);
+          btn.classList.toggle('text-brand-700', active);
+          btn.classList.toggle('border-transparent', !active);
+          btn.classList.toggle('text-slate-500', !active);
+        });
+
+        const tabHist = document.getElementById('tab-historia');
+        const tabPagos = document.getElementById('tab-pagos');
+        tabHist.classList.toggle('hidden', state.patientTab !== 'historia');
+        tabPagos.classList.toggle('hidden', state.patientTab !== 'pagos');
+
+        // Contenido Tab Historia
+        tabHist.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+              <span class="text-xs font-medium text-slate-500">Nivel de Dolor Actual (EVA)</span>
+              <div class="flex items-center gap-2 mt-1.5">
+                <span class="text-2xl font-bold text-slate-900 tabular-nums">${patient.painEva}/10</span>
+                <div class="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div class="h-full bg-brand-600 rounded-full" style="width: ${patient.painEva * 10}%"></div>
+                </div>
+              </div>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+              <span class="text-xs font-medium text-slate-500">Sesiones de Paquete</span>
+              <p class="text-2xl font-bold text-brand-700 mt-1 tabular-nums">${patient.packageRemaining} restantes</p>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+              <span class="text-xs font-medium text-slate-500">Sesiones Registradas</span>
+              <p class="text-2xl font-bold text-slate-900 mt-1 tabular-nums">${patient.history.length}</p>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="text-sm font-bold text-slate-900 mb-3">Línea de Tiempo Clínica</h3>
+            <div class="space-y-3">
+              ${patient.history
+                .map(
+                  (h) => `
+                <div class="p-4 rounded-xl border border-slate-200 bg-white space-y-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-brand-700">${h.date}</span>
+                    <span class="text-xs text-slate-500">${h.physio}</span>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${h.treatments
+                      .map(
+                        (t) =>
+                          `<span class="text-xs px-2.5 py-0.5 rounded-full font-medium ${
+                            t.includes('+$')
+                              ? 'bg-amber-100 text-amber-900'
+                              : 'bg-slate-100 text-slate-700'
+                          }">${t}</span>`
+                      )
+                      .join('')}
+                  </div>
+                  <p class="text-sm text-slate-700 leading-relaxed">${h.note}</p>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+          </div>
+        `;
+
+        // Contenido Tab Pagos
+        tabPagos.innerHTML = `
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500">
+                  <th class="py-3 pr-4 font-semibold">Fecha</th>
+                  <th class="py-3 pr-4 font-semibold">Concepto (Cita / Extras)</th>
+                  <th class="py-3 pr-4 font-semibold text-right">Monto</th>
+                  <th class="py-3 pr-4 font-semibold">Estado</th>
+                  <th class="py-3 font-semibold text-right">Acción</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${patient.charges
+                  .map(
+                    (c) => `
+                  <tr>
+                    <td class="py-3.5 pr-4 text-slate-600 whitespace-nowrap">${c.date}</td>
+                    <td class="py-3.5 pr-4 font-medium text-slate-900">${c.concept}</td>
+                    <td class="py-3.5 pr-4 text-right font-bold tabular-nums text-slate-900">$${c.amount.toFixed(2)}</td>
+                    <td class="py-3.5 pr-4">
+                      ${
+                        c.paid
+                          ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Pagado (${c.method})</span>`
+                          : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Pendiente</span>`
+                      }
+                    </td>
+                    <td class="py-3.5 text-right">
+                      ${
+                        c.paid
+                          ? '<span class="text-xs text-slate-400">Liquidado</span>'
+                          : `<button type="button" onclick="payCharge(${patient.id}, ${c.id})" class="min-h-[36px] px-3 py-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white text-xs font-semibold transition-colors">Registrar Pago</button>`
+                      }
+                    </td>
+                  </tr>
+                `
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      window.selectPatient = function (id) {
+        state.selectedPatientId = id;
+        renderPacientes();
+        lucide.createIcons();
+      };
+
+      window.payCharge = function (patientId, chargeId) {
+        const patient = getPatient(patientId);
+        const charge = patient.charges.find((c) => c.id === chargeId);
+        if (!charge) return;
+        charge.paid = true;
+        charge.method = 'Pago Móvil / Tarjeta';
+        renderAll();
+        showToast(`Pago de $${charge.amount.toFixed(2)} registrado para ${patient.name}`);
+      };
+
+      function renderAll() {
+        renderAgenda();
+        renderAppointmentForm();
+        renderConsulta();
+        renderPacientes();
+        lucide.createIcons();
+      }
+
+      // =========================================================
+      // EVENTOS
+      // =========================================================
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        btn.addEventListener('click', () => navigateTo(btn.dataset.nav));
+      });
+
+      document.querySelectorAll('.physio-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.physioFilter = btn.dataset.physio;
+          renderAgenda();
+          lucide.createIcons();
+        });
+      });
+
+      ['form-physio', 'form-day', 'form-hour'].forEach((id) => {
+        document.getElementById(id).addEventListener('change', checkAppointmentConflict);
+      });
+
+      document.getElementById('appointment-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const patientId = Number(document.getElementById('form-patient').value);
+        const physioId = document.getElementById('form-physio').value;
+        const [type, priceStr] = document.getElementById('form-type').value.split('|');
+        const day = Number(document.getElementById('form-day').value);
+        const hour = Number(document.getElementById('form-hour').value);
+        const soap = document.getElementById('form-notes').value.trim();
+
+        const conflict = state.appointments.some(
+          (a) => a.physioId === physioId && a.day === day && a.hour === hour
+        );
+        if (conflict) {
+          showToast('El horario seleccionado ya está ocupado.');
+          return;
+        }
+
+        const newId = Math.max(...state.appointments.map((a) => a.id), 0) + 1;
+        state.appointments.push({
+          id: newId,
+          patientId,
+          physioId,
+          day,
+          hour,
+          type,
+          basePrice: Number(priceStr),
+          status: 'confirmada',
+          treatments: [],
+          soap,
+        });
+
+        document.getElementById('form-notes').value = '';
+        showToast(`Cita agendada para ${getPatient(patientId).name}`);
+        navigateTo('agenda');
+      });
+
+      document.getElementById('consulta-appointment-select').addEventListener('change', (e) => {
+        state.selectedAppointmentId = Number(e.target.value);
+        renderConsulta();
+        lucide.createIcons();
+      });
+
+      document.getElementById('btn-finish-consulta').addEventListener('click', () => {
+        const apt = state.appointments.find((a) => a.id === state.selectedAppointmentId);
+        if (!apt) return;
+        const patient = getPatient(apt.patientId);
+        const physio = PHYSIOS[apt.physioId];
+        const soap = document.getElementById('consulta-soap').value.trim() || 'Sesión completada sin novedades.';
+        apt.soap = soap;
+        apt.status = 'completada';
+
+        const appliedNames = apt.treatments.map((tid) => {
+          const t = TREATMENTS.find((x) => x.id === tid);
+          return t.extra ? `${t.name} (+$${t.price.toFixed(2)})` : t.name;
+        });
+
+        patient.history.unshift({
+          date: '08 Dic 2026',
+          physio: physio.name,
+          treatments: appliedNames.length ? appliedNames : [apt.type],
+          note: soap,
+        });
+
+        const total = apt.basePrice + getAppointmentExtrasTotal(apt);
+        if (total > 0) {
+          const extrasCount = apt.treatments.filter((tid) => TREATMENTS.find((t) => t.id === tid)?.extra).length;
+          patient.charges.unshift({
+            id: Date.now(),
+            date: '08 Dic 2026',
+            concept: extrasCount > 0 ? `${apt.type} + ${extrasCount} tratamiento(s) extra` : apt.type,
+            amount: total,
+            paid: false,
+            method: '—',
+          });
+        }
+
+        state.selectedPatientId = patient.id;
+        state.patientTab = 'pagos';
+        showToast(`Consulta finalizada. Cargo de $${total.toFixed(2)} enviado a Pagos.`);
+        navigateTo('pacientes');
+      });
+
+      document.getElementById('patient-search').addEventListener('input', () => {
+        renderPacientes();
+        lucide.createIcons();
+      });
+
+      document.querySelectorAll('.patient-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.patientTab = btn.dataset.tab;
+          renderPacientes();
+          lucide.createIcons();
+        });
+      });
+
+      // Inicializar
+      navigateTo('agenda');
+    </script>
+  </body>
+</html>

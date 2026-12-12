@@ -1,0 +1,462 @@
+<section hlmCard class="flex flex-col gap-4 p-4 sm:p-5">
+  <div>
+    <h2 class="text-base font-bold text-foreground">Registrar Cobro</h2>
+    <p class="text-xs text-muted-foreground">
+      Cobra sesiones, adelantos, tratamientos adicionales o abonos a presupuestos con pagos simples o mixtos.
+    </p>
+  </div>
+
+  <!-- Sesiones finalizadas hoy pendientes por cobrar -->
+  @if (pendingCompletedToday().length > 0) {
+    <div class="flex flex-col gap-2 rounded-xl border border-teal-200 bg-teal-50/70 p-3">
+      <div class="flex items-center gap-1.5 text-xs font-semibold text-teal-900">
+        <ng-icon name="lucideSparkles" class="h-3.5 w-3.5 text-teal-700" />
+        <span>Sesiones finalizadas hoy por cobrar ({{ pendingCompletedToday().length }})</span>
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        @for (item of pendingCompletedToday(); track item.evolution.id) {
+          <button
+            type="button"
+            (click)="selectPendingSession(item.evolution)"
+            class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors"
+            [class.border-primary]="selectedPatientId() === item.evolution.patientId"
+            [class.bg-primary]="selectedPatientId() === item.evolution.patientId"
+            [class.text-primary-foreground]="selectedPatientId() === item.evolution.patientId"
+            [class.border-teal-300]="selectedPatientId() !== item.evolution.patientId"
+            [class.bg-white]="selectedPatientId() !== item.evolution.patientId"
+            [class.text-teal-900]="selectedPatientId() !== item.evolution.patientId"
+          >
+            <span>{{ item.patientName }}</span>
+            <span class="opacity-75">· {{ item.therapistName.split(' ')[0] }}</span>
+          </button>
+        }
+      </div>
+    </div>
+  }
+
+  @if (autoFilledSessionInfo(); as info) {
+    <div class="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-900">
+      <p class="font-semibold">
+        Autocompletado desde la sesión de hoy ({{ info.therapistName }}):
+      </p>
+      <p class="mt-0.5 text-[11px] text-emerald-800">
+        1 sesión cargada
+        @if (info.extrasCount > 0) {
+          <span> + {{ info.extrasCount }} tratamiento(s) adicional(es) con costo extra</span>
+        }
+        @if (info.conventionalNames.length > 0) {
+          <span> · En sala: {{ info.conventionalNames.join(', ') }}</span>
+        }
+      </p>
+    </div>
+  }
+
+  <!-- Paciente y Fisioterapeuta -->
+  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div class="flex flex-col gap-1.5">
+      <label hlmLabel class="text-xs text-muted-foreground">Paciente</label>
+      <hlm-select
+        [value]="selectedPatientId()"
+        [itemToString]="patientItemToString"
+        (valueChange)="onPatientChange($event)"
+      >
+        <hlm-select-trigger class="min-h-11 w-full sm:min-h-10" aria-label="Seleccionar paciente">
+          <hlm-select-value placeholder="Seleccionar paciente" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          @for (p of patients(); track p.id) {
+            <hlm-select-item [value]="p.id">{{ p.fullName }} ({{ p.cedula }})</hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label hlmLabel class="text-xs text-muted-foreground">Fisioterapeuta que atiende</label>
+      <hlm-select
+        [value]="selectedTherapistId()"
+        [itemToString]="therapistItemToString"
+        (valueChange)="onTherapistChange($event)"
+      >
+        <hlm-select-trigger class="min-h-11 w-full sm:min-h-10" aria-label="Seleccionar fisioterapeuta">
+          <hlm-select-value placeholder="Seleccionar fisioterapeuta" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          @for (th of therapists(); track th.id) {
+            <hlm-select-item [value]="th.id">{{ th.fullName }}</hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
+    </div>
+  </div>
+
+  <!-- Modo de cobro -->
+  <div class="grid grid-cols-2 gap-1 rounded-xl border border-border bg-muted p-1">
+    <button
+      type="button"
+      (click)="chargeMode.set('sessions')"
+      class="min-h-10 rounded-lg px-2 text-xs font-semibold transition-all"
+      [class.bg-card]="chargeMode() === 'sessions'"
+      [class.text-foreground]="chargeMode() === 'sessions'"
+      [class.shadow-xs]="chargeMode() === 'sessions'"
+      [class.text-muted-foreground]="chargeMode() !== 'sessions'"
+    >
+      Sesiones / Extras
+    </button>
+    <button
+      type="button"
+      (click)="chargeMode.set('budget')"
+      class="min-h-10 rounded-lg px-2 text-xs font-semibold transition-all"
+      [class.bg-card]="chargeMode() === 'budget'"
+      [class.text-foreground]="chargeMode() === 'budget'"
+      [class.shadow-xs]="chargeMode() === 'budget'"
+      [class.text-muted-foreground]="chargeMode() !== 'budget'"
+    >
+      Presupuesto (Total/Abono)
+    </button>
+  </div>
+
+  @if (chargeMode() === 'sessions') {
+    <!-- Sesiones convencionales / adelanto -->
+    <div class="flex flex-col gap-2.5 rounded-xl border border-border bg-muted/20 p-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-semibold text-foreground">Sesiones de fisioterapia (adelanto o día)</span>
+        <div class="flex flex-wrap gap-1">
+          @for (n of quickSessionCounts; track n) {
+            <button
+              type="button"
+              (click)="sessionsCount.set(n)"
+              class="min-h-8 rounded-md border px-2 text-xs font-semibold transition-colors"
+              [class.border-primary]="sessionsCount() === n"
+              [class.bg-primary]="sessionsCount() === n"
+              [class.text-primary-foreground]="sessionsCount() === n"
+              [class.border-border]="sessionsCount() !== n"
+              [class.bg-background]="sessionsCount() !== n"
+            >
+              {{ n }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div class="flex flex-col gap-1">
+          <label hlmLabel for="cashier-sessions-qty" class="text-[11px] text-muted-foreground">
+            Cantidad de sesiones
+          </label>
+          <input
+            hlmInput
+            id="cashier-sessions-qty"
+            type="number"
+            min="0"
+            class="min-h-10 text-sm font-semibold"
+            [value]="sessionsCount()"
+            (input)="onSessionsCountInput($event)"
+          />
+        </div>
+        <div class="flex flex-col gap-1">
+          <label hlmLabel for="cashier-session-price" class="text-[11px] text-muted-foreground">
+            Precio c/u (USD)
+          </label>
+          <input
+            hlmInput
+            id="cashier-session-price"
+            type="number"
+            min="0"
+            step="0.01"
+            class="min-h-10 text-sm font-semibold"
+            [value]="sessionUnitPriceUsd()"
+            (input)="onSessionPriceInput($event)"
+          />
+        </div>
+      </div>
+    </div>
+
+    <!-- Tratamientos adicionales (Plus) -->
+    <div class="flex flex-col gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-semibold text-foreground">Tratamientos adicionales (costo extra)</span>
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          size="sm"
+          class="min-h-8 gap-1 text-xs"
+          (click)="addBlankExtra()"
+        >
+          <ng-icon name="lucidePlus" class="h-3.5 w-3.5" />
+          <span>Otro</span>
+        </button>
+      </div>
+
+      <div class="flex flex-wrap gap-1.5">
+        @for (preset of extraPresets; track preset.label) {
+          <button
+            hlmBtn
+            type="button"
+            variant="secondary"
+            size="sm"
+            class="min-h-9 gap-1 text-xs"
+            (click)="addExtraPreset(preset)"
+          >
+            <ng-icon name="lucidePlus" class="h-3 w-3" />
+            <span>{{ preset.label }}</span>
+          </button>
+        }
+      </div>
+
+      @for (ex of extraItems(); track ex.id) {
+        <div class="grid grid-cols-12 items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50/40 p-2">
+          <input
+            hlmInput
+            type="text"
+            class="col-span-6 min-h-9 text-xs"
+            [value]="ex.description"
+            (input)="onExtraDesc(ex.id, $event)"
+            aria-label="Descripción tratamiento adicional"
+          />
+          <input
+            hlmInput
+            type="number"
+            min="1"
+            class="col-span-2 min-h-9 text-xs"
+            [value]="ex.quantity"
+            (input)="onExtraQty(ex.id, $event)"
+            aria-label="Cantidad"
+          />
+          <input
+            hlmInput
+            type="number"
+            min="0"
+            step="0.01"
+            class="col-span-3 min-h-9 text-xs"
+            [value]="ex.unitPriceUsd"
+            (input)="onExtraPrice(ex.id, $event)"
+            aria-label="Precio USD"
+          />
+          <button
+            hlmBtn
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            class="col-span-1 min-h-9 min-w-8 text-destructive"
+            aria-label="Quitar tratamiento"
+            (click)="removeExtra(ex.id)"
+          >
+            <ng-icon name="lucideTrash2" class="h-3.5 w-3.5" />
+          </button>
+        </div>
+      }
+    </div>
+  } @else {
+    <!-- Pago completo o abono de presupuesto -->
+    <div class="flex flex-col gap-3 rounded-xl border border-border bg-muted/20 p-3">
+      @if (budgets().length === 0) {
+        <p class="text-xs text-muted-foreground">
+          No hay presupuestos guardados todavía. Crea uno en la sección Presupuestos.
+        </p>
+      } @else {
+        <div class="flex flex-col gap-1.5">
+          <label hlmLabel class="text-xs text-muted-foreground">Presupuesto del paciente</label>
+          <hlm-select
+            [value]="selectedBudgetId()"
+            [itemToString]="budgetItemToString"
+            (valueChange)="onBudgetChange($event)"
+          >
+            <hlm-select-trigger class="min-h-11 w-full sm:min-h-10" aria-label="Seleccionar presupuesto">
+              <hlm-select-value placeholder="Seleccionar presupuesto" />
+            </hlm-select-trigger>
+            <hlm-select-content *hlmSelectPortal>
+              @for (b of patientBudgets(); track b.id) {
+                <hlm-select-item [value]="b.id">
+                  {{ b.budgetCode }} · {{ b.patientName }} (${{ b.totalUsd | number: '1.2-2' }})
+                </hlm-select-item>
+              }
+            </hlm-select-content>
+          </hlm-select>
+        </div>
+
+        @if (selectedBudget(); as b) {
+          <div class="grid grid-cols-3 gap-2 rounded-lg border border-border bg-background p-2.5 text-center text-xs">
+            <div>
+              <p class="text-[10px] text-muted-foreground">Total</p>
+              <p class="font-bold text-foreground tabular-nums">${{ b.totalUsd | number: '1.2-2' }}</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-muted-foreground">Abonado</p>
+              <p class="font-bold text-emerald-700 tabular-nums">${{ selectedBudgetPaidUsd() | number: '1.2-2' }}</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-muted-foreground">Pendiente</p>
+              <p class="font-bold text-primary tabular-nums">${{ selectedBudgetRemainingUsd() | number: '1.2-2' }}</p>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label hlmLabel for="cashier-budget-pay" class="text-xs text-muted-foreground">
+              Monto a pagar ahora (USD) — editable para abono parcial
+            </label>
+            <input
+              hlmInput
+              id="cashier-budget-pay"
+              type="number"
+              min="0.01"
+              step="0.01"
+              class="min-h-11 text-base font-bold text-primary sm:min-h-10"
+              [value]="budgetPayAmountUsd()"
+              (input)="onBudgetPayInput($event)"
+            />
+          </div>
+        }
+      }
+    </div>
+  }
+
+  <!-- Total a cobrar -->
+  <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3">
+    <div>
+      <p class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Total Ref. USD</p>
+      <p class="text-xl font-extrabold text-primary tabular-nums">${{ totalChargeUsd() | number: '1.2-2' }}</p>
+    </div>
+    <div class="text-right">
+      <p class="text-[11px] text-muted-foreground">Al cambio BCV ({{ bcvRate() | number: '1.2-2' }})</p>
+      <p class="text-base font-bold text-foreground tabular-nums">Bs {{ totalChargeBs() | number: '1.2-2' }}</p>
+    </div>
+  </div>
+
+  <!-- Métodos de pago (Simple o Mixto) -->
+  <div class="flex flex-col gap-2.5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <span class="text-xs font-semibold text-foreground">
+        Método(s) de Pago
+      </span>
+      <button
+        hlmBtn
+        type="button"
+        variant="outline"
+        size="sm"
+        class="min-h-9 gap-1 text-xs"
+        (click)="addPaymentSplit()"
+      >
+        <ng-icon name="lucideSplit" class="h-3.5 w-3.5" />
+        <span>+ Pago mixto</span>
+      </button>
+    </div>
+
+    @for (sp of splits(); track sp.id) {
+      @let cfg = getMethodConfig(sp.methodId);
+      <div class="flex flex-col gap-2 rounded-xl border border-border bg-background p-3">
+        <div class="flex items-center justify-between gap-2">
+          <hlm-select
+            class="flex-1"
+            [value]="sp.methodId"
+            [itemToString]="methodItemToString"
+            (valueChange)="onSplitMethodChange(sp.id, $event)"
+          >
+            <hlm-select-trigger class="min-h-10 w-full" aria-label="Método de pago">
+              <hlm-select-value />
+            </hlm-select-trigger>
+            <hlm-select-content *hlmSelectPortal>
+              @for (m of paymentMethods(); track m.id) {
+                <hlm-select-item [value]="m.id">{{ m.name }} ({{ m.currency }})</hlm-select-item>
+              }
+            </hlm-select-content>
+          </hlm-select>
+
+          @if (splits().length > 1) {
+            <button
+              hlmBtn
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              class="min-h-10 min-w-10 text-destructive"
+              aria-label="Quitar método de pago"
+              (click)="removeSplit(sp.id)"
+            >
+              <ng-icon name="lucideTrash2" class="h-4 w-4" />
+            </button>
+          }
+        </div>
+
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div class="flex flex-col gap-1">
+            <label hlmLabel class="text-[11px] text-muted-foreground">
+              Monto (USD) → Bs {{ (sp.amountUsd * bcvRate()) | number: '1.2-2' }}
+            </label>
+            <input
+              hlmInput
+              type="number"
+              min="0.01"
+              step="0.01"
+              class="min-h-10 text-sm font-semibold"
+              [value]="sp.amountUsd"
+              (input)="onSplitAmountInput(sp.id, $event)"
+              aria-label="Monto en USD para este método"
+            />
+          </div>
+
+          @if (cfg.requiresReference) {
+            <div class="flex flex-col gap-1">
+              <label hlmLabel class="text-[11px] text-muted-foreground">
+                Referencia ({{ cfg.name }})
+              </label>
+              <input
+                hlmInput
+                type="text"
+                class="min-h-10 text-sm"
+                [value]="sp.reference"
+                (input)="onSplitRefInput(sp.id, $event)"
+                placeholder="Ej. 042189"
+                aria-label="Número de referencia"
+              />
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    @if (splits().length > 1) {
+      <div
+        class="flex items-center justify-between rounded-lg border px-3 py-2 text-xs font-medium"
+        [class.border-emerald-200]="isSplitBalanced()"
+        [class.bg-emerald-50]="isSplitBalanced()"
+        [class.text-emerald-800]="isSplitBalanced()"
+        [class.border-amber-300]="!isSplitBalanced()"
+        [class.bg-amber-50]="!isSplitBalanced()"
+        [class.text-amber-900]="!isSplitBalanced()"
+      >
+        <span>Asignado: ${{ splitsAssignedUsd() | number: '1.2-2' }} / ${{ totalChargeUsd() | number: '1.2-2' }}</span>
+        @if (!isSplitBalanced()) {
+          <span>
+            {{ splitDifferenceUsd() > 0 ? 'Faltan $' + (splitDifferenceUsd() | number: '1.2-2') : 'Excede por $' + ((-splitDifferenceUsd()) | number: '1.2-2') }}
+          </span>
+        } @else {
+          <span>Cuadrado</span>
+        }
+      </div>
+    }
+  </div>
+
+  @if (formError(); as err) {
+    <div role="alert" class="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-xs font-medium text-destructive">
+      <ng-icon name="lucideAlertCircle" class="h-4 w-4 shrink-0" />
+      <span>{{ err }}</span>
+    </div>
+  }
+
+  <button
+    hlmBtn
+    type="button"
+    class="min-h-12 w-full gap-2 text-sm font-semibold"
+    [disabled]="isSubmitting() || !isSplitBalanced() || totalChargeUsd() <= 0"
+    (click)="submit()"
+  >
+    @if (isSubmitting()) {
+      <hlm-spinner class="size-4" />
+      <span>Registrando cobro...</span>
+    } @else {
+      <ng-icon name="lucideCheckCircle2" class="h-4 w-4" />
+      <span>Registrar Cobro (${{ totalChargeUsd() | number: '1.2-2' }} / Bs {{ totalChargeBs() | number: '1.2-2' }})</span>
+    }
+  </button>
+</section>

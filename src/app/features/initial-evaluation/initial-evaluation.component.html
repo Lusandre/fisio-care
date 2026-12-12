@@ -1,21 +1,19 @@
-<div class="mx-auto max-w-6xl space-y-5 pb-24 md:pb-8">
+<div class="mx-auto flex max-w-6xl flex-col gap-5 pb-24 md:pb-8">
   <!-- Header -->
-  <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-    <div>
-      <h1 class="text-2xl font-bold tracking-tight text-slate-900">
-        @if (initialRecord(); as rec) {
+  <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-1">
+      <h1 class="text-foreground text-2xl font-bold tracking-tight">
+        @if (isEditMode() && initialRecord(); as rec) {
           Editar Historia Clínica · {{ rec.historyNumber }}
         } @else {
           Nueva Historia Clínica
         }
       </h1>
-      <p class="text-sm text-slate-500">Evaluación inicial fisioterapéutica en 5 pasos</p>
+      <p class="text-muted-foreground text-sm">Evaluación inicial fisioterapéutica en 5 pasos</p>
       @if (lastDraftSavedAt(); as savedTime) {
-        <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
-          <span
-            class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 border border-emerald-200"
-          >
-            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
+        <div class="flex flex-wrap items-center gap-2 pt-0.5 text-xs">
+          <span hlmBadge variant="secondary" class="gap-1.5">
+            <span class="bg-primary size-1.5 rounded-full" aria-hidden="true"></span>
             @if (draftRestored()) {
               Borrador restaurado ({{ savedTime }})
             } @else {
@@ -25,7 +23,7 @@
           <button
             type="button"
             (click)="discardDraft()"
-            class="font-semibold text-slate-500 underline decoration-slate-300 underline-offset-2 hover:text-rose-700 hover:decoration-rose-300"
+            class="text-muted-foreground hover:text-destructive font-semibold underline underline-offset-2 transition-colors"
           >
             Descartar borrador
           </button>
@@ -33,37 +31,31 @@
       }
     </div>
 
-    <div class="flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        (click)="loadMockPatient()"
-        class="min-h-11 rounded-xl border border-teal-200 bg-teal-50 px-3.5 py-2 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-teal-100"
-      >
-        Autorellenar (Prueba)
-      </button>
-      <button
-        type="button"
-        (click)="cancelled.emit()"
-        class="min-h-11 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-      >
-        ← Volver al listado
-      </button>
-    </div>
-  </div>
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      size="sm"
+      class="min-h-11 shrink-0 gap-1.5 sm:min-h-9"
+      (click)="cancelled.emit()"
+    >
+      <ng-icon name="lucideArrowLeft" size="15" aria-hidden="true" />
+      Volver al listado
+    </button>
+  </header>
 
-  <!-- Resumen persistente en Desktop (> 1024px) -->
+  <!-- Resumen persistente en Desktop -->
   @if (step1Values().fullName) {
     <div
-      class="hidden rounded-2xl border border-teal-200 bg-teal-50/50 px-5 py-3 lg:flex lg:items-center lg:justify-between"
+      class="border-primary/25 bg-primary/5 hidden rounded-xl border px-5 py-3 lg:flex lg:items-center lg:justify-between"
     >
-      <div class="flex flex-wrap items-center gap-4 text-xs text-slate-700">
-        <span class="font-bold text-[#0F766E]">{{ step1Form.controls.historyNumber.value }}</span>
+      <div class="text-foreground flex flex-wrap items-center gap-4 text-xs">
+        <span class="text-primary font-bold">{{ step1Form.controls.historyNumber.value }}</span>
         <span><strong>Paciente:</strong> {{ step1Values().fullName }}</span>
         @if (step1Values().cedulaNumber) {
-          <span
-            ><strong>C.I.:</strong> {{ step1Values().cedulaPrefix
-            }}{{ step1Values().cedulaNumber }}</span
-          >
+          <span>
+            <strong>C.I.:</strong> {{ step1Values().cedulaPrefix }}{{ step1Values().cedulaNumber }}
+          </span>
         }
         @if (computedAge() > 0) {
           <span><strong>Edad:</strong> {{ computedAge() }} años</span>
@@ -72,22 +64,22 @@
           <span><strong>Tel:</strong> {{ step1Values().mobilePhone }}</span>
         }
       </div>
-      <span class="text-xs font-semibold text-[#0F766E]"> Paso {{ currentStep() }} de 5 </span>
+      <span class="text-primary text-xs font-semibold">Paso {{ currentStep() }} de 5</span>
     </div>
   }
 
   <!-- Stepper Bar -->
   <nav
     aria-label="Progreso de evaluación"
-    class="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs"
+    class="border-border bg-card rounded-2xl border p-3 shadow-xs"
   >
     <div class="flex items-center justify-between md:hidden">
-      <span class="text-xs font-bold text-[#0F766E]">Paso {{ currentStep() }} de 5</span>
-      <span class="text-xs font-semibold text-slate-700">{{ stepTitles[currentStep() - 1] }}</span>
+      <span class="text-primary text-xs font-bold">Paso {{ currentStep() }} de 5</span>
+      <span class="text-foreground text-xs font-semibold">{{ stepTitles[currentStep() - 1] }}</span>
     </div>
-    <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 md:hidden">
+    <div class="bg-muted mt-2 h-1.5 w-full overflow-hidden rounded-full md:hidden">
       <div
-        class="h-full rounded-full bg-[#0F766E] transition-all duration-200"
+        class="bg-primary h-full rounded-full transition-all duration-200"
         [style.width.%]="(currentStep() / 5) * 100"
       ></div>
     </div>
@@ -95,30 +87,40 @@
     <ol class="hidden grid-cols-5 gap-2 md:grid">
       @for (title of stepTitles; track $index) {
         @let stepNum = $index + 1;
+        @let isCurrent = currentStep() === stepNum;
+        @let isCompleted = isStepValid(stepNum) && stepNum !== currentStep();
+        @let canJump = canNavigateDirectlyTo(stepNum);
         <li>
           <button
             type="button"
             (click)="goToStep(stepNum)"
+            [attr.aria-current]="isCurrent ? 'step' : null"
             [class]="
-              currentStep() === stepNum
-                ? 'border-[#0F766E] bg-teal-50 text-[#0F766E]'
-                : currentStep() > stepNum
-                  ? 'border-emerald-200 bg-emerald-50/60 text-emerald-800'
-                  : 'border-slate-200 bg-white text-slate-500'
+              isCurrent
+                ? 'border-primary bg-primary/10 text-primary'
+                : isCompleted
+                  ? 'border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-50'
+                  : canJump
+                    ? 'border-border bg-card text-foreground hover:bg-muted/60'
+                    : 'border-border bg-card text-muted-foreground opacity-75'
             "
-            class="flex min-h-11 w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors"
+            class="focus-visible:outline-primary flex min-h-11 w-full items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             <span
               [class]="
-                currentStep() === stepNum
-                  ? 'bg-[#0F766E] text-white'
-                  : currentStep() > stepNum
+                isCurrent
+                  ? 'bg-primary text-primary-foreground'
+                  : isCompleted
                     ? 'bg-emerald-600 text-white'
-                    : 'bg-slate-200 text-slate-600'
+                    : 'bg-muted text-muted-foreground'
               "
               class="flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
             >
-              {{ stepNum }}
+              @if (isCompleted) {
+                <ng-icon name="lucideCheck" size="13" aria-hidden="true" />
+              } @else {
+                {{ stepNum }}
+              }
             </span>
             <span class="truncate">{{ title }}</span>
           </button>
@@ -127,1150 +129,99 @@
     </ol>
   </nav>
 
-  <!-- PASO 1: Filiación y Datos Personales -->
-  @if (currentStep() === 1) {
-    <section
-      [formGroup]="step1Form"
-      class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-5"
-    >
-      <h2 class="text-lg font-bold text-slate-900">1. Filiación y Datos Personales</h2>
-
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div>
-          <label
-            for="ev-hist"
-            class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
-          >
-            N° Historia
-          </label>
-          <input
-            id="ev-hist"
-            type="text"
-            formControlName="historyNumber"
-            readonly
-            class="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700"
-          />
-        </div>
-
-        <div>
-          <label
-            for="ev-adm"
-            class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
-          >
-            Fecha de Ingreso *
-          </label>
-          <input
-            id="ev-adm"
-            type="date"
-            formControlName="admissionDate"
-            class="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0F766E] focus:outline-none"
-          />
-          @if (showError(step1Form.controls.admissionDate)) {
-            <p class="mt-1 text-xs font-medium text-rose-700">
-              Fecha requerida (no puede ser futura).
-            </p>
-          }
-        </div>
-
-        <div>
-          <label
-            for="ev-name"
-            class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
-          >
-            Nombres y Apellidos *
-          </label>
-          <input
-            id="ev-name"
-            type="text"
-            formControlName="fullName"
-            placeholder="Ej. María Alejandra Pérez"
-            class="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0F766E] focus:outline-none"
-          />
-          @if (showError(step1Form.controls.fullName)) {
-            <p class="mt-1 text-xs font-medium text-rose-700">
-              Requerido (mínimo 3 letras, solo letras y espacios).
-            </p>
-          }
-        </div>
-
-        <!-- Cédula -->
-        <div>
-          <label
-            for="ev-ci"
-            class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
-          >
-            Cédula de Identidad *
-          </label>
-          <div class="flex gap-2">
-            <select
-              formControlName="cedulaPrefix"
-              aria-label="Prefijo de cédula"
-              class="min-h-11 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-sm font-semibold focus:border-[#0F766E] focus:outline-none"
-            >
-              <option value="V-">V-</option>
-              <option value="E-">E-</option>
-            </select>
-            <input
-              id="ev-ci"
-              type="text"
-              inputmode="numeric"
-              formControlName="cedulaNumber"
-              (input)="onCedulaInput()"
-              placeholder="27.450.123"
-              class="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0F766E] focus:outline-none"
-            />
-          </div>
-          @if (showError(step1Form.controls.cedulaNumber)) {
-            <p class="mt-1 text-xs font-medium text-rose-700">
-              Ingresa entre 6 y 9 dígitos numéricos.
-            </p>
-          }
-        </div>
-
-        <!-- Fecha Nacimiento + Edad -->
-        <div hlmField class="gap-1">
-          <label
-            hlmFieldLabel
-            for="ev-birth"
-            class="text-xs font-semibold uppercase tracking-wide text-slate-600"
-          >
-            Fecha de Nacimiento *
-          </label>
-          <div class="flex items-center gap-2">
-            <app-date-input-es
-              class="flex-1"
-              inputId="ev-birth"
-              formControlName="birthDate"
-              [max]="todayIso"
-              placeholder="DD/MM/AAAA"
-            />
-            <span
-              class="shrink-0 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2.5 text-xs font-bold text-[#0F766E]"
-            >
-              {{ computedAge() }} años
-            </span>
-          </div>
-          @if (showError(step1Form.controls.birthDate)) {
-            <hlm-field-error class="text-xs">
-              Ingresa una fecha válida en formato DD/MM/AAAA (no futura).
-            </hlm-field-error>
-          }
-        </div>
-
-        <!-- Mano Dominante -->
-        <div>
-          <span class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Mano Dominante *
-          </span>
-          <div class="grid grid-cols-3 gap-1.5">
-            @for (hand of dominantHands; track hand) {
-              <button
-                type="button"
-                (click)="step1Form.controls.dominantHand.setValue(hand)"
-                [class]="
-                  step1Form.controls.dominantHand.value === hand
-                    ? 'border-[#0F766E] bg-[#0F766E] text-white'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                "
-                class="min-h-11 rounded-xl border px-2 py-2 text-xs font-semibold transition-colors"
-              >
-                {{ hand }}
-              </button>
-            }
-          </div>
-        </div>
-
-        <div>
-          <label
-            for="ev-occ"
-            class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
-          >
-            Profesión / Oficio *
-          </label>
-          <input
-            id="ev-occ"
-            type="text"
-            formControlName="occupation"
-            placeholder="Ej. Ingeniero / Docente"
-            class="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0F766E] focus:outline-none"
-          />
-          @if (showError(step1Form.controls.occupation)) {
-            <p class="mt-1 text-xs font-medium text-rose-700">Requerido (mínimo 2 caracteres).</p>
-          }
-        </div>
-
-        <div hlmField class="gap-1">
-          <label
-            hlmFieldLabel
-            for="ev-mobile"
-            class="text-xs font-semibold uppercase tracking-wide text-slate-600"
-          >
-            Teléfono Celular *
-          </label>
-          <app-phone-number-picker inputId="ev-mobile" formControlName="mobilePhone" />
-          @if (showError(step1Form.controls.mobilePhone)) {
-            <hlm-field-error class="text-xs">
-              @if (step1Form.controls.mobilePhone.hasError('invalidIntlPhone')) {
-                Ingresa un número de teléfono internacional válido (solo dígitos, entre 7 y 15 en
-                total).
-              } @else {
-                Ingresa un teléfono válido (en +58 operadoras 0412/0414/0416/0422/0424/0426 o código
-                de área 02xx).
-              }
-            </hlm-field-error>
-          }
-        </div>
-
-        <div>
-          <label
-            for="ev-home-phone"
-            class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
-          >
-            Teléfono Habitación (Opcional)
-          </label>
-          <input
-            id="ev-home-phone"
-            type="tel"
-            formControlName="homePhone"
-            placeholder="0212-5551234"
-            class="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0F766E] focus:outline-none"
-          />
-          @if (showError(step1Form.controls.homePhone)) {
-            <p class="mt-1 text-xs font-medium text-rose-700">Formato nacional 02XX-XXXXXXX.</p>
-          }
-        </div>
-
-        <div class="sm:col-span-2">
-          <label
-            for="ev-addr"
-            class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
-          >
-            Dirección de Habitación *
-          </label>
-          <input
-            id="ev-addr"
-            type="text"
-            formControlName="address"
-            placeholder="Urb. / Sector, Calle, Municipio"
-            class="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0F766E] focus:outline-none"
-          />
-          @if (showError(step1Form.controls.address)) {
-            <p class="mt-1 text-xs font-medium text-rose-700">Requerida (mínimo 5 caracteres).</p>
-          }
-        </div>
-
-        <div>
-          <label
-            for="ev-email"
-            class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
-          >
-            E-mail (Opcional)
-          </label>
-          <input
-            id="ev-email"
-            type="email"
-            formControlName="email"
-            placeholder="correo@ejemplo.com"
-            class="min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0F766E] focus:outline-none"
-          />
-          @if (showError(step1Form.controls.email)) {
-            <p class="mt-1 text-xs font-medium text-rose-700">
-              Ingresa un correo electrónico válido.
-            </p>
-          }
-        </div>
-
-        <div hlmField class="gap-1.5 sm:col-span-2 lg:col-span-3">
-          <label
-            hlmFieldLabel
-            for="ev-ref"
-            class="text-xs font-semibold uppercase tracking-wide text-slate-600"
-          >
-            Referido por (Opcional)
-          </label>
-          <app-referral-combobox inputId="ev-ref" formControlName="referredBy" />
-        </div>
-      </div>
-    </section>
+  <!-- Pasos modulares -->
+  @switch (currentStep()) {
+    @case (1) {
+      <app-step-filiation
+        [form]="step1Form"
+        [attempted]="step1Attempted()"
+        [todayIso]="todayIso"
+        [computedAge]="computedAge()"
+        [isEditMode]="isEditMode()"
+        (prefillPatient)="onPrefillFromPatient($event)"
+      />
+    }
+    @case (2) {
+      <app-step-subjective
+        [form]="step2Form"
+        [attempted]="step2Attempted()"
+        [requiresPersonalHistoryDetail]="requiresPersonalHistoryDetail()"
+        [hidePersonalHistoryNotes]="hidePersonalHistoryNotes()"
+        [hidePharmacologicalNotes]="hidePharmacologicalNotes()"
+      />
+    }
+    @case (3) {
+      <app-step-body-pain
+        [form]="step3Form"
+        [attempted]="step3Attempted()"
+      />
+    }
+    @case (4) {
+      <app-step-physical-exam
+        [form]="step4Form"
+        [zonePresets]="zonePresets()"
+        [activeTestBattery]="activeTestBattery()"
+        [shoulderTestResults]="shoulderTestResults()"
+        [hideParaclinicalNotes]="hideParaclinicalNotes()"
+        [hideGaitPostureNotes]="hideGaitPostureNotes()"
+        [hidePalpationNotes]="hidePalpationNotes()"
+        [hideNeurologicalNotes]="hideNeurologicalNotes()"
+        (autocompleteNormal)="autocompleteNormalFindings()"
+        (amaConservedChange)="setAmaConserved($event)"
+        (applyPresets)="applyZonePresets($event)"
+        (addAmaRow)="addAmaRow()"
+        (removeAmaRow)="removeAmaRow($event)"
+        (selectBattery)="selectTestBattery($event)"
+        (toggleShoulderTest)="onToggleShoulderTest($event)"
+        (addSpecialTestRow)="addSpecialTestRow()"
+        (removeSpecialTestRow)="removeSpecialTestRow($event)"
+      />
+    }
+    @case (5) {
+      <app-step-diagnosis-plan
+        [form]="step5Form"
+        [attempted]="step5Attempted()"
+        [affectedZones]="step3Form.controls.affectedZones.value"
+      />
+    }
   }
 
-  <!-- PASO 2: Subjetivo -->
-  @if (currentStep() === 2) {
-    <section
-      [formGroup]="step2Form"
-      class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-5"
-    >
-      <h2 class="text-lg font-bold text-slate-900">2. Subjetivo (Motivo y Anamnesis)</h2>
-
-      <div hlmField class="gap-1.5">
-        <label
-          hlmFieldLabel
-          for="ev-dx"
-          class="text-xs font-semibold uppercase tracking-wide text-slate-600"
-        >
-          DX Médico / Motivo de Consulta *
-        </label>
-        <app-diagnosis-selector
-          inputId="ev-dx"
-          formControlName="medicalDiagnosis"
-          [options]="catalogService.diagnoses()"
-          (optionAdded)="catalogService.addDiagnosis($event)"
-        />
-        @if (showError(step2Form.controls.medicalDiagnosis)) {
-          <hlm-field-error class="text-xs"> Requerido (mínimo 5 caracteres). </hlm-field-error>
-        }
-      </div>
-
-      <!-- Antecedentes -->
-      <div hlmField class="gap-2">
-        <span hlmFieldLabel class="text-xs font-semibold uppercase tracking-wide text-slate-600">
-          Antecedentes Personales / Familiares / Tratamientos Previos
-        </span>
-        <app-hybrid-tag-selector
-          formControlName="personalHistoryTags"
-          [frequentOptions]="catalogService.personalHistoryFrequent()"
-          [catalogOptions]="catalogService.personalHistoryCatalog()"
-          noneOption="Niega"
-          placeholder="Buscar o agregar antecedente..."
-        />
-        @if (!hidePersonalHistoryNotes()) {
-          <textarea
-            hlmTextarea
-            rows="2"
-            formControlName="personalHistoryNotes"
-            [placeholder]="
-              requiresPersonalHistoryDetail()
-                ? 'Obligatorio: especifica alergias, cirugías o implantes marcados...'
-                : 'Detalle adicional de antecedentes (opcional)...'
-            "
-            class="min-h-20 w-full rounded-xl border-slate-300 bg-white px-3 py-2 text-sm focus-visible:border-[#0F766E] focus-visible:ring-[#0F766E]/20"
-          ></textarea>
-          @if (showError(step2Form.controls.personalHistoryNotes)) {
-            <hlm-field-error class="text-xs">
-              Debes especificar los detalles para Alergias, Cirugías previas o Marcapasos /
-              Implantes.
-            </hlm-field-error>
-          }
-        }
-      </div>
-
-      <!-- Tratamiento Farmacológico -->
-      <div hlmField class="gap-2">
-        <span hlmFieldLabel class="text-xs font-semibold uppercase tracking-wide text-slate-600">
-          Tratamiento Farmacológico Actual
-        </span>
-        <app-hybrid-tag-selector
-          formControlName="pharmacologicalTags"
-          [frequentOptions]="catalogService.pharmacologicalFrequent()"
-          [catalogOptions]="catalogService.pharmacologicalCatalog()"
-          noneOption="Niega"
-          placeholder="Buscar o agregar medicamento..."
-        />
-        @if (!hidePharmacologicalNotes()) {
-          <input
-            hlmInput
-            type="text"
-            formControlName="pharmacologicalNotes"
-            placeholder="Dosis, frecuencia o nombre comercial (opcional)"
-            aria-label="Detalle farmacológico"
-            class="min-h-11 w-full rounded-xl border-slate-300 bg-white px-3 py-2 text-sm focus-visible:border-[#0F766E] focus-visible:ring-[#0F766E]/20"
-          />
-        }
-      </div>
-
-      <!-- Anamnesis -->
-      <div hlmField class="gap-1.5">
-        <label
-          hlmFieldLabel
-          for="ev-anam"
-          class="text-xs font-semibold uppercase tracking-wide text-slate-600"
-        >
-          Anamnesis *
-        </label>
-        <textarea
-          hlmTextarea
-          id="ev-anam"
-          rows="4"
-          formControlName="anamnesis"
-          placeholder="Describe cómo inició la molestia, mecanismo de lesión, tiempo de evolución y tratamientos previos..."
-          class="min-h-28 w-full rounded-xl border-slate-300 bg-white px-3 py-2 text-sm focus-visible:border-[#0F766E] focus-visible:ring-[#0F766E]/20"
-        ></textarea>
-        @if (showError(step2Form.controls.anamnesis)) {
-          <hlm-field-error class="text-xs"> Requerida (mínimo 15 caracteres). </hlm-field-error>
-        }
-      </div>
-    </section>
-  }
-
-  <!-- PASO 3: Mapa Corporal y Semiología del Dolor -->
-  @if (currentStep() === 3) {
-    <div class="grid grid-cols-1 gap-6 md:grid-cols-12 md:items-start">
-      <!-- Izquierda (Tablet/Desktop): Silueta SVG fija -->
-      <div class="md:sticky md:top-4 md:col-span-5">
-        <app-body-map-svg
-          [selectedZones]="step3Form.controls.affectedZones.value"
-          (toggleZone)="toggleAffectedZone($event)"
-        />
-      </div>
-
-      <!-- Derecha: Semiología del Dolor -->
-      <section
-        [formGroup]="step3Form"
-        class="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs md:col-span-7"
-      >
-        <h2 class="text-lg font-bold text-slate-900">3. Semiología del Dolor</h2>
-
-        <!-- EVA 0-10 -->
-        <div hlmField class="gap-2">
-          <div class="flex items-center justify-between">
-            <span hlmFieldLabel class="text-xs font-bold uppercase tracking-wide text-slate-600">
-              Intensidad (Escala EVA 0–10) *
-            </span>
-            @if (step3Form.controls.evaIntensity.value !== null) {
-              <span class="text-xs font-bold text-slate-900">
-                Seleccionado: {{ step3Form.controls.evaIntensity.value }} / 10
-              </span>
-            }
-          </div>
-          <div class="grid grid-cols-6 gap-1.5 sm:grid-cols-11">
-            @for (n of evaScale; track n) {
-              <button
-                type="button"
-                (click)="setEvaIntensity(n)"
-                [class]="evaButtonClass(n, step3Form.controls.evaIntensity.value === n)"
-                class="min-h-11 rounded-xl border text-sm font-bold transition-all"
-              >
-                {{ n }}
-              </button>
-            }
-          </div>
-          @if (showError(step3Form.controls.evaIntensity)) {
-            <hlm-field-error class="text-xs">
-              Selecciona un valor en la escala EVA (0–10).
-            </hlm-field-error>
-          }
-        </div>
-
-        <!-- Profundidad y Fase -->
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div hlmField class="gap-1.5">
-            <span
-              hlmFieldLabel
-              class="text-xs font-semibold uppercase tracking-wide text-slate-600"
-            >
-              Profundidad
-            </span>
-            <div class="grid grid-cols-2 gap-1.5">
-              @for (d of ['Superficial', 'Profundo']; track d) {
-                <button
-                  type="button"
-                  (click)="togglePainDepth($any(d))"
-                  [class]="chipClass(step3Form.controls.painDepth.value === d)"
-                  class="min-h-11 rounded-xl border px-3 py-2 text-xs font-semibold"
-                >
-                  {{ d }}
-                </button>
-              }
-            </div>
-          </div>
-
-          <div hlmField class="gap-1.5">
-            <span
-              hlmFieldLabel
-              class="text-xs font-semibold uppercase tracking-wide text-slate-600"
-            >
-              Fase del Dolor
-            </span>
-            <div class="grid grid-cols-2 gap-1.5">
-              @for (ph of ['Aguda', 'Crónica']; track ph) {
-                <button
-                  type="button"
-                  (click)="togglePainPhase($any(ph))"
-                  [class]="chipClass(step3Form.controls.painPhase.value === ph)"
-                  class="min-h-11 rounded-xl border px-3 py-2 text-xs font-semibold"
-                >
-                  {{ ph }}
-                </button>
-              }
-            </div>
-          </div>
-        </div>
-
-        <!-- Tipo de Dolor -->
-        <div hlmField class="gap-1.5">
-          <span hlmFieldLabel class="text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Tipo de Dolor
-          </span>
-          <div class="flex flex-wrap gap-1.5">
-            @for (t of painTypeChips; track t) {
-              <button
-                type="button"
-                (click)="toggleArrayControlChip(step3Form.controls.painTypes, t)"
-                [class]="chipClass(step3Form.controls.painTypes.value.includes(t))"
-                class="min-h-11 rounded-xl border px-3 py-1.5 text-xs font-semibold"
-              >
-                {{ t }}
-              </button>
-            }
-          </div>
-        </div>
-
-        <!-- Sensaciones Anómalas -->
-        <div hlmField class="gap-1.5">
-          <span hlmFieldLabel class="text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Sensaciones Anómalas
-          </span>
-          <div class="flex flex-wrap gap-1.5">
-            @for (s of anomalousChips; track s) {
-              <button
-                type="button"
-                (click)="toggleAnomalousSensation(s)"
-                [class]="chipClass(step3Form.controls.anomalousSensations.value.includes(s))"
-                class="min-h-11 rounded-xl border px-3 py-1.5 text-xs font-semibold"
-              >
-                {{ s }}
-              </button>
-            }
-          </div>
-        </div>
-
-        <!-- Comportamiento -->
-        <div hlmField class="gap-1.5">
-          <span hlmFieldLabel class="text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Comportamiento del Dolor
-          </span>
-          <div class="flex flex-wrap gap-1.5">
-            @for (b of painBehaviorChips; track b) {
-              <button
-                type="button"
-                (click)="toggleArrayControlChip(step3Form.controls.painBehaviorTags, b)"
-                [class]="chipClass(step3Form.controls.painBehaviorTags.value.includes(b))"
-                class="min-h-11 rounded-xl border px-3 py-1.5 text-xs font-semibold"
-              >
-                {{ b }}
-              </button>
-            }
-          </div>
-          <input
-            hlmInput
-            type="text"
-            formControlName="painBehaviorNotes"
-            placeholder="Notas cortas de comportamiento (ej. empeora al final de la tarde)"
-            aria-label="Notas de comportamiento del dolor"
-            class="min-h-11 w-full rounded-xl border-slate-300 bg-white px-3 py-2 text-xs focus-visible:border-[#0F766E] focus-visible:ring-[#0F766E]/20"
-          />
-        </div>
-
-        <!-- Noche / Sueño -->
-        <div hlmField class="gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-          <div class="flex items-center justify-between gap-2">
-            <span hlmFieldLabel class="text-xs font-semibold text-slate-800">
-              Noche / Sueño: ¿Interrumpe el sueño?
-            </span>
-            <div class="flex gap-1.5">
-              <button
-                type="button"
-                (click)="setInterruptsSleep(false)"
-                [class]="chipClass(!step3Form.controls.interruptsSleep.value)"
-                class="min-h-11 rounded-lg border px-3 py-1 text-xs font-semibold"
-              >
-                No
-              </button>
-              <button
-                type="button"
-                (click)="setInterruptsSleep(true)"
-                [class]="chipClass(step3Form.controls.interruptsSleep.value)"
-                class="min-h-11 rounded-lg border px-3 py-1 text-xs font-semibold"
-              >
-                Sí
-              </button>
-            </div>
-          </div>
-          @if (step3Form.controls.interruptsSleep.value) {
-            <input
-              hlmInput
-              type="text"
-              formControlName="sleepNotes"
-              placeholder="Especifica en qué postura o momento despierta al paciente (opcional)"
-              class="min-h-11 w-full rounded-xl border-slate-300 bg-white px-3 py-2 text-xs focus-visible:border-[#0F766E] focus-visible:ring-[#0F766E]/20"
-            />
-          }
-        </div>
-
-        <!-- Agravantes y Mitigantes -->
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div hlmField class="gap-1.5">
-            <span
-              hlmFieldLabel
-              class="text-xs font-semibold uppercase tracking-wide text-slate-600"
-            >
-              Agravantes
-            </span>
-            <app-hybrid-tag-selector
-              formControlName="aggravatingFactors"
-              [frequentOptions]="catalogService.aggravatingFrequent()"
-              [catalogOptions]="catalogService.aggravatingCatalog()"
-              [noneOption]="null"
-              placeholder="Buscar o agregar agravante..."
-            />
-          </div>
-
-          <div hlmField class="gap-1.5">
-            <span
-              hlmFieldLabel
-              class="text-xs font-semibold uppercase tracking-wide text-slate-600"
-            >
-              Mitigantes
-            </span>
-            <app-hybrid-tag-selector
-              formControlName="mitigatingFactors"
-              [frequentOptions]="catalogService.mitigatingFrequent()"
-              [catalogOptions]="catalogService.mitigatingCatalog()"
-              [noneOption]="null"
-              placeholder="Buscar o agregar mitigante..."
-            />
-          </div>
-        </div>
-
-        <!-- Limitaciones Funcionales -->
-        <div hlmField class="gap-1.5">
-          <span hlmFieldLabel class="text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Limitaciones Funcionales
-          </span>
-          <app-hybrid-tag-selector
-            formControlName="functionalLimitations"
-            [frequentOptions]="catalogService.functionalLimitationFrequent()"
-            [catalogOptions]="catalogService.functionalLimitationCatalog()"
-            noneOption="Ninguna"
-            placeholder="Buscar o agregar limitación funcional..."
-          />
-        </div>
-      </section>
-    </div>
-  }
-
-  <!-- PASO 4: Objetivo, Evaluación Funcional y Plan -->
-  @if (currentStep() === 4) {
-    <section
-      [formGroup]="step4Form"
-      class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-6"
-    >
-      <div
-        class="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between"
-      >
-        <h2 class="text-lg font-bold text-slate-900">4. Objetivo y Examen Físico</h2>
-        <button
-          type="button"
-          (click)="autocompleteNormalFindings()"
-          class="min-h-11 rounded-xl border border-teal-200 bg-teal-50 px-3.5 py-2 text-xs font-semibold text-[#0F766E] hover:bg-teal-100"
-        >
-          Autocompletar hallazgos normales
-        </button>
-      </div>
-
-      <!-- Estudios Paraclínicos -->
-      <div hlmField class="gap-2">
-        <span hlmFieldLabel class="text-xs font-semibold uppercase tracking-wide text-slate-600">
-          Pruebas / Estudios Paraclínicos
-        </span>
-        <app-hybrid-tag-selector
-          formControlName="paraclinicalTags"
-          [frequentOptions]="catalogService.paraclinicalFrequent()"
-          [catalogOptions]="catalogService.paraclinicalCatalog()"
-          noneOption="No aporta"
-          placeholder="Buscar o agregar estudio paraclínico..."
-        />
-        @if (!hideParaclinicalNotes()) {
-          <input
-            hlmInput
-            type="text"
-            formControlName="paraclinicalNotes"
-            placeholder="Descripción de hallazgos relevantes en estudios (opcional)..."
-            aria-label="Hallazgos paraclínicos"
-            class="min-h-11 w-full rounded-xl border-slate-300 bg-white px-3 py-2 text-sm focus-visible:border-[#0F766E] focus-visible:ring-[#0F766E]/20"
-          />
-        }
-      </div>
-
-      <!-- Marcha y Postura -->
-      <div hlmField class="gap-2">
-        <span hlmFieldLabel class="text-xs font-semibold uppercase tracking-wide text-slate-600">
-          Marcha y Postura
-        </span>
-        <app-hybrid-tag-selector
-          formControlName="gaitPostureTags"
-          [frequentOptions]="catalogService.gaitPostureFrequent()"
-          [catalogOptions]="catalogService.gaitPostureCatalog()"
-          noneOption="Sin alteraciones"
-          placeholder="Buscar o agregar hallazgo postural o de marcha..."
-        />
-        @if (!hideGaitPostureNotes()) {
-          <input
-            hlmInput
-            type="text"
-            formControlName="gaitPostureNotes"
-            placeholder="Observaciones de postura o marcha (opcional)..."
-            aria-label="Notas de marcha y postura"
-            class="min-h-11 w-full rounded-xl border-slate-300 bg-white px-3 py-2 text-sm focus-visible:border-[#0F766E] focus-visible:ring-[#0F766E]/20"
-          />
-        }
-      </div>
-
-      <!-- Valoración del Movimiento, AMA y Daniels -->
-      <div class="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
-        <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-          <span class="text-xs font-bold uppercase tracking-wide text-slate-700">
-            Valoración del Movimiento, AMA (°) y Fuerza (Daniels 0–5)
-          </span>
-          <div class="flex flex-wrap gap-1.5" role="group" aria-label="Estado de rangos y fuerza">
-            <button
-              type="button"
-              (click)="setAmaConserved(true)"
-              [class]="chipClass(step4Form.controls.amaConserved.value)"
-              class="min-h-11 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors"
-            >
-              Rangos y fuerza conservados
-            </button>
-            <button
-              type="button"
-              (click)="setAmaConserved(false)"
-              [class]="chipClass(!step4Form.controls.amaConserved.value)"
-              class="min-h-11 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors"
-            >
-              Registrar limitación
-            </button>
-          </div>
-        </div>
-
-        @if (!step4Form.controls.amaConserved.value) {
-          @if (zonePresets(); as preset) {
-            <div
-              class="flex flex-col gap-2 rounded-xl border border-teal-200 bg-teal-50/70 p-3 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div class="text-xs text-slate-700">
-                <strong class="text-[#0F766E]">Sugerencia para {{ preset.label }}:</strong>
-                precargar {{ preset.movements.length }} movimientos principales de la zona marcada
-                en el Paso 3.
-              </div>
-              <button
-                type="button"
-                (click)="applyZonePresets(preset)"
-                class="min-h-11 shrink-0 rounded-xl bg-[#0F766E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800"
-              >
-                Precargar movimientos
-              </button>
-            </div>
-          }
-
-          <div formArrayName="amaMeasurements" class="space-y-2.5">
-            @for (row of amaArray.controls; track $index) {
-              <div
-                [formGroupName]="$index"
-                class="grid grid-cols-1 gap-2.5 rounded-xl border border-slate-200 bg-white p-3 md:grid-cols-12 md:items-end"
-              >
-                <div class="md:col-span-4 space-y-1">
-                  <span class="block text-[10px] font-bold uppercase text-slate-500">
-                    Articulación / Movimiento *
-                  </span>
-                  <app-catalog-combobox
-                    formControlName="joint"
-                    [options]="catalogService.amaMovements()"
-                    placeholder="Seleccionar movimiento..."
-                    searchPlaceholder="Buscar o agregar movimiento..."
-                    (optionAdded)="catalogService.addAmaMovement($event)"
-                  />
-                </div>
-                <div class="grid grid-cols-2 gap-2 md:col-span-4">
-                  <div>
-                    <label class="mb-1 block text-[10px] font-bold uppercase text-slate-500">
-                      AMA Activo (°)
-                    </label>
-                    <input
-                      hlmInput
-                      type="number"
-                      min="0"
-                      max="360"
-                      formControlName="activeRom"
-                      class="min-h-11 w-full rounded-lg border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label class="mb-1 block text-[10px] font-bold uppercase text-slate-500">
-                      AMA Pasivo (°)
-                    </label>
-                    <input
-                      hlmInput
-                      type="number"
-                      min="0"
-                      max="360"
-                      formControlName="passiveRom"
-                      class="min-h-11 w-full rounded-lg border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                    />
-                  </div>
-                </div>
-                <div class="grid grid-cols-2 gap-2 md:col-span-3">
-                  <div>
-                    <label class="mb-1 block text-[10px] font-bold uppercase text-slate-500">
-                      Daniels (0-5)
-                    </label>
-                    <select
-                      formControlName="danielsStrength"
-                      class="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs focus:border-[#0F766E] focus:outline-none"
-                    >
-                      @for (g of danielsGrades; track g) {
-                        <option [ngValue]="g">{{ g }}/5</option>
-                      }
-                    </select>
-                  </div>
-                  <div class="flex flex-col justify-end">
-                    <button
-                      type="button"
-                      (click)="
-                        row.controls.painOnMovement.setValue(!row.controls.painOnMovement.value)
-                      "
-                      [class]="
-                        row.controls.painOnMovement.value
-                          ? 'border-rose-300 bg-rose-50 text-rose-800'
-                          : 'border-slate-200 bg-white text-slate-600'
-                      "
-                      class="min-h-11 rounded-lg border px-2 py-1.5 text-xs font-semibold"
-                    >
-                      Dolor: {{ row.controls.painOnMovement.value ? 'Sí' : 'No' }}
-                    </button>
-                  </div>
-                </div>
-                <div class="flex justify-end md:col-span-1">
-                  <button
-                    type="button"
-                    (click)="amaArray.removeAt($index)"
-                    class="min-h-11 rounded-lg px-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
-                    aria-label="Eliminar valoración"
-                  >
-                    ✕
-                  </button>
-                </div>
-              </div>
-            }
-          </div>
-
-          <button
-            type="button"
-            (click)="addAmaRow()"
-            class="min-h-11 rounded-xl border border-[#0F766E] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F766E] hover:bg-teal-50"
-          >
-            + Agregar Valoración
-          </button>
-        }
-      </div>
-
-      <!-- Palpación -->
-      <div hlmField class="gap-2">
-        <span hlmFieldLabel class="text-xs font-semibold uppercase tracking-wide text-slate-600">
-          Palpación
-        </span>
-        <app-hybrid-tag-selector
-          formControlName="palpationTags"
-          [frequentOptions]="catalogService.palpationFrequent()"
-          [catalogOptions]="catalogService.palpationCatalog()"
-          noneOption="Sin hallazgos"
-          placeholder="Buscar o agregar hallazgo a la palpación..."
-        />
-        @if (!hidePalpationNotes()) {
-          <input
-            hlmInput
-            type="text"
-            formControlName="palpationNotes"
-            placeholder="Localización anatómica o notas cortas (opcional)..."
-            aria-label="Notas de palpación"
-            class="min-h-11 w-full rounded-xl border-slate-300 bg-white px-3 py-2 text-sm focus-visible:border-[#0F766E] focus-visible:ring-[#0F766E]/20"
-          />
-        }
-      </div>
-
-      <!-- Test Muscular y Pruebas Especiales -->
-      <div class="space-y-3">
-        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="text-xs font-bold uppercase tracking-wide text-slate-700">
-              Test Muscular y Pruebas Especiales
-            </span>
-            <div
-              class="flex items-center gap-1"
-              role="group"
-              aria-label="Selector de batería ortopédica"
-            >
-              <button
-                type="button"
-                (click)="selectTestBattery('general')"
-                [class]="chipClass(activeTestBattery() === 'general')"
-                class="min-h-9 rounded-lg border px-3 py-1 text-xs font-semibold transition-colors"
-              >
-                General
-              </button>
-              <button
-                type="button"
-                (click)="selectTestBattery('hombro')"
-                [class]="chipClass(activeTestBattery() === 'hombro')"
-                class="min-h-9 rounded-lg border px-3 py-1 text-xs font-semibold transition-colors"
-              >
-                Hombro
-              </button>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            (click)="addSpecialTestRow()"
-            class="min-h-11 shrink-0 rounded-xl border border-[#0F766E] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F766E] hover:bg-teal-50"
-          >
-            + Agregar Prueba Libre
-          </button>
-        </div>
-
-        @if (activeTestBattery() === 'hombro') {
-          <app-shoulder-tests-battery
-            [results]="shoulderTestResults()"
-            (toggleResult)="onToggleShoulderTest($event)"
-          />
-        }
-
-        <div formArrayName="specialTests" class="space-y-2">
-          @for (testRow of specialTestsArray.controls; track $index) {
-            @if (!isShoulderBatteryTest(testRow.controls.name.value)) {
-              <div
-                [formGroupName]="$index"
-                class="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:flex-row sm:items-center"
-              >
-                <div class="flex-1">
-                  <app-catalog-combobox
-                    formControlName="name"
-                    [options]="catalogService.specialTests()"
-                    placeholder="Seleccionar o escribir prueba especial..."
-                    searchPlaceholder="Buscar prueba (Neer, Lachman, Lasègue)..."
-                    (optionAdded)="catalogService.addSpecialTest($event)"
-                  />
-                </div>
-                <div class="flex gap-1.5">
-                  <button
-                    type="button"
-                    (click)="testRow.controls.result.setValue('Positivo (+)')"
-                    [class]="
-                      testRow.controls.result.value === 'Positivo (+)'
-                        ? 'border-rose-600 bg-rose-600 text-white'
-                        : 'border-slate-200 bg-white text-slate-700'
-                    "
-                    class="min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold"
-                  >
-                    Positivo (+)
-                  </button>
-                  <button
-                    type="button"
-                    (click)="testRow.controls.result.setValue('Negativo (-)')"
-                    [class]="
-                      testRow.controls.result.value === 'Negativo (-)'
-                        ? 'border-emerald-600 bg-emerald-600 text-white'
-                        : 'border-slate-200 bg-white text-slate-700'
-                    "
-                    class="min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold"
-                  >
-                    Negativo (-)
-                  </button>
-                  <button
-                    type="button"
-                    (click)="specialTestsArray.removeAt($index)"
-                    class="min-h-11 rounded-lg px-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
-                    aria-label="Eliminar prueba especial"
-                  >
-                    ✕
-                  </button>
-                </div>
-              </div>
-            }
-          }
-        </div>
-      </div>
-
-      <!-- Pruebas Neurológicas -->
-      <div hlmField class="gap-2">
-        <span hlmFieldLabel class="text-xs font-semibold uppercase tracking-wide text-slate-600">
-          Pruebas Neurológicas
-        </span>
-        <app-hybrid-tag-selector
-          formControlName="neurologicalTags"
-          [frequentOptions]="catalogService.neurologicalFrequent()"
-          [catalogOptions]="catalogService.neurologicalCatalog()"
-          noneOption="Conservadas / Sin déficit"
-          placeholder="Buscar o agregar hallazgo neurológico..."
-        />
-        @if (!hideNeurologicalNotes()) {
-          <input
-            hlmInput
-            type="text"
-            formControlName="neurologicalNotes"
-            placeholder="Notas neurológicas (dermatomas, miotomas, ROT)..."
-            aria-label="Notas neurológicas"
-            class="min-h-11 w-full rounded-xl border-slate-300 bg-white px-3 py-2 text-sm focus-visible:border-[#0F766E] focus-visible:ring-[#0F766E]/20"
-          />
-        }
-      </div>
-    </section>
-  }
-
-  <!-- PASO 5: Diagnóstico Funcional y Plan de Sala -->
-  @if (currentStep() === 5) {
-    <section
-      [formGroup]="step5Form"
-      class="space-y-5 rounded-2xl border border-teal-200 bg-white p-5 shadow-xs"
-    >
-      <div class="border-b border-slate-200 pb-3.5">
-        <h2 class="text-lg font-bold text-slate-900">5. Diagnóstico Funcional y Plan de Sala</h2>
-        <p class="mt-0.5 text-xs text-slate-500">
-          Define la conclusión fisioterapéutica, las terapias sugeridas y el número de sesiones del
-          plan.
-        </p>
-      </div>
-
-      <div hlmField class="gap-2">
-        <label
-          hlmFieldLabel
-          for="ev-func-dx"
-          class="text-xs font-semibold uppercase tracking-wide text-slate-700"
-        >
-          Diagnóstico Funcional Fisioterapéutico *
-        </label>
-        <div class="flex flex-wrap gap-1.5">
-          @for (tpl of diagnosisTemplates; track tpl.label) {
-            <button
-              type="button"
-              (click)="applyFunctionalTemplate(tpl.template)"
-              class="min-h-11 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[#0F766E] hover:bg-teal-50 hover:text-[#0F766E]"
-            >
-              Plantilla: {{ tpl.label }}
-            </button>
-          }
-        </div>
-        <textarea
-          hlmTextarea
-          id="ev-func-dx"
-          rows="3"
-          formControlName="functionalDiagnosis"
-          placeholder="Ej. Deficiencia de movilidad y fuerza en complejo articular de hombro derecho secundaria a tendinopatía del supraespinoso..."
-          class="min-h-24 w-full rounded-xl border-slate-300 bg-white px-3 py-2 text-sm focus-visible:border-[#0F766E] focus-visible:ring-[#0F766E]/20"
-        ></textarea>
-        @if (showError(step5Form.controls.functionalDiagnosis)) {
-          <hlm-field-error class="text-xs"> Requerido (mínimo 10 caracteres). </hlm-field-error>
-        }
-      </div>
-
-      <div hlmField class="gap-2">
-        <span hlmFieldLabel class="text-xs font-semibold uppercase tracking-wide text-slate-700">
-          Terapias Sugeridas para Sala * (mínimo 1)
-        </span>
-        <div class="flex flex-wrap gap-2">
-          @for (th of suggestedTherapiesList; track th.label) {
-            @let active = step5Form.controls.suggestedTherapies.value.includes(th.label);
-            <button
-              type="button"
-              (click)="toggleArrayControlChip(step5Form.controls.suggestedTherapies, th.label)"
-              [class]="chipClass(active)"
-              class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors"
-            >
-              <span>{{ th.label }}</span>
-              @if (th.isPlus) {
-                <span
-                  [class]="active ? 'bg-amber-300 text-amber-950' : 'bg-amber-100 text-amber-800'"
-                  class="rounded px-1.5 py-0.5 text-[10px] font-bold"
-                >
-                  +Plus
-                </span>
-              }
-            </button>
-          }
-        </div>
-        @if (showError(step5Form.controls.suggestedTherapies)) {
-          <hlm-field-error class="text-xs">
-            Selecciona al menos 1 terapia sugerida.
-          </hlm-field-error>
-        }
-      </div>
-
-      <div hlmField class="gap-2">
-        <label
-          hlmFieldLabel
-          for="ev-sessions"
-          class="text-xs font-semibold uppercase tracking-wide text-slate-700"
-        >
-          Sesiones Recomendadas (1–60) *
-        </label>
-        <div class="flex flex-wrap items-center gap-2">
-          @for (qty of sessionQuickOptions; track qty) {
-            <button
-              type="button"
-              (click)="setRecommendedSessions(qty)"
-              [class]="chipClass(step5Form.controls.recommendedSessions.value === qty)"
-              class="min-h-11 min-w-12 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors"
-            >
-              {{ qty }}
-            </button>
-          }
-          <input
-            hlmInput
-            id="ev-sessions"
-            type="number"
-            min="1"
-            max="60"
-            formControlName="recommendedSessions"
-            class="min-h-11 w-28 rounded-xl border-slate-300 bg-white px-3 py-2 text-sm font-bold text-[#0F766E] focus-visible:border-[#0F766E] focus-visible:ring-[#0F766E]/20"
-          />
-        </div>
-        @if (showError(step5Form.controls.recommendedSessions)) {
-          <hlm-field-error class="text-xs"> Ingresa un número entre 1 y 60. </hlm-field-error>
-        }
-      </div>
-    </section>
-  }
-
-  <!-- Barra de Navegación Inferior (Sticky en móvil, normal en tablet/desktop) -->
+  <!-- Barra de Navegación Inferior -->
   <div
-    class="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-slate-200 bg-white/95 p-3 backdrop-blur-xs md:static md:rounded-2xl md:border md:p-4"
+    class="border-border bg-card/95 fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t p-3 backdrop-blur-xs md:static md:rounded-2xl md:border md:p-4"
   >
     <button
+      hlmBtn
       type="button"
-      (click)="prevStep()"
+      variant="outline"
+      class="min-h-11 flex-1 gap-1.5 md:flex-none"
       [disabled]="currentStep() === 1"
-      class="min-h-11 flex-1 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 md:flex-none"
+      (click)="prevStep()"
     >
-      ← Anterior
+      <ng-icon name="lucideArrowLeft" size="16" aria-hidden="true" />
+      Anterior
     </button>
 
     @if (currentStep() < 5) {
       <button
+        hlmBtn
         type="button"
+        class="min-h-11 flex-1 gap-1.5 md:flex-none"
         (click)="nextStep()"
-        class="min-h-11 flex-1 rounded-xl bg-[#0F766E] px-6 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-teal-800 md:flex-none"
       >
-        Siguiente Paso →
+        Siguiente Paso
+        <ng-icon name="lucideArrowRight" size="16" aria-hidden="true" />
       </button>
     } @else {
       <button
+        hlmBtn
         type="button"
+        class="min-h-11 flex-1 gap-1.5 md:flex-none"
         (click)="finalizeEvaluation()"
-        class="min-h-11 flex-1 rounded-xl bg-[#0F766E] px-6 py-2.5 text-sm font-bold text-white shadow-xs hover:bg-teal-800 md:flex-none"
       >
+        <ng-icon name="lucideFileCheck" size="16" aria-hidden="true" />
         Revisar y Guardar Historia
       </button>
     }
   </div>
 </div>
-
-@if (previewRecord(); as summary) {
-  <app-evaluation-summary-modal
-    [record]="summary"
-    [confirmMode]="true"
-    [confirmLabel]="
-      initialRecord() ? 'Confirmar y Guardar Cambios' : 'Confirmar y Guardar Historia'
-    "
-    (confirmed)="confirmAndSave(summary)"
-    (close)="previewRecord.set(null)"
-  />
-}

@@ -1,0 +1,282 @@
+<section hlmCard class="flex flex-col gap-4 p-4">
+  <!-- Cabecera y filtros -->
+  <div class="flex flex-col gap-3">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <ng-icon name="lucideReceipt" class="h-4 w-4 text-primary" />
+        <h2 class="text-sm font-semibold text-foreground">Movimientos de Caja</h2>
+        <span hlmBadge variant="secondary" class="text-xs">{{ totalItems() }}</span>
+      </div>
+
+      @if (hasActiveFilters()) {
+        <button
+          hlmBtn
+          type="button"
+          variant="ghost"
+          size="sm"
+          class="min-h-9 gap-1.5 text-xs"
+          (click)="resetFilters()"
+        >
+          <ng-icon name="lucideRotateCcw" class="h-3.5 w-3.5" />
+          <span>Limpiar filtros</span>
+        </button>
+      }
+    </div>
+
+    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="relative">
+        <ng-icon
+          name="lucideSearch"
+          class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+        />
+        <input
+          hlmInput
+          type="search"
+          class="min-h-11 w-full pl-9 sm:min-h-10"
+          [value]="searchQuery()"
+          (input)="onSearchInput($event)"
+          placeholder="Buscar paciente, concepto o ref..."
+          aria-label="Buscar movimientos de caja"
+        />
+      </div>
+
+      <hlm-select
+        [value]="therapistFilter()"
+        [itemToString]="therapistItemToString"
+        (valueChange)="onTherapistChange($event)"
+      >
+        <hlm-select-trigger class="min-h-11 w-full sm:min-h-10" aria-label="Filtrar por fisioterapeuta">
+          <hlm-select-value />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          <hlm-select-item value="all">Todos los fisios</hlm-select-item>
+          @for (th of therapists(); track th.id) {
+            <hlm-select-item [value]="th.id">{{ th.fullName }}</hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
+
+      <hlm-select
+        [value]="methodFilter()"
+        [itemToString]="methodItemToString"
+        (valueChange)="onMethodChange($event)"
+      >
+        <hlm-select-trigger class="min-h-11 w-full sm:min-h-10" aria-label="Filtrar por método de pago">
+          <hlm-select-value />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          <hlm-select-item value="all">Todos los métodos</hlm-select-item>
+          @for (m of paymentMethods(); track m.id) {
+            <hlm-select-item [value]="m.name">{{ m.name }}</hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
+
+      <hlm-select
+        [value]="dateScope()"
+        [itemToString]="dateScopeItemToString"
+        (valueChange)="onDateScopeChange($event)"
+      >
+        <hlm-select-trigger class="min-h-11 w-full sm:min-h-10" aria-label="Filtrar por fecha">
+          <hlm-select-value />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          <hlm-select-item value="today">Solo hoy</hlm-select-item>
+          <hlm-select-item value="all">Todo el historial</hlm-select-item>
+        </hlm-select-content>
+      </hlm-select>
+    </div>
+  </div>
+
+  @if (filteredPayments().length === 0) {
+    <div class="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-muted/20 px-4 py-10 text-center">
+      <ng-icon name="lucideReceipt" class="h-7 w-7 text-muted-foreground/60" />
+      <p class="text-sm font-medium text-foreground">No hay cobros registrados con estos filtros</p>
+      <p class="text-xs text-muted-foreground">
+        Registra un cobro en el panel izquierdo o cambia el filtro de fecha.
+      </p>
+    </div>
+  } @else {
+    <!-- Desktop: Spartan Table -->
+    <div hlmTableContainer class="hidden md:block">
+      <table hlmTable>
+        <thead hlmTHead>
+          <tr hlmTr>
+            <th hlmTh>Fecha / Hora</th>
+            <th hlmTh>Paciente</th>
+            <th hlmTh>Fisioterapeuta</th>
+            <th hlmTh>Concepto</th>
+            <th hlmTh>Pago(s)</th>
+            <th hlmTh class="text-right">Ref. USD</th>
+            <th hlmTh class="text-right">Equiv. Bs</th>
+          </tr>
+        </thead>
+        <tbody hlmTBody>
+          @for (pay of paginatedPayments(); track pay.id) {
+            <tr hlmTr class="hover:bg-muted/40">
+              <td hlmTd class="whitespace-nowrap text-xs text-muted-foreground">
+                <div class="font-medium text-foreground">{{ pay.date }}</div>
+                <div>{{ pay.time }}</div>
+              </td>
+              <td hlmTd>
+                <div class="font-medium text-foreground">{{ getPatientName(pay.patientId) }}</div>
+                @if (getPatientCedula(pay.patientId); as ced) {
+                  <div class="text-xs text-muted-foreground">{{ ced }}</div>
+                }
+              </td>
+              <td hlmTd class="text-xs text-foreground">
+                {{ getTherapistName(pay.therapistId) }}
+              </td>
+              <td hlmTd class="max-w-xs">
+                <div class="truncate text-xs font-semibold text-foreground" [title]="pay.concept">
+                  {{ pay.concept }}
+                </div>
+                <span hlmBadge variant="outline" class="mt-0.5 text-[10px]">
+                  {{ pay.conceptType }}
+                </span>
+              </td>
+              <td hlmTd>
+                @if (pay.paymentSplits && pay.paymentSplits.length > 0) {
+                  <div class="flex flex-col gap-1">
+                    @for (sp of pay.paymentSplits; track sp.id) {
+                      <div class="flex flex-wrap items-center gap-1 text-xs">
+                        <span hlmBadge variant="secondary" class="text-[10px]">
+                          {{ sp.methodName }}
+                        </span>
+                        <span class="font-semibold text-foreground tabular-nums">
+                          @if (sp.currency === 'USD') {
+                            ${{ sp.amountUsd | number: '1.2-2' }}
+                          } @else {
+                            Bs {{ sp.amountBs | number: '1.2-2' }}
+                          }
+                        </span>
+                        @if (sp.reference) {
+                          <span class="text-[10px] text-muted-foreground">({{ sp.reference }})</span>
+                        }
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <div class="text-xs">
+                    <span hlmBadge variant="secondary" class="text-[10px]">{{ pay.methodName }}</span>
+                    @if (pay.reference) {
+                      <span class="ml-1 text-[10px] text-muted-foreground">({{ pay.reference }})</span>
+                    }
+                  </div>
+                }
+              </td>
+              <td hlmTd class="text-right font-bold text-foreground tabular-nums">
+                ${{ pay.amountUsd | number: '1.2-2' }}
+              </td>
+              <td hlmTd class="text-right text-xs tabular-nums">
+                <div class="font-semibold text-foreground">Bs {{ pay.amountBs | number: '1.2-2' }}</div>
+                <div class="text-[10px] text-muted-foreground">Tasa {{ pay.exchangeRate | number: '1.2-2' }}</div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Móvil: Tarjetas responsivas (< md) -->
+    <div class="flex flex-col gap-2.5 md:hidden">
+      @for (pay of paginatedPayments(); track pay.id) {
+        <article class="flex flex-col gap-2 rounded-xl border border-border bg-background p-3.5">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <p class="truncate text-sm font-bold text-foreground">
+                {{ getPatientName(pay.patientId) }}
+              </p>
+              <p class="text-xs text-muted-foreground">
+                {{ pay.date }} · {{ pay.time }} · {{ getTherapistName(pay.therapistId) }}
+              </p>
+            </div>
+            <div class="text-right">
+              <p class="text-sm font-extrabold text-primary tabular-nums">
+                ${{ pay.amountUsd | number: '1.2-2' }}
+              </p>
+              <p class="text-[11px] text-muted-foreground tabular-nums">
+                Bs {{ pay.amountBs | number: '1.2-2' }}
+              </p>
+            </div>
+          </div>
+
+          <p class="text-xs font-medium text-foreground">{{ pay.concept }}</p>
+
+          <div class="flex flex-wrap gap-1">
+            @if (pay.paymentSplits && pay.paymentSplits.length > 0) {
+              @for (sp of pay.paymentSplits; track sp.id) {
+                <span hlmBadge variant="secondary" class="text-[10px]">
+                  {{ sp.methodName }}:
+                  {{ sp.currency === 'USD' ? '$' + (sp.amountUsd | number: '1.2-2') : 'Bs ' + (sp.amountBs | number: '1.2-2') }}
+                  @if (sp.reference) {
+                    · {{ sp.reference }}
+                  }
+                </span>
+              }
+            } @else {
+              <span hlmBadge variant="secondary" class="text-[10px]">
+                {{ pay.methodName }}
+                @if (pay.reference) {
+                  · {{ pay.reference }}
+                }
+              </span>
+            }
+          </div>
+        </article>
+      }
+    </div>
+
+    <!-- Paginación -->
+    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+      <div class="flex flex-wrap items-center gap-3">
+        <span class="text-xs text-muted-foreground">{{ pageRangeLabel() }}</span>
+        <hlm-select
+          class="w-36"
+          [value]="pageSize()"
+          [itemToString]="pageSizeItemToString"
+          (valueChange)="onPageSizeChange($event)"
+        >
+          <hlm-select-trigger class="min-h-10 w-full sm:min-h-9" aria-label="Movimientos por página">
+            <hlm-select-value />
+          </hlm-select-trigger>
+          <hlm-select-content *hlmSelectPortal>
+            <hlm-select-item [value]="10">10 por página</hlm-select-item>
+            <hlm-select-item [value]="20">20 por página</hlm-select-item>
+            <hlm-select-item [value]="50">50 por página</hlm-select-item>
+          </hlm-select-content>
+        </hlm-select>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          size="sm"
+          class="min-h-10 gap-1 sm:min-h-9"
+          [disabled]="safeCurrentPage() <= 1"
+          (click)="prevPage()"
+        >
+          <ng-icon name="lucideChevronLeft" class="h-4 w-4" />
+          <span>Anterior</span>
+        </button>
+        <span class="text-xs font-medium text-foreground tabular-nums">
+          {{ safeCurrentPage() }} / {{ totalPages() }}
+        </span>
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          size="sm"
+          class="min-h-10 gap-1 sm:min-h-9"
+          [disabled]="safeCurrentPage() >= totalPages()"
+          (click)="nextPage()"
+        >
+          <span>Siguiente</span>
+          <ng-icon name="lucideChevronRight" class="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  }
+</section>

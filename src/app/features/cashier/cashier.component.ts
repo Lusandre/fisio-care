@@ -1,108 +1,93 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   inject,
-  linkedSignal,
   signal,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  lucideAlertCircle,
+  lucideCheckCircle2,
+  lucideCreditCard,
+  lucideReceipt,
+  lucideWallet,
+  lucideX,
+} from '@ng-icons/lucide';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { AuthService } from '../../core/auth/auth.service';
+import { BudgetService } from '../../services/budget.service';
 import { ClinicStateService } from '../../services/clinic-state.service';
+import {
+  CashierPaymentFormComponent,
+  CashierSubmitPayload,
+} from './components/cashier-payment-form/cashier-payment-form.component';
+import { CashierPaymentsTableComponent } from './components/cashier-payments-table/cashier-payments-table.component';
+import { CashierSummaryCardsComponent } from './components/cashier-summary-cards/cashier-summary-cards.component';
 
-type ConceptType = 'Cita individual' | 'Paquete 10 sesiones';
+type CashierMobileTab = 'form' | 'table';
 
 @Component({
   selector: 'app-cashier',
-  imports: [FormsModule, DecimalPipe, DatePipe],
-  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    NgIcon,
+    HlmButtonImports,
+    CashierSummaryCardsComponent,
+    CashierPaymentFormComponent,
+    CashierPaymentsTableComponent,
+  ],
+  providers: [
+    provideIcons({
+      lucideWallet,
+      lucideCheckCircle2,
+      lucideAlertCircle,
+      lucideX,
+      lucideCreditCard,
+      lucideReceipt,
+    }),
+  ],
   templateUrl: './cashier.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CashierComponent {
-  protected readonly state = inject(ClinicStateService);
+  readonly state = inject(ClinicStateService);
+  readonly budgetService = inject(BudgetService);
   private readonly auth = inject(AuthService);
 
-  protected readonly canEditBcv = computed(() => {
+  readonly mobileTab = signal<CashierMobileTab>('form');
+  readonly successMessage = signal<string | null>(null);
+  readonly errorMessage = signal<string | null>(null);
+
+  readonly canEditBcv = computed(() => {
     const role = this.auth.role();
     return role === 'admin' || role === 'recepcion';
   });
 
-  protected readonly bcvDraft = linkedSignal(() => this.state.bcvRate());
-
-  protected readonly selectedPatientId = signal(this.state.patients()[0]?.id ?? '');
-  protected readonly conceptType = signal<ConceptType>('Cita individual');
-  protected readonly selectedMethodId = signal(this.state.paymentMethods[0].id);
-  protected readonly reference = signal('');
-  protected readonly paymentError = signal<string | null>(null);
-  protected readonly paymentSuccess = signal(false);
-
-  // linkedSignal: actualiza automáticamente el monto base al cambiar entre Cita vs Paquete,
-  // pero permite editarlo manualmente.
-  protected readonly amountUsd = linkedSignal<ConceptType, number>({
-    source: this.conceptType,
-    computation: (type) => (type === 'Paquete 10 sesiones' ? 260 : 35),
-  });
-
-  // linkedSignal: recalcula en tiempo real el monto en Bs ante cambios en amountUsd o bcvRate.
-  protected readonly amountBs = linkedSignal({
-    source: () => ({ usd: this.amountUsd(), rate: this.state.bcvRate() }),
-    computation: ({ usd, rate }) => Number((Math.max(0, usd) * rate).toFixed(2)),
-  });
-
-  protected readonly selectedMethod = computed(
-    () =>
-      this.state.paymentMethods.find((m) => m.id === this.selectedMethodId()) ??
-      this.state.paymentMethods[0],
-  );
-
-  protected commitBcvRate(): void {
-    if (!this.canEditBcv()) return;
-    const parsed = Number(this.bcvDraft());
-    if (!Number.isFinite(parsed) || parsed <= 0) {
-      this.bcvDraft.set(this.state.bcvRate());
-      return;
+  readonly handlePaymentSubmit = async (
+    payload: CashierSubmitPayload,
+  ): Promise<boolean> => {
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    try {
+      await this.state.addPayment(payload);
+      this.successMessage.set(
+        `Cobro registrado: ${payload.concept} ($${payload.amountUsd.toFixed(2)} / Bs ${payload.amountBs.toFixed(2)}).`,
+      );
+      return true;
+    } catch (err) {
+      this.errorMessage.set(
+        err instanceof Error ? err.message : 'No se pudo registrar el cobro.',
+      );
+      return false;
     }
-    if (parsed !== this.state.bcvRate()) {
-      void this.state.updateManualBcvRate(parsed);
-    }
+  };
+
+  onUpdateBcvRate(newRate: number): void {
+    void this.state.updateManualBcvRate(newRate);
   }
 
-  protected submitPayment(): void {
-    this.paymentError.set(null);
-    const method = this.selectedMethod();
-    const usd = Number(this.amountUsd());
-
-    if (!Number.isFinite(usd) || usd <= 0) {
-      this.paymentError.set('Ingresa un monto en USD válido.');
-      return;
-    }
-
-    if (method.requiresReference && !this.reference().trim()) {
-      this.paymentError.set(
-        `El método ${method.name} requiere número de referencia bancaria.`,
-      );
-      return;
-    }
-
-    this.state.addPayment({
-      patientId: this.selectedPatientId(),
-      concept:
-        this.conceptType() === 'Paquete 10 sesiones'
-          ? 'Venta Paquete 10 Sesiones'
-          : 'Sesión / Consulta individual',
-      conceptType: this.conceptType(),
-      methodId: method.id,
-      methodName: method.name,
-      currency: method.currency,
-      amountUsd: usd,
-      amountBs: this.amountBs(),
-      exchangeRate: this.state.bcvRate(),
-      reference: method.requiresReference ? this.reference() : undefined,
-    });
-
-    this.reference.set('');
-    this.paymentSuccess.set(true);
-    setTimeout(() => this.paymentSuccess.set(false), 2500);
+  dismissFeedback(): void {
+    this.successMessage.set(null);
+    this.errorMessage.set(null);
   }
 }

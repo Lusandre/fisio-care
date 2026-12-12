@@ -1,0 +1,389 @@
+<section hlmCard [formGroup]="form()" class="gap-6 py-5">
+  <div hlmCardHeader class="border-border border-b pb-4">
+    <h2 hlmCardTitle class="text-lg">4. Objetivo y Examen Físico</h2>
+    <p hlmCardDescription>Paraclínicos, postura, movilidad articular, palpación y pruebas ortopédicas.</p>
+    <div hlmCardAction>
+      <button
+        hlmBtn
+        type="button"
+        variant="secondary"
+        size="sm"
+        class="min-h-11 gap-1.5 sm:min-h-9"
+        (click)="autocompleteNormal.emit()"
+      >
+        <ng-icon name="lucideSparkles" size="14" aria-hidden="true" />
+        Hallazgos normales
+      </button>
+    </div>
+  </div>
+
+  <div hlmCardContent class="flex flex-col gap-6">
+    <!-- Estudios Paraclínicos -->
+    <div hlmField>
+      <span hlmFieldLabel>Pruebas / Estudios Paraclínicos</span>
+      <app-hybrid-tag-selector
+        formControlName="paraclinicalTags"
+        [frequentOptions]="catalogService.paraclinicalFrequent()"
+        [catalogOptions]="catalogService.paraclinicalCatalog()"
+        noneOption="No aporta"
+        placeholder="Buscar o agregar estudio paraclínico..."
+      />
+      @if (!hideParaclinicalNotes()) {
+        <input
+          hlmInput
+          type="text"
+          formControlName="paraclinicalNotes"
+          placeholder="Descripción de hallazgos relevantes en estudios (opcional)..."
+          aria-label="Hallazgos paraclínicos"
+          class="min-h-11 w-full sm:min-h-10"
+        />
+      }
+    </div>
+
+    <!-- Marcha y Postura -->
+    <div hlmField>
+      <span hlmFieldLabel>Marcha y Postura</span>
+      <app-hybrid-tag-selector
+        formControlName="gaitPostureTags"
+        [frequentOptions]="catalogService.gaitPostureFrequent()"
+        [catalogOptions]="catalogService.gaitPostureCatalog()"
+        noneOption="Sin alteraciones"
+        placeholder="Buscar o agregar hallazgo postural o de marcha..."
+      />
+      @if (!hideGaitPostureNotes()) {
+        <input
+          hlmInput
+          type="text"
+          formControlName="gaitPostureNotes"
+          placeholder="Observaciones de postura o marcha (opcional)..."
+          aria-label="Notas de marcha y postura"
+          class="min-h-11 w-full sm:min-h-10"
+        />
+      }
+    </div>
+
+    <!-- Valoración del Movimiento, AMA y Daniels -->
+    <div class="border-border bg-muted/40 flex flex-col gap-3 rounded-xl border p-4">
+      <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <span class="text-foreground text-xs font-bold uppercase tracking-wide">
+          Valoración del Movimiento, AMA (°) y Fuerza (Daniels 0–5)
+        </span>
+        <div class="flex flex-wrap gap-1.5" role="group" aria-label="Estado de rangos y fuerza">
+          <button
+            type="button"
+            (click)="amaConservedChange.emit(true)"
+            [attr.aria-pressed]="form().controls.amaConserved.value"
+            [class]="chipClass(form().controls.amaConserved.value)"
+            class="focus-visible:outline-primary min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:min-h-9"
+          >
+            Rangos y fuerza conservados
+          </button>
+          <button
+            type="button"
+            (click)="amaConservedChange.emit(false)"
+            [attr.aria-pressed]="!form().controls.amaConserved.value"
+            [class]="chipClass(!form().controls.amaConserved.value)"
+            class="focus-visible:outline-primary min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:min-h-9"
+          >
+            Registrar limitación
+          </button>
+        </div>
+      </div>
+
+      @if (!form().controls.amaConserved.value) {
+        @if (zonePresets(); as preset) {
+          <div class="border-primary/25 bg-primary/5 flex flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between">
+            <div class="text-foreground text-xs">
+              <strong class="text-primary">Sugerencia para {{ preset.label }}:</strong>
+              precargar {{ preset.movements.length }} movimientos principales de la zona marcada en el Paso 3.
+            </div>
+            <button
+              hlmBtn
+              type="button"
+              size="sm"
+              class="min-h-11 shrink-0 sm:min-h-9"
+              (click)="applyPresets.emit(preset)"
+            >
+              Precargar movimientos
+            </button>
+          </div>
+        }
+
+        <div formArrayName="amaMeasurements" class="flex flex-col gap-2.5">
+          @for (row of form().controls.amaMeasurements.controls; track $index) {
+            <div
+              [formGroupName]="$index"
+              class="border-border bg-card grid grid-cols-1 gap-2.5 rounded-xl border p-3 md:grid-cols-12 md:items-end"
+            >
+              <div class="flex flex-col gap-1 md:col-span-4">
+                <span class="text-muted-foreground text-[10px] font-bold uppercase">
+                  Articulación / Movimiento *
+                </span>
+                <app-catalog-combobox
+                  formControlName="joint"
+                  [options]="catalogService.amaMovements()"
+                  placeholder="Seleccionar movimiento..."
+                  searchPlaceholder="Buscar o agregar movimiento..."
+                  (optionAdded)="catalogService.addAmaMovement($event)"
+                />
+              </div>
+
+              <div class="grid grid-cols-2 gap-2 md:col-span-4">
+                <div class="flex flex-col gap-1">
+                  <label class="text-muted-foreground text-[10px] font-bold uppercase">
+                    AMA Activo (°)
+                  </label>
+                  <input
+                    hlmInput
+                    type="number"
+                    min="0"
+                    max="360"
+                    formControlName="activeRom"
+                    class="min-h-11 w-full text-xs sm:min-h-10"
+                  />
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label class="text-muted-foreground text-[10px] font-bold uppercase">
+                    AMA Pasivo (°)
+                  </label>
+                  <input
+                    hlmInput
+                    type="number"
+                    min="0"
+                    max="360"
+                    formControlName="passiveRom"
+                    class="min-h-11 w-full text-xs sm:min-h-10"
+                  />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2 md:col-span-3">
+                <div class="flex flex-col gap-1">
+                  <span class="text-muted-foreground text-[10px] font-bold uppercase">
+                    Daniels (0–5)
+                  </span>
+                  <hlm-select
+                    class="w-full"
+                    [value]="row.controls.danielsStrength.value"
+                    [itemToString]="danielsItemToString"
+                    (valueChange)="onDanielsChange($index, $event)"
+                  >
+                    <hlm-select-trigger
+                      class="min-h-11 w-full text-xs sm:min-h-10"
+                      aria-label="Fuerza muscular Daniels"
+                    >
+                      <hlm-select-value />
+                    </hlm-select-trigger>
+                    <hlm-select-content *hlmSelectPortal>
+                      @for (g of danielsGrades; track g) {
+                        <hlm-select-item [value]="g">{{ g }}/5</hlm-select-item>
+                      }
+                    </hlm-select-content>
+                  </hlm-select>
+                </div>
+
+                <div class="flex flex-col justify-end">
+                  <button
+                    type="button"
+                    (click)="row.controls.painOnMovement.setValue(!row.controls.painOnMovement.value)"
+                    [attr.aria-pressed]="row.controls.painOnMovement.value"
+                    [class]="
+                      row.controls.painOnMovement.value
+                        ? 'border-destructive/40 bg-destructive/10 text-destructive'
+                        : 'border-border bg-card text-muted-foreground hover:bg-muted/60'
+                    "
+                    class="min-h-11 rounded-lg border px-2 py-1.5 text-xs font-semibold transition-colors sm:min-h-10"
+                  >
+                    Dolor: {{ row.controls.painOnMovement.value ? 'Sí' : 'No' }}
+                  </button>
+                </div>
+              </div>
+
+              <div class="flex justify-end md:col-span-1">
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  class="text-muted-foreground hover:text-destructive min-h-11 min-w-11 sm:min-h-10 sm:min-w-10"
+                  aria-label="Eliminar valoración"
+                  (click)="removeAmaRow.emit($index)"
+                >
+                  <ng-icon name="lucideTrash2" size="16" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+
+        <div>
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            size="sm"
+            class="min-h-11 gap-1.5 sm:min-h-9"
+            (click)="addAmaRow.emit()"
+          >
+            <ng-icon name="lucidePlus" size="15" aria-hidden="true" />
+            Agregar Valoración
+          </button>
+        </div>
+      }
+    </div>
+
+    <!-- Palpación -->
+    <div hlmField>
+      <span hlmFieldLabel>Palpación</span>
+      <app-hybrid-tag-selector
+        formControlName="palpationTags"
+        [frequentOptions]="catalogService.palpationFrequent()"
+        [catalogOptions]="catalogService.palpationCatalog()"
+        noneOption="Sin hallazgos"
+        placeholder="Buscar o agregar hallazgo a la palpación..."
+      />
+      @if (!hidePalpationNotes()) {
+        <input
+          hlmInput
+          type="text"
+          formControlName="palpationNotes"
+          placeholder="Localización anatómica o notas cortas (opcional)..."
+          aria-label="Notas de palpación"
+          class="min-h-11 w-full sm:min-h-10"
+        />
+      }
+    </div>
+
+    <!-- Test Muscular y Pruebas Especiales (batería de hombro intacta) -->
+    <div class="flex flex-col gap-3">
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-foreground text-xs font-bold uppercase tracking-wide">
+            Test Muscular y Pruebas Especiales
+          </span>
+          <div class="flex items-center gap-1" role="group" aria-label="Selector de batería ortopédica">
+            <button
+              type="button"
+              (click)="selectBattery.emit('general')"
+              [attr.aria-pressed]="activeTestBattery() === 'general'"
+              [class]="chipClass(activeTestBattery() === 'general')"
+              class="min-h-9 rounded-lg border px-3 py-1 text-xs font-semibold transition-colors"
+            >
+              General
+            </button>
+            <button
+              type="button"
+              (click)="selectBattery.emit('hombro')"
+              [attr.aria-pressed]="activeTestBattery() === 'hombro'"
+              [class]="chipClass(activeTestBattery() === 'hombro')"
+              class="min-h-9 rounded-lg border px-3 py-1 text-xs font-semibold transition-colors"
+            >
+              Hombro
+            </button>
+          </div>
+        </div>
+
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          size="sm"
+          class="min-h-11 shrink-0 gap-1.5 sm:min-h-9"
+          (click)="addSpecialTestRow.emit()"
+        >
+          <ng-icon name="lucidePlus" size="15" aria-hidden="true" />
+          Agregar Prueba Libre
+        </button>
+      </div>
+
+      @if (activeTestBattery() === 'hombro') {
+        <app-shoulder-tests-battery
+          [results]="shoulderTestResults()"
+          (toggleResult)="toggleShoulderTest.emit($event)"
+        />
+      }
+
+      <div formArrayName="specialTests" class="flex flex-col gap-2">
+        @for (testRow of form().controls.specialTests.controls; track $index) {
+          @if (!isShoulderBatteryTest(testRow.controls.name.value)) {
+            <div
+              [formGroupName]="$index"
+              class="border-border bg-muted/40 flex flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center"
+            >
+              <div class="min-w-0 flex-1">
+                <app-catalog-combobox
+                  formControlName="name"
+                  [options]="catalogService.specialTests()"
+                  placeholder="Seleccionar o escribir prueba especial..."
+                  searchPlaceholder="Buscar prueba (Neer, Lachman, Lasègue)..."
+                  (optionAdded)="catalogService.addSpecialTest($event)"
+                />
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  (click)="testRow.controls.result.setValue('Positivo (+)')"
+                  [attr.aria-pressed]="testRow.controls.result.value === 'Positivo (+)'"
+                  [class]="
+                    testRow.controls.result.value === 'Positivo (+)'
+                      ? 'border-rose-600 bg-rose-600 text-white'
+                      : 'border-border bg-card text-foreground'
+                  "
+                  class="min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold sm:min-h-9"
+                >
+                  Positivo (+)
+                </button>
+                <button
+                  type="button"
+                  (click)="testRow.controls.result.setValue('Negativo (-)')"
+                  [attr.aria-pressed]="testRow.controls.result.value === 'Negativo (-)'"
+                  [class]="
+                    testRow.controls.result.value === 'Negativo (-)'
+                      ? 'border-emerald-600 bg-emerald-600 text-white'
+                      : 'border-border bg-card text-foreground'
+                  "
+                  class="min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold sm:min-h-9"
+                >
+                  Negativo (-)
+                </button>
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  class="text-muted-foreground hover:text-destructive min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
+                  aria-label="Eliminar prueba especial"
+                  (click)="removeSpecialTestRow.emit($index)"
+                >
+                  <ng-icon name="lucideTrash2" size="16" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          }
+        }
+      </div>
+    </div>
+
+    <!-- Pruebas Neurológicas -->
+    <div hlmField>
+      <span hlmFieldLabel>Pruebas Neurológicas</span>
+      <app-hybrid-tag-selector
+        formControlName="neurologicalTags"
+        [frequentOptions]="catalogService.neurologicalFrequent()"
+        [catalogOptions]="catalogService.neurologicalCatalog()"
+        noneOption="Conservadas / Sin déficit"
+        placeholder="Buscar o agregar hallazgo neurológico..."
+      />
+      @if (!hideNeurologicalNotes()) {
+        <input
+          hlmInput
+          type="text"
+          formControlName="neurologicalNotes"
+          placeholder="Notas neurológicas (dermatomas, miotomas, ROT)..."
+          aria-label="Notas neurológicas"
+          class="min-h-11 w-full sm:min-h-10"
+        />
+      }
+    </div>
+  </div>
+</section>

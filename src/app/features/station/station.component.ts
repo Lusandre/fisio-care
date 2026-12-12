@@ -1,131 +1,147 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { MobilityLevel } from '../../models/clinic.models';
-import {
-  StationId,
-  TherapyCategory,
-  TherapyOption,
-} from '../../models/station.models';
+  lucideAlertCircle,
+  lucideBedDouble,
+  lucideCheckCircle2,
+  lucideStethoscope,
+  lucideUsers,
+  lucideX,
+} from '@ng-icons/lucide';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
+import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { AppliedTherapy, MobilityLevel, StationId, TherapyOption } from '../../models/station.models';
+import { ClinicStateService } from '../../services/clinic-state.service';
 import { PhysioStationService } from '../../services/physio-station.service';
-
-type MobileTab = 'stations' | 'attention';
-
-const MOBILITY_LEVELS: MobilityLevel[] = [
-  'Muy limitada',
-  'Moderada',
-  'Funcional',
-  'Completa',
-];
-
-const THERAPY_CATEGORIES: TherapyCategory[] = [
-  'Agentes Físicos / Electroterapia',
-  'Alta Tecnología',
-  'Terapia Manual y Vendajes',
-];
-
-const EVA_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+import { StationAttentionPanelComponent } from './components/station-attention-panel/station-attention-panel.component';
+import { StationBedsBarComponent } from './components/station-beds-bar/station-beds-bar.component';
+import { StationWaitingListComponent } from './components/station-waiting-list/station-waiting-list.component';
 
 @Component({
   selector: 'app-station',
-  imports: [FormsModule],
-  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    NgIcon,
+    HlmButtonImports,
+    HlmBadgeImports,
+    StationBedsBarComponent,
+    StationWaitingListComponent,
+    StationAttentionPanelComponent,
+  ],
+  providers: [
+    provideIcons({
+      lucideStethoscope,
+      lucideCheckCircle2,
+      lucideAlertCircle,
+      lucideX,
+      lucideUsers,
+      lucideBedDouble,
+    }),
+  ],
   templateUrl: './station.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StationComponent {
-  protected readonly stationService = inject(PhysioStationService);
+  readonly stationService = inject(PhysioStationService);
+  private readonly clinicState = inject(ClinicStateService);
 
-  protected readonly mobileTab = signal<MobileTab>('attention');
-  protected readonly assigningStationId = signal<StationId | null>(null);
-  protected readonly justReset = signal(false);
+  readonly mobileTab = signal<'queue' | 'attention'>('queue');
+  readonly isSubmitting = signal(false);
 
-  protected readonly evaNumbers = EVA_NUMBERS;
-  protected readonly mobilityLevels = MOBILITY_LEVELS;
-  protected readonly therapyCategories = THERAPY_CATEGORIES;
-
-  protected readonly occupiedCount = computed(
-    () => this.stationService.stations().filter((s) => s.status === 'Ocupada').length,
+  readonly therapistOptions = computed(() =>
+    this.clinicState.therapists().map((t) => ({ id: t.id, fullName: t.fullName }))
   );
 
-  protected readonly freeStations = computed(() =>
-    this.stationService.stations().filter((s) => s.status === 'Libre'),
-  );
+  readonly patientNamesMap = computed<Record<string, string>>(() => {
+    const map: Record<string, string> = {};
+    for (const p of this.clinicState.patients()) {
+      map[p.id] = p.fullName;
+    }
+    return map;
+  });
 
-  protected optionsForCategory(category: TherapyCategory): TherapyOption[] {
-    return this.stationService.therapyCatalog.filter((t) => t.category === category);
-  }
+  onSelectBed(stationId: StationId): void {
+    const bed = this.stationService.stations().find((s) => s.id === stationId);
+    if (!bed) return;
 
-  protected isTherapySelected(optionId: string): boolean {
-    return (
-      this.stationService
-        .activeDraft()
-        ?.appliedTherapies.some((t) => t.optionId === optionId) ?? false
-    );
-  }
-
-  protected isExerciseSelected(exerciseId: string): boolean {
-    return (
-      this.stationService
-        .activeDraft()
-        ?.homeExercises.some((e) => e.exerciseId === exerciseId) ?? false
-    );
-  }
-
-  protected openStationPatient(stationId: StationId): void {
-    this.stationService.selectStation(stationId);
-    this.mobileTab.set('attention');
-  }
-
-  protected quickAssignClick(stationId: StationId): void {
-    const waiting = this.stationService.waitingPatients();
-    if (waiting.length === 1) {
-      this.assignToStation(waiting[0].id, stationId);
+    if (bed.status === 'Ocupada') {
+      this.stationService.selectStation(stationId);
+      this.mobileTab.set('attention');
       return;
     }
-    this.assigningStationId.set(stationId);
-  }
 
-  protected assignToStation(patientId: string, stationId: StationId): void {
-    this.stationService.assignPatientToStation(patientId, stationId);
-    this.assigningStationId.set(null);
-    this.mobileTab.set('attention');
-  }
-
-  protected onMoveStation(stationId: string): void {
-    if (!stationId) return;
-    this.stationService.moveActivePatientToStation(stationId as StationId);
-  }
-
-  protected evaButtonClass(level: number, isSelected: boolean): string {
-    if (level <= 3) {
-      return isSelected
-        ? 'bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-500/30'
-        : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100';
+    // Si la camilla está libre y hay un paciente primero en espera, no lo asignamos sin confirmación implícita;
+    // solo enfocamos la cola de espera en móvil para que el fisio elija quién pasa.
+    if (this.stationService.waitingPatients().length > 0) {
+      this.mobileTab.set('queue');
     }
-    if (level <= 6) {
-      return isSelected
-        ? 'bg-amber-500 text-white border-amber-600 ring-2 ring-amber-500/30'
-        : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100';
+  }
+
+  async onAssignPatient(payload: { appointmentId: string; stationId: StationId }): Promise<void> {
+    const ok = await this.stationService.assignAppointmentToStation(
+      payload.appointmentId,
+      payload.stationId
+    );
+    if (ok) {
+      this.mobileTab.set('attention');
     }
-    return isSelected
-      ? 'bg-rose-600 text-white border-rose-700 ring-2 ring-rose-500/30'
-      : 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100';
   }
 
-  protected finalizeActiveSession(): void {
-    const pid = this.stationService.selectedPatientId();
-    if (!pid) return;
-    this.stationService.finalizeSession(pid);
+  onTherapistFilterChange(therapistId: string): void {
+    this.stationService.adminTherapistFilter.set(therapistId);
   }
 
-  protected handleReset(): void {
-    this.stationService.resetDemo();
-    this.justReset.set(true);
-    setTimeout(() => this.justReset.set(false), 2000);
+  onMoveStation(targetStationId: StationId): void {
+    void this.stationService.moveActivePatientToStation(targetStationId);
+  }
+
+  onPainScaleChange(painScale: number): void {
+    const patient = this.stationService.activePatient();
+    if (patient) {
+      this.stationService.setPainScale(patient.id, painScale);
+    }
+  }
+
+  onMobilityLevelChange(level: MobilityLevel): void {
+    const patient = this.stationService.activePatient();
+    if (patient) {
+      this.stationService.setMobilityLevel(patient.id, level);
+    }
+  }
+
+  onClinicalNotesChange(notes: string): void {
+    const patient = this.stationService.activePatient();
+    if (patient) {
+      this.stationService.setClinicalNotes(patient.id, notes);
+    }
+  }
+
+  onToggleTherapy(option: TherapyOption): void {
+    const patient = this.stationService.activePatient();
+    if (patient) {
+      this.stationService.toggleTherapy(patient.id, option);
+    }
+  }
+
+  onUpdateTherapyDetail(payload: {
+    optionId: string;
+    patch: Partial<Pick<AppliedTherapy, 'zone' | 'parameters'>>;
+  }): void {
+    const patient = this.stationService.activePatient();
+    if (patient) {
+      this.stationService.updateTherapyDetail(patient.id, payload.optionId, payload.patch);
+    }
+  }
+
+  async onFinalizeSession(): Promise<void> {
+    if (this.isSubmitting()) return;
+    this.isSubmitting.set(true);
+    try {
+      const ok = await this.stationService.finalizeActiveSession();
+      if (ok && !this.stationService.activePatient()) {
+        this.mobileTab.set('queue');
+      }
+    } finally {
+      this.isSubmitting.set(false);
+    }
   }
 }

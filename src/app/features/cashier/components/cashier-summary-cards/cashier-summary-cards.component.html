@@ -1,0 +1,88 @@
+<section aria-label="Resumen de cierre de caja" class="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+  <article hlmCard class="flex flex-col justify-center gap-0.5 border-emerald-200/80 px-3.5 py-2.5">
+    <div class="flex items-center justify-between gap-1.5">
+      <span class="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
+        Recibido USD
+      </span>
+      <ng-icon name="lucideDollarSign" class="h-3.5 w-3.5 text-emerald-600" />
+    </div>
+    <p class="text-lg font-extrabold leading-tight text-foreground tabular-nums sm:text-xl">
+      ${{ usdTotal() | number: '1.2-2' }}
+    </p>
+    <p class="truncate text-[10px] text-muted-foreground">
+      Efectivo, Zelle, Binance
+    </p>
+  </article>
+
+  <article hlmCard class="flex flex-col justify-center gap-0.5 border-sky-200/80 px-3.5 py-2.5">
+    <div class="flex items-center justify-between gap-1.5">
+      <span class="text-[11px] font-semibold uppercase tracking-wide text-sky-700">
+        Recibido Bs
+      </span>
+      <ng-icon name="lucideBanknote" class="h-3.5 w-3.5 text-sky-600" />
+    </div>
+    <p class="text-lg font-extrabold leading-tight text-foreground tabular-nums sm:text-xl">
+      Bs {{ bsTotal() | number: '1.2-2' }}
+    </p>
+    <p class="truncate text-[10px] text-muted-foreground">
+      Pago Móvil, Transf., Efectivo
+    </p>
+  </article>
+
+  <article hlmCard class="flex flex-col justify-center gap-0.5 px-3.5 py-2.5">
+    <div class="flex items-center justify-between gap-1.5">
+      <span class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        Movimientos Hoy
+      </span>
+      <ng-icon name="lucideActivity" class="h-3.5 w-3.5 text-primary" />
+    </div>
+    <p class="text-lg font-extrabold leading-tight text-primary tabular-nums sm:text-xl">
+      {{ movementsCount() }}
+    </p>
+    <p class="truncate text-[10px] text-muted-foreground">
+      {{ todayIso() }}
+    </p>
+  </article>
+
+  <article hlmCard class="flex flex-col justify-center gap-1 border-primary/25 px-3.5 py-2.5">
+    <div class="flex items-center justify-between gap-2">
+      <span class="text-[11px] font-semibold uppercase tracking-wide text-primary">
+        Tasa BCV
+      </span>
+      <div class="flex items-center gap-1 text-[10px] text-muted-foreground">
+        <span
+          hlmBadge
+          variant="outline"
+          class="px-1.5 py-0 text-[10px]"
+          [class.border-emerald-200]="bcvSource() === 'dolarapi'"
+          [class.bg-emerald-50]="bcvSource() === 'dolarapi'"
+          [class.text-emerald-700]="bcvSource() === 'dolarapi'"
+        >
+          {{ bcvSource() === 'dolarapi' ? 'BCV' : 'Manual' }}
+        </span>
+        @if (bcvUpdatedAt(); as updated) {
+          <span class="hidden sm:inline">{{ updated | date: 'dd/MM HH:mm' }}</span>
+        }
+      </div>
+    </div>
+
+    @if (canEditBcv()) {
+      <input
+        hlmInput
+        type="number"
+        step="0.01"
+        min="0.01"
+        class="h-8 px-2 text-right text-base font-extrabold text-primary tabular-nums"
+        [value]="bcvDraft()"
+        (input)="onRateInput($event)"
+        (blur)="commitRate()"
+        (keydown.enter)="commitRate()"
+        aria-label="Tasa BCV en Bolívares por dólar"
+      />
+    } @else {
+      <p class="text-lg font-extrabold leading-tight text-primary tabular-nums sm:text-xl">
+        {{ bcvRate() | number: '1.2-2' }}
+      </p>
+    }
+  </article>
+</section>

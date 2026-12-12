@@ -23,6 +23,7 @@ export class AgendaToolbarComponent {
   readonly currentView = input.required<CalendarViewType>();
   readonly selectedTherapistId = input.required<string>();
   readonly therapists = input.required<readonly Therapist[]>();
+  readonly readOnly = input<boolean>(false);
 
   readonly goToday = output<void>();
   readonly goPrev = output<void>();

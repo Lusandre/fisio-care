@@ -5,17 +5,38 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { FormControl, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideAlertCircle, lucideUserPlus } from '@ng-icons/lucide';
+import {
+  lucideAlertCircle,
+  lucideCheck,
+  lucideChevronsUpDown,
+  lucideSearch,
+  lucideUserPlus,
+} from '@ng-icons/lucide';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
+import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
+import { HlmPopoverImports } from '@spartan-ng/helm/popover';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
-import { Appointment, AppointmentType, TherapyType } from '../../../../models/clinic.models';
+import { HlmSpinner } from '@spartan-ng/helm/spinner';
+import { HlmSwitch } from '@spartan-ng/helm/switch';
+import {
+  Appointment,
+  AppointmentType,
+  DocumentType,
+  Patient,
+  TherapyType,
+} from '../../../../models/clinic.models';
 import { ClinicStateService } from '../../../../services/clinic-state.service';
+import { DateInputEsComponent } from '../../../../shared/components/date-input-es/date-input-es.component';
+import { PhoneNumberPickerComponent } from '../../../../shared/components/phone-number-picker/phone-number-picker.component';
+import { venezuelanMobileValidator } from '../../../../shared/validators/phone.validator';
 import { DURATION_OPTIONS, TIME_SLOTS_30MIN, addMinutesToTime } from '../agenda-models';
 
 export interface AppointmentFormDialogContext {
@@ -31,10 +52,9 @@ export interface AppointmentFormDialogResult {
   saved: boolean;
 }
 
-const APPOINTMENT_TYPES: readonly AppointmentType[] = [
-  'Primera valoración',
-  'Sesión de terapia',
-  'Reevaluación',
+const APPOINTMENT_TYPES: readonly { value: AppointmentType; label: string }[] = [
+  { value: 'Primera valoración', label: 'Primera valoración' },
+  { value: 'Sesión de terapia', label: 'Sesión de fisioterapia' },
 ];
 
 const THERAPY_TYPES: readonly TherapyType[] = [
@@ -45,18 +65,43 @@ const THERAPY_TYPES: readonly TherapyType[] = [
   'Terapia Manual',
 ];
 
+function normalizeSearch(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ');
+}
+
 @Component({
   selector: 'app-appointment-form-dialog',
   imports: [
     FormsModule,
+    ReactiveFormsModule,
     HlmDialogImports,
+    HlmFieldImports,
+    HlmBadgeImports,
+    HlmPopoverImports,
     HlmButton,
     HlmInput,
     HlmLabel,
     HlmSelectImports,
+    HlmSwitch,
+    HlmSpinner,
+    DateInputEsComponent,
+    PhoneNumberPickerComponent,
     NgIcon,
   ],
-  providers: [provideIcons({ lucideAlertCircle, lucideUserPlus })],
+  providers: [
+    provideIcons({
+      lucideAlertCircle,
+      lucideUserPlus,
+      lucideSearch,
+      lucideChevronsUpDown,
+      lucideCheck,
+    }),
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './appointment-form-dialog.component.html',
 })
@@ -72,13 +117,9 @@ export class AppointmentFormDialogComponent {
 
   protected readonly isEditMode = this.ctx.mode === 'edit' && Boolean(this.ctx.appointment);
   protected readonly quickPatientMode = signal(false);
-
-  protected readonly selectedPatientId = signal(
-    this.ctx.appointment?.patientId ?? this.state.patients()[0]?.id ?? '',
-  );
-  protected readonly quickName = signal('');
-  protected readonly quickCedula = signal('V-');
-  protected readonly quickPhone = signal('+58 414 ');
+  protected readonly patientPopoverState = signal<'open' | 'closed'>('closed');
+  protected readonly patientSearchQuery = signal('');
+  protected readonly saving = signal(false);
 
   protected readonly selectedTherapistId = signal(
     this.ctx.appointment?.therapistId ??
@@ -86,19 +127,102 @@ export class AppointmentFormDialogComponent {
         ? this.ctx.initialTherapistId
         : (this.state.therapists()[0]?.id ?? '')),
   );
-  protected readonly date = signal(this.ctx.appointment?.date ?? this.ctx.initialDate);
+  protected readonly dateControl = new FormControl(
+    this.ctx.appointment?.date ?? this.ctx.initialDate,
+    { nonNullable: true, validators: [Validators.required] },
+  );
+  protected readonly dateValue = toSignal(this.dateControl.valueChanges, {
+    initialValue: this.dateControl.value,
+  });
   protected readonly time = signal(this.ctx.appointment?.time ?? this.ctx.initialTime);
   protected readonly durationMinutes = signal(
     this.ctx.appointment?.durationMinutes ?? this.ctx.initialDurationMinutes ?? 60,
   );
+
+  protected readonly selectedPatientId = signal(this.ctx.appointment?.patientId ?? '');
+  protected readonly quickName = signal('');
+  protected readonly quickIsMinor = signal(false);
+  protected readonly quickDocType = signal<DocumentType>('V');
+  protected readonly quickDocNumber = signal('');
+  protected readonly quickRepName = signal('');
+  protected readonly quickRepDocType = signal<DocumentType>('V');
+  protected readonly quickRepDocNumber = signal('');
+  protected readonly quickPhoneControl = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.required, venezuelanMobileValidator()],
+  });
+
   protected readonly appointmentType = signal<AppointmentType>(
-    this.ctx.appointment?.type ?? 'Sesión de terapia',
+    this.ctx.appointment?.type ??
+      this.resolveDefaultAppointmentType(this.selectedPatientId(), false),
   );
   protected readonly therapyType = signal<TherapyType>(
     this.ctx.appointment?.therapyType ?? 'Traumatológica',
   );
   protected readonly notes = signal(this.ctx.appointment?.notes ?? '');
   protected readonly formError = signal<string | null>(null);
+
+  protected readonly selectedTherapistName = computed(
+    () => this.state.getTherapistById(this.selectedTherapistId())?.fullName ?? 'este fisio',
+  );
+
+  protected readonly selectedPatient = computed(() =>
+    this.state.getPatientById(this.selectedPatientId()) ?? null,
+  );
+
+  private readonly activeWithTherapistIds = computed(() => {
+    const therapistId = this.selectedTherapistId();
+    const ids = new Set<string>();
+    for (const apt of this.state.appointments()) {
+      if (apt.therapistId === therapistId && apt.status !== 'Cancelada') {
+        ids.add(apt.patientId);
+      }
+    }
+    return ids;
+  });
+
+  protected readonly therapistActivePatients = computed<Patient[]>(() => {
+    const withTherapist = this.activeWithTherapistIds();
+    return this.state
+      .patients()
+      .filter((p) => {
+        const hasPkg = Boolean(p.activePackage && p.activePackage.remainingSessions > 0);
+        return withTherapist.has(p.id) && (hasPkg || p.profileStatus !== 'complete');
+      });
+  });
+
+  protected readonly otherActivePatients = computed<Patient[]>(() => {
+    const therapistActiveIds = new Set(this.therapistActivePatients().map((p) => p.id));
+    return this.state
+      .patients()
+      .filter(
+        (p) =>
+          !therapistActiveIds.has(p.id) &&
+          Boolean(p.activePackage && p.activePackage.remainingSessions > 0),
+      );
+  });
+
+  protected readonly searchedPatients = computed<Patient[]>(() => {
+    const q = normalizeSearch(this.patientSearchQuery());
+    if (!q) return [];
+    const digitsOnly = q.replace(/\D/g, '');
+
+    return this.state
+      .patients()
+      .filter((p) => {
+        const nameMatch = normalizeSearch(p.fullName).includes(q);
+        const cedulaMatch = normalizeSearch(p.cedula).includes(q);
+        const repMatch = p.representativeName
+          ? normalizeSearch(p.representativeName).includes(q)
+          : false;
+        const digitMatch =
+          digitsOnly.length >= 2 &&
+          ((p.documentNumber ?? '').includes(digitsOnly) ||
+            (p.representativeDocumentNumber ?? '').includes(digitsOnly));
+        return nameMatch || cedulaMatch || repMatch || digitMatch;
+      })
+      .slice(0, 12);
+  });
 
   protected readonly computedEndTime = computed(() =>
     addMinutesToTime(this.time(), this.durationMinutes()),
@@ -107,17 +231,12 @@ export class AppointmentFormDialogComponent {
   protected readonly hasScheduleConflict = computed(() =>
     this.state.hasAppointmentConflict({
       therapistId: this.selectedTherapistId(),
-      date: this.date() || this.ctx.initialDate,
+      date: this.dateValue() || this.ctx.initialDate,
       time: this.time(),
       durationMinutes: this.durationMinutes(),
       excludeAppointmentId: this.ctx.appointment?.id,
     }),
   );
-
-  protected readonly patientItemToString = (id: string): string => {
-    const p = this.state.getPatientById(id);
-    return p ? `${p.fullName} (${p.cedula})` : 'Seleccionar paciente';
-  };
 
   protected readonly therapistItemToString = (id: string): string => {
     const t = this.state.getTherapistById(id);
@@ -127,9 +246,75 @@ export class AppointmentFormDialogComponent {
   protected readonly durationItemToString = (value: number): string =>
     this.durationOptions.find((d) => d.value === value)?.label ?? `${value} min`;
 
-  protected toggleQuickPatient(): void {
-    this.quickPatientMode.update((v) => !v);
+  protected readonly appointmentTypeItemToString = (type: AppointmentType): string =>
+    this.appointmentTypes.find((t) => t.value === type)?.label ?? type;
+
+  protected openQuickPatientFromSearch(): void {
+    const q = this.patientSearchQuery().trim();
+    const digits = q.replace(/\D/g, '');
+    if (q) {
+      if (digits.length >= 5 && digits.length === q.replace(/[\s.-]/g, '').length) {
+        this.quickDocNumber.set(digits.slice(0, 9));
+        this.quickName.set('');
+      } else {
+        this.quickName.set(q);
+      }
+    }
+    this.patientPopoverState.set('closed');
+    this.quickPatientMode.set(true);
     this.formError.set(null);
+    if (!this.isEditMode) {
+      this.appointmentType.set('Primera valoración');
+    }
+  }
+
+  protected exitQuickPatientMode(): void {
+    this.quickPatientMode.set(false);
+    this.formError.set(null);
+    if (!this.isEditMode) {
+      this.appointmentType.set(
+        this.resolveDefaultAppointmentType(this.selectedPatientId(), false),
+      );
+    }
+  }
+
+  protected selectExistingPatient(patient: Patient): void {
+    this.selectedPatientId.set(patient.id);
+    this.patientPopoverState.set('closed');
+    this.patientSearchQuery.set('');
+    this.formError.set(null);
+    if (!this.isEditMode) {
+      this.appointmentType.set(this.resolveDefaultAppointmentType(patient.id, false));
+    }
+  }
+
+  private resolveDefaultAppointmentType(
+    patientId: string,
+    isQuickCreate: boolean,
+  ): AppointmentType {
+    if (isQuickCreate || !patientId) {
+      return 'Primera valoración';
+    }
+    const patient = this.state.getPatientById(patientId);
+    const hasActivePkg = Boolean(
+      patient?.activePackage && patient.activePackage.remainingSessions > 0,
+    );
+    const hasPriorAppointment = this.state
+      .appointments()
+      .some((a) => a.patientId === patientId && a.status !== 'Cancelada');
+    return hasActivePkg || hasPriorAppointment ? 'Sesión de terapia' : 'Primera valoración';
+  }
+
+  protected onDigitsInput(target: { set: (v: string) => void }, raw: string): void {
+    target.set(String(raw ?? '').replace(/\D/g, '').slice(0, 9));
+  }
+
+  protected onDocTypeChange(
+    target: { set: (v: DocumentType) => void },
+    value: DocumentType | DocumentType[] | null | undefined,
+  ): void {
+    const resolved = Array.isArray(value) ? value[0] : value;
+    if (resolved === 'V' || resolved === 'E') target.set(resolved);
   }
 
   protected onSingleStringSelect(
@@ -163,33 +348,87 @@ export class AppointmentFormDialogComponent {
     this.dialogRef.close({ saved: false });
   }
 
-  protected submit(): void {
+  protected async submit(): Promise<void> {
+    if (this.saving()) return;
     this.formError.set(null);
+    this.dateControl.markAsTouched();
+
+    if (this.dateControl.invalid || !this.dateControl.value) {
+      this.formError.set(
+        this.dateControl.hasError('minDate')
+          ? 'No puedes agendar una cita en una fecha anterior a hoy.'
+          : 'Ingresa una fecha válida en formato DD/MM/AAAA.',
+      );
+      return;
+    }
+
     if (this.hasScheduleConflict()) return;
 
     let patientId = this.selectedPatientId();
     if (!this.isEditMode && this.quickPatientMode()) {
-      if (!this.quickName().trim() || !this.quickCedula().trim() || !this.quickPhone().trim()) {
-        this.formError.set('Completa nombre, cédula y teléfono para registrar al paciente.');
+      const fullName = this.quickName().trim();
+      this.quickPhoneControl.markAsTouched();
+      const phone = this.quickPhoneControl.value.trim();
+
+      if (fullName.length < 3) {
+        this.formError.set('Ingresa el nombre completo del paciente (mínimo 3 caracteres).');
         return;
       }
-      const createdPatient = this.state.quickCreatePatient({
-        fullName: this.quickName(),
-        cedula: this.quickCedula(),
-        phone: this.quickPhone(),
-      });
-      patientId = createdPatient.id;
+
+      if (this.quickPhoneControl.invalid || !phone) {
+        this.formError.set('Ingresa un número de teléfono válido.');
+        return;
+      }
+
+      if (this.quickIsMinor()) {
+        const repName = this.quickRepName().trim();
+        const repDoc = this.quickRepDocNumber().replace(/\D/g, '');
+        if (repName.length < 3 || repDoc.length < 6 || repDoc.length > 9) {
+          this.formError.set(
+            'Para un menor sin cédula, completa el nombre y cédula (6–9 dígitos) del representante.',
+          );
+          return;
+        }
+      } else {
+        const doc = this.quickDocNumber().replace(/\D/g, '');
+        if (doc.length < 6 || doc.length > 9) {
+          this.formError.set('La cédula debe tener entre 6 y 9 dígitos numéricos.');
+          return;
+        }
+      }
+
+      this.saving.set(true);
+      try {
+        const { patient, error } = await this.state.quickCreatePatient({
+          fullName,
+          isMinorWithoutId: this.quickIsMinor(),
+          documentType: this.quickDocType(),
+          documentNumber: this.quickDocNumber(),
+          representativeName: this.quickRepName(),
+          representativeDocumentType: this.quickRepDocType(),
+          representativeDocumentNumber: this.quickRepDocNumber(),
+          phone,
+        });
+
+        if (error || !patient) {
+          this.formError.set(error ?? 'No se pudo registrar el paciente.');
+          return;
+        }
+        patientId = patient.id;
+      } finally {
+        this.saving.set(false);
+      }
     }
 
     if (!patientId) {
-      this.formError.set('Selecciona un paciente válido.');
+      this.formError.set('Selecciona o registra un paciente para la cita.');
       return;
     }
 
     const payload = {
       patientId,
       therapistId: this.selectedTherapistId(),
-      date: this.date() || this.ctx.initialDate,
+      date: this.dateControl.value || this.ctx.initialDate,
       time: this.time(),
       durationMinutes: this.durationMinutes(),
       type: this.appointmentType(),

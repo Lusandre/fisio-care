@@ -137,6 +137,71 @@ function createInitialHistories(): InitialEvaluationRecord[] {
       suggestedTherapies: ['Ultrasonido', 'Terapia Manual', 'Kinesiotape'],
       recommendedSessions: 10,
     },
+    {
+      historyKind: 'general',
+      historyNumber: 'HIST-2026-003',
+      admissionDate: today,
+      fullName: 'Lusandre Marcano',
+      cedulaPrefix: 'V-',
+      cedulaNumber: '28349644',
+      birthDate: '2001-01-01',
+      age: 25,
+      dominantHand: 'Diestro',
+      occupation: 'Paciente particular',
+      mobilePhone: '+58 4143958194',
+      homePhone: '',
+      address: 'Puerto La Cruz, Edo. Anzoátegui',
+      email: '',
+      referredBy: 'Particular',
+      medicalDiagnosis: '1) Cervicalgia',
+      personalHistoryTags: [],
+      personalHistoryNotes: '',
+      pharmacologicalTags: [],
+      pharmacologicalNotes: '',
+      anamnesis:
+        'Paciente masculino de 25 años que acude por dolor cervical persistente y rigidez muscular que limita la movilidad del cuello.',
+      affectedZones: ['Cervical'],
+      evaIntensity: 6,
+      painTypes: ['Opresivo'],
+      painDepth: 'Profundo',
+      painPhase: 'Aguda',
+      anomalousSensations: [],
+      painBehaviorTags: ['PM'],
+      painBehaviorNotes: 'Aumenta al mantener posturas prolongadas.',
+      interruptsSleep: false,
+      sleepNotes: '',
+      aggravatingFactors: ['Postura prolongada'],
+      aggravatingNotes: '',
+      mitigatingFactors: ['Reposo', 'Calor'],
+      mitigatingNotes: '',
+      functionalLimitations: ['Rotación cervical'],
+      functionalLimitationsNotes: '',
+      paraclinicalTags: [],
+      paraclinicalNotes: '',
+      gaitPostureTags: ['Cabeza adelantada'],
+      gaitPostureNotes: '',
+      amaMeasurements: [
+        {
+          joint: 'Rotación Cervical Bilat.',
+          activeRom: 55,
+          passiveRom: 70,
+          danielsStrength: 4,
+          painOnMovement: true,
+        },
+      ],
+      palpationNotes: 'Contractura en trapecio superior y musculatura paravertebral cervical.',
+      specialTests: [{ name: 'Test de Spurling', result: 'Negativo (-)' }],
+      neurologicalTags: ['Reflejos conservados', 'Sensibilidad conservada'],
+      neurologicalNotes: '',
+      functionalDiagnosis:
+        'Cervicalgia mecánica con contractura paravertebral y restricción de movilidad cervical.',
+      suggestedTherapies: [
+        'Fisioterapia convencional',
+        'Onda de Choque',
+        'Tecarterapia Radiofrecuencia Selectiva',
+      ],
+      recommendedSessions: 15,
+    },
   ];
 }
 
@@ -161,16 +226,21 @@ export class MedicalHistoriesService {
   }
 
   private loadInitial(): InitialEvaluationRecord[] {
+    const seeds = createInitialHistories();
     try {
       const raw = localStorage.getItem(HISTORIES_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as InitialEvaluationRecord[];
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) {
+          const existingNumbers = new Set(parsed.map((h) => h.historyNumber));
+          const missingSeeds = seeds.filter((s) => !existingNumbers.has(s.historyNumber));
+          return [...parsed, ...missingSeeds];
+        }
       }
     } catch {
       // Fallback
     }
-    return createInitialHistories();
+    return seeds;
   }
 
   getNextHistoryNumber(kind: HistoryKind = 'general'): string {

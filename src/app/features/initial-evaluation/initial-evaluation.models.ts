@@ -12,12 +12,6 @@ export interface ShoulderSpecificData {
   scapularFindings: string[];
 }
 
-export interface BodyZoneDefinition {
-  id: string;
-  label: string;
-  view: BodyView;
-}
-
 export interface AmaMeasurement {
   joint: string;
   activeRom: number;
@@ -44,7 +38,7 @@ export interface InitialEvaluationRecord {
   dominantHand: DominantHand;
   occupation: string;
   mobilePhone: string;
-  homePhone: string;
+  homePhone?: string;
   address: string;
   email: string;
   referredBy: string;
@@ -67,11 +61,11 @@ export interface InitialEvaluationRecord {
   interruptsSleep: boolean;
   sleepNotes: string;
   aggravatingFactors: string[];
-  aggravatingNotes: string;
+  aggravatingNotes?: string;
   mitigatingFactors: string[];
-  mitigatingNotes: string;
+  mitigatingNotes?: string;
   functionalLimitations: string[];
-  functionalLimitationsNotes: string;
+  functionalLimitationsNotes?: string;
 
   paraclinicalTags: string[];
   paraclinicalNotes: string;
@@ -88,7 +82,7 @@ export interface InitialEvaluationRecord {
   recommendedSessions: number;
 }
 
-export const DIAGNOSIS_QUICK_CHIPS = [
+export const DIAGNOSIS_QUICK_CHIPS: readonly string[] = [
   'Lumbalgia',
   'Cervicalgia',
   'Esguince de tobillo',
@@ -96,7 +90,7 @@ export const DIAGNOSIS_QUICK_CHIPS = [
   'Post-operatorio LCA',
 ];
 
-export const PERSONAL_HISTORY_CHIPS = [
+export const PERSONAL_HISTORY_CHIPS: readonly string[] = [
   'Hipertensión (HTA)',
   'Diabetes',
   'Cirugías previas',
@@ -111,15 +105,13 @@ export const PERSONAL_HISTORY_REQUIRES_DETAIL = new Set([
   'Marcapasos / Implantes metálicos',
 ]);
 
-export const PHARMACOLOGICAL_CHIPS = [
-  'AINEs',
-  'Analgésicos',
-  'Relajantes musculares',
-  'Anticoagulantes',
-  'Ninguno',
-];
+export const PAIN_DEPTH_OPTIONS: readonly PainDepth[] = ['Superficial', 'Profundo'];
+export const PAIN_PHASE_OPTIONS: readonly PainPhase[] = ['Aguda', 'Crónica'];
+export const DOMINANT_HAND_OPTIONS: readonly DominantHand[] = ['Diestro', 'Zurdo', 'Ambidiestro'];
+export const EVA_SCALE: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+export const DANIELS_GRADES: readonly number[] = [0, 1, 2, 3, 4, 5];
 
-export const PAIN_TYPE_CHIPS = [
+export const PAIN_TYPE_CHIPS: readonly string[] = [
   'Sordo',
   'Pinchazo',
   'Invalidante',
@@ -128,7 +120,8 @@ export const PAIN_TYPE_CHIPS = [
   'Opresivo',
 ];
 
-export const ANOMALOUS_SENSATION_CHIPS = [
+export const ANOMALOUS_SENSATION_CHIPS: readonly string[] = [
+  'Ninguna',
   'Parestesia',
   'Anestesia',
   'Hipoestesia',
@@ -136,23 +129,23 @@ export const ANOMALOUS_SENSATION_CHIPS = [
   'Alodinia',
 ];
 
-export const PAIN_BEHAVIOR_CHIPS = [
+export const PAIN_BEHAVIOR_CHIPS: readonly string[] = [
   'AM (Matutino)',
   'PM (Vespertino)',
   'AM → PM (Progresivo)',
   'Constante',
 ];
 
-export const AGGRAVATING_CHIPS = [
+export const AGGRAVATING_CHIPS: readonly string[] = [
   'Bipedestación',
   'Sedestación',
   'Marcha',
   'Esfuerzo físico',
 ];
 
-export const MITIGATING_CHIPS = ['Reposo', 'Frío', 'Calor', 'Medicación'];
+export const MITIGATING_CHIPS: readonly string[] = ['Reposo', 'Frío', 'Calor', 'Medicación'];
 
-export const FUNCTIONAL_LIMITATION_CHIPS = [
+export const FUNCTIONAL_LIMITATION_CHIPS: readonly string[] = [
   'Caminar',
   'Subir escaleras',
   'Levantar peso',
@@ -161,103 +154,25 @@ export const FUNCTIONAL_LIMITATION_CHIPS = [
   'Trabajar',
 ];
 
-export const PARACLINICAL_CHIPS = ['Rx', 'RMN', 'Ecografía', 'TAC', 'EMG'];
-
-export const GAIT_POSTURE_CHIPS = [
-  'Marcha normal',
-  'Marcha antálgica',
-  'Claudicación',
-  'Asimetría de hombros',
-  'Rectificación cervical',
-  'Hiperlordosis lumbar',
-];
-
-export const NEUROLOGICAL_CHIPS = [
-  'Reflejos conservados',
-  'Sensibilidad conservada',
-  'Fuerza distal conservada',
-  'Signos radiculares (+)',
-];
-
-export const SHOULDER_DIAGNOSIS_CHIPS = [
-  'Tendinopatía del supraespinoso',
-  'Síndrome de pinzamiento subacromial',
-  'Capsulitis adhesiva (Hombro congelado)',
-  'Lesión SLAP / Labrum',
-  'Luxación / Inestabilidad glenohumeral',
-  'Rotura parcial manguito rotador',
-  'Bursitis subacromial',
-];
-
-export const SHOULDER_ZONE_CHIPS = [
-  'Cara anterior (Corredera bicipital)',
-  'Cara lateral (Deltoides / Subacromial)',
-  'Cara posterior',
-  'Articulación Acromioclavicular (AC)',
-  'Escápula / Trapecio superior',
-  'Irradiación a brazo / codo',
-];
-
-export const SHOULDER_AGGRAVATING_CHIPS = [
-  'Elevar brazo sobre la cabeza',
-  'Llevar mano detrás de la espalda',
-  'Cargar peso',
-  'Dormir de lado',
-  'Movimientos repetitivos overhead',
-];
-
-export const SHOULDER_LIMITATION_CHIPS = [
-  'Peinarse',
-  'Abrocharse detrás',
-  'Alcanzar estante alto',
-  'Vestirse',
-  'Cargar bolsas',
-  'Deporte / Natación',
-];
-
-export const SHOULDER_SCAPULAR_CHIPS = [
-  'Discinesia escapular',
-  'Asimetría de hombros',
-  'Escápula alada',
-  'Crepitación subacromial',
-  'Signo del surco (+)',
-];
-
-export const SHOULDER_SPECIAL_TESTS_PRESET = [
-  'Test de Neer (Pinzamiento)',
-  'Test de Hawkins-Kennedy (Pinzamiento)',
-  'Test de Jobe / Empty Can (Supraespinoso)',
-  'Test de Patte (Infraespinoso)',
-  'Lift-off / Gerber (Subescapular)',
-  'Test de Speed / Yergason (Bíceps)',
-  'Aprensión Anterior (Inestabilidad)',
-  'Cross-Body Adduction (Art. AC)',
-];
-
-export const SHOULDER_DEFAULT_MOVEMENTS = [
-  'Flexión Hombro',
-  'Extensión Hombro',
-  'Abducción Hombro',
-  'Aducción Hombro',
-  'Rotación Interna Hombro',
-  'Rotación Externa Hombro',
-];
-
 export interface TherapySuggestionOption {
   label: string;
   isPlus: boolean;
 }
 
-export const SUGGESTED_THERAPY_OPTIONS: TherapySuggestionOption[] = [
+export const SUGGESTED_THERAPY_OPTIONS: readonly TherapySuggestionOption[] = [
   { label: 'Electroterapia', isPlus: false },
   { label: 'Ultrasonido', isPlus: false },
   { label: 'Termoterapia / Crioterapia', isPlus: false },
   { label: 'Ejercicio Terapéutico', isPlus: false },
   { label: 'Terapia Manual', isPlus: false },
-  { label: 'Ondas de Choque (+Plus)', isPlus: true },
-  { label: 'Tecarterapia (+Plus)', isPlus: true },
+  { label: 'Ondas de Choque', isPlus: true },
+  { label: 'Tecarterapia', isPlus: true },
   { label: 'Kinesiotape', isPlus: false },
 ];
+
+export function normalizeLegacyTherapyName(name: string): string {
+  return name.replace(/\s*\(\+Plus\)$/i, '').trim();
+}
 
 export function formatCedulaThousands(raw: string): string {
   const digits = raw.replace(/\D/g, '').slice(0, 9);

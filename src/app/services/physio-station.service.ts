@@ -1,17 +1,22 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
+import { environment } from '../../environments/environment';
+import { AuthService } from '../core/auth/auth.service';
+import {
+  STATION_REPOSITORY,
+  SessionAlreadyFinalizedError,
+} from '../core/repositories/station.repository';
 import { MobilityLevel } from '../models/clinic.models';
 import {
-  CompletedSessionSummary,
-  HomeExerciseOption,
+  AppliedTherapy,
+  Station,
   StationId,
-  StationPersistedState,
   StationSessionDraft,
   TherapyOption,
   WaitingRoomPatient,
 } from '../models/station.models';
 import { ClinicStateService } from './clinic-state.service';
 
-const STATION_STORAGE_KEY = 'fisio_station_demo_v1';
+const STATION_STORAGE_KEY = 'fisio_station_v2';
 
 export const THERAPY_CATALOG: TherapyOption[] = [
   {
@@ -33,7 +38,7 @@ export const THERAPY_CATALOG: TherapyOption[] = [
     name: 'Ultrasonido',
     category: 'Agentes Físicos / Electroterapia',
     hasAdditionalCharge: false,
-    defaultParamHint: '8 min · 1 MHz / 1.2 W/cm²',
+    defaultParamHint: '8 min · 1 MHz',
   },
   {
     id: 'magnetoterapia',
@@ -61,14 +66,14 @@ export const THERAPY_CATALOG: TherapyOption[] = [
     name: 'Ondas de Choque',
     category: 'Alta Tecnología',
     hasAdditionalCharge: true,
-    defaultParamHint: '2000 disparos / 2.5 bar',
+    defaultParamHint: '2000 disparos',
   },
   {
     id: 'tecarterapia',
     name: 'Tecarterapia',
     category: 'Alta Tecnología',
     hasAdditionalCharge: true,
-    defaultParamHint: '15 min · Capacitivo/Resistivo',
+    defaultParamHint: '15 min',
   },
   {
     id: 'laser-alta',
@@ -82,186 +87,46 @@ export const THERAPY_CATALOG: TherapyOption[] = [
     name: 'Masoterapia / Terapia Manual',
     category: 'Terapia Manual y Vendajes',
     hasAdditionalCharge: false,
-    defaultParamHint: '15 min · Liberación miofascial',
+    defaultParamHint: '15 min',
   },
   {
     id: 'puncion-seca',
     name: 'Punción Seca',
     category: 'Terapia Manual y Vendajes',
     hasAdditionalCharge: false,
-    defaultParamHint: 'Puntos gatillo activos',
+    defaultParamHint: 'Puntos gatillo',
   },
   {
     id: 'kinesiotape',
     name: 'Kinesiotape',
     category: 'Terapia Manual y Vendajes',
     hasAdditionalCharge: false,
-    defaultParamHint: 'Técnica en Y · Tensión 25%',
+    defaultParamHint: 'Vendaje neuromuscular',
   },
   {
     id: 'movilizacion',
     name: 'Movilización Articular',
     category: 'Terapia Manual y Vendajes',
     hasAdditionalCharge: false,
-    defaultParamHint: 'Grado II–III Maitland',
+    defaultParamHint: 'Grado II–III',
   },
 ];
 
-export const STATION_EXERCISE_CATALOG: HomeExerciseOption[] = [
-  { id: 'ex-codman', name: 'Pendular de Codman', defaultSets: 3, defaultReps: '60 seg' },
-  { id: 'ex-gluteo', name: 'Puente de glúteos', defaultSets: 3, defaultReps: '12 reps' },
-  { id: 'ex-cervical', name: 'Estiramiento cervical', defaultSets: 3, defaultReps: '30 seg c/lado' },
-  { id: 'ex-cuad', name: 'Isométrico de cuádriceps', defaultSets: 4, defaultReps: '10 × 6 seg' },
-  { id: 'ex-tobillo', name: 'Elevación de talones excéntrica', defaultSets: 3, defaultReps: '15 reps' },
-];
-
-function createInitialStationState(): StationPersistedState {
-  const now = Date.now();
-  return {
-    selectedPatientId: 'st-pat-1',
-    stations: [
-      {
-        id: 'camilla-1',
-        name: 'Camilla 1',
-        shortLabel: 'C1',
-        status: 'Ocupada',
-        patientId: 'st-pat-1',
-        therapistName: 'Lic. Valeria Mendoza',
-        startedAtMs: now - 8 * 60 * 1000 - 24 * 1000,
-      },
-      {
-        id: 'camilla-2',
-        name: 'Camilla 2',
-        shortLabel: 'C2',
-        status: 'Ocupada',
-        patientId: 'st-pat-2',
-        therapistName: 'Lic. Carlos Pérez',
-        startedAtMs: now - 12 * 60 * 1000 - 10 * 1000,
-      },
-      {
-        id: 'camilla-3',
-        name: 'Camilla 3',
-        shortLabel: 'C3',
-        status: 'Libre',
-        patientId: null,
-        therapistName: null,
-        startedAtMs: null,
-      },
-      {
-        id: 'gimnasio',
-        name: 'Zona Gimnasio / Colchoneta',
-        shortLabel: 'GIM',
-        status: 'Libre',
-        patientId: null,
-        therapistName: null,
-        startedAtMs: null,
-      },
-    ],
-    patients: [
-      {
-        id: 'st-pat-1',
-        clinicPatientId: 'pat-3',
-        appointmentId: 'apt-3',
-        fullName: 'Andrea Valentina Torres',
-        age: 31,
-        phone: '+58 424 555 7712',
-        shortDiagnosis: 'Tendinopatía del supraespinoso',
-        affectedZone: 'Hombro Der.',
-        assignedTherapist: 'Lic. Carlos Pérez',
-        packageInfo: null,
-        queueStatus: 'En camilla',
-      },
-      {
-        id: 'st-pat-2',
-        clinicPatientId: 'pat-2',
-        appointmentId: 'apt-2',
-        fullName: 'José Gregorio Ramírez',
-        age: 46,
-        phone: '+58 412 555 3490',
-        shortDiagnosis: 'Lumbalgia mecánica L4-L5',
-        affectedZone: 'Columna Lumbar',
-        assignedTherapist: 'Lic. Valeria Mendoza',
-        packageInfo: {
-          name: 'Paquete Lumbar',
-          currentSession: 7,
-          totalSessions: 10,
-          remainingSessions: 4,
-        },
-        queueStatus: 'En camilla',
-      },
-      {
-        id: 'st-pat-3',
-        clinicPatientId: 'pat-5',
-        appointmentId: 'apt-5',
-        fullName: 'Camila Sofía Briceño',
-        age: 24,
-        phone: '+58 412 555 6120',
-        shortDiagnosis: 'Esguince lateral de tobillo grado II',
-        affectedZone: 'Tobillo Izq.',
-        assignedTherapist: 'Lic. Carlos Pérez',
-        packageInfo: null,
-        queueStatus: 'En espera',
-      },
-    ],
-    drafts: {
-      'st-pat-1': {
-        patientId: 'st-pat-1',
-        painScale: 5,
-        mobilityLevel: 'Moderada',
-        clinicalNotes: '',
-        appliedTherapies: [
-          {
-            optionId: 'compresa',
-            name: 'Compresa Caliente',
-            category: 'Agentes Físicos / Electroterapia',
-            hasAdditionalCharge: false,
-            zone: 'Hombro Der.',
-            parameters: '15 min',
-          },
-        ],
-        homeExercises: [
-          {
-            exerciseId: 'ex-codman',
-            name: 'Pendular de Codman',
-            sets: 3,
-            reps: '60 seg',
-          },
-        ],
-      },
-      'st-pat-2': {
-        patientId: 'st-pat-2',
-        painScale: 6,
-        mobilityLevel: 'Muy limitada',
-        clinicalNotes: '',
-        appliedTherapies: [
-          {
-            optionId: 'tens',
-            name: 'TENS (Analgesia)',
-            category: 'Agentes Físicos / Electroterapia',
-            hasAdditionalCharge: false,
-            zone: 'Zona Lumbar',
-            parameters: '15 min · 100 Hz',
-          },
-        ],
-        homeExercises: [
-          {
-            exerciseId: 'ex-gluteo',
-            name: 'Puente de glúteos',
-            sets: 3,
-            reps: '12 reps',
-          },
-        ],
-      },
-      'st-pat-3': {
-        patientId: 'st-pat-3',
-        painScale: 4,
-        mobilityLevel: 'Funcional',
-        clinicalNotes: '',
-        appliedTherapies: [],
-        homeExercises: [],
-      },
-    },
-  };
+function createEmptyEightStations(): Station[] {
+  return Array.from({ length: 8 }, (_, idx) => {
+    const num = idx + 1;
+    return {
+      id: `camilla-${num}` as StationId,
+      name: `Camilla ${num}`,
+      shortLabel: `C${num}`,
+      status: 'Libre',
+      patientId: null,
+      appointmentId: null,
+      therapistId: null,
+      therapistName: null,
+      startedAtMs: null,
+    };
+  });
 }
 
 @Injectable({
@@ -270,44 +135,103 @@ function createInitialStationState(): StationPersistedState {
 export class PhysioStationService {
   private readonly destroyRef = inject(DestroyRef);
   private readonly clinicState = inject(ClinicStateService);
-
-  private readonly state = signal<StationPersistedState>(this.loadInitialState());
-  readonly nowMs = signal<number>(Date.now());
-  readonly lastCompletedSummary = signal<CompletedSessionSummary | null>(null);
+  private readonly auth = inject(AuthService);
+  private readonly stationRepo = inject(STATION_REPOSITORY, { optional: true });
 
   readonly therapyCatalog = THERAPY_CATALOG;
-  readonly exerciseCatalog = STATION_EXERCISE_CATALOG;
 
-  readonly stations = computed(() => this.state().stations);
-  readonly patients = computed(() => this.state().patients);
-  readonly selectedPatientId = computed(() => this.state().selectedPatientId);
+  private readonly _stations = signal<Station[]>(createEmptyEightStations());
+  private readonly _drafts = signal<Record<string, StationSessionDraft>>({});
+  readonly selectedStationId = signal<StationId | null>(null);
+  readonly adminTherapistFilter = signal<string>('all');
+  readonly nowMs = signal<number>(Date.now());
+  readonly saving = signal<boolean>(false);
+  readonly actionError = signal<string | null>(null);
+  readonly successMessage = signal<string | null>(null);
 
-  readonly waitingPatients = computed(() =>
-    this.patients().filter((p) => p.queueStatus === 'En espera'),
-  );
+  readonly stations = this._stations.asReadonly();
 
-  readonly activePatient = computed(() => {
-    const id = this.selectedPatientId();
-    return this.patients().find((p) => p.id === id) ?? null;
+  readonly isAdminView = computed(() => this.auth.role() === 'admin');
+
+  readonly effectiveTherapistFilter = computed<string | null>(() => {
+    if (this.isAdminView()) {
+      const f = this.adminTherapistFilter();
+      return f === 'all' ? null : f;
+    }
+    return this.auth.profile()?.id ?? null;
   });
 
-  readonly activePatientStation = computed(() => {
-    const pid = this.selectedPatientId();
-    if (!pid) return null;
-    return this.stations().find((s) => s.patientId === pid) ?? null;
+  readonly occupiedStations = computed(() =>
+    this._stations().filter((s) => s.status === 'Ocupada' && s.patientId !== null),
+  );
+
+  readonly freeStations = computed(() =>
+    this._stations().filter((s) => s.status === 'Libre'),
+  );
+
+  readonly waitingPatients = computed<WaitingRoomPatient[]>(() => {
+    const today = this.clinicState.todayIso;
+    const therapistFilter = this.effectiveTherapistFilter();
+    const occupiedAppointmentIds = new Set(
+      this.occupiedStations()
+        .map((s) => s.appointmentId)
+        .filter((id): id is string => Boolean(id)),
+    );
+
+    return this.clinicState
+      .appointments()
+      .filter((apt) => {
+        if (apt.date !== today) return false;
+        if (apt.status !== 'Confirmada' && apt.status !== 'En sala') return false;
+        if (occupiedAppointmentIds.has(apt.id)) return false;
+        if (therapistFilter && apt.therapistId !== therapistFilter) return false;
+        return true;
+      })
+      .sort((a, b) => a.time.localeCompare(b.time))
+      .map((apt) => this.mapAppointmentToWaitingPatient(apt.id, 'En espera'))
+      .filter((wp): wp is WaitingRoomPatient => wp !== null);
+  });
+
+  readonly patients = computed<WaitingRoomPatient[]>(() => {
+    const occupied = this.occupiedStations()
+      .map((st) =>
+        st.appointmentId
+          ? this.mapAppointmentToWaitingPatient(st.appointmentId, 'En camilla')
+          : st.patientId
+            ? this.mapClinicPatientToWaiting(st.patientId, st.therapistId, 'En camilla')
+            : null,
+      )
+      .filter((wp): wp is WaitingRoomPatient => wp !== null);
+
+    return [...occupied, ...this.waitingPatients()];
+  });
+
+  readonly activePatientStation = computed<Station | null>(() => {
+    const stId = this.selectedStationId();
+    if (!stId) return null;
+    const st = this._stations().find((s) => s.id === stId);
+    return st && st.status === 'Ocupada' && st.patientId ? st : null;
+  });
+
+  readonly activePatient = computed<WaitingRoomPatient | null>(() => {
+    const st = this.activePatientStation();
+    if (!st || !st.patientId) return null;
+    if (st.appointmentId) {
+      return this.mapAppointmentToWaitingPatient(st.appointmentId, 'En camilla');
+    }
+    return this.mapClinicPatientToWaiting(st.patientId, st.therapistId, 'En camilla');
   });
 
   readonly activeDraft = computed<StationSessionDraft | null>(() => {
-    const pid = this.selectedPatientId();
-    if (!pid) return null;
+    const patient = this.activePatient();
+    if (!patient) return null;
     return (
-      this.state().drafts[pid] ?? {
-        patientId: pid,
+      this._drafts()[patient.id] ?? {
+        patientId: patient.id,
         painScale: 5,
         mobilityLevel: 'Moderada',
         clinicalNotes: '',
         appliedTherapies: [],
-        homeExercises: [],
       }
     );
   });
@@ -317,238 +241,248 @@ export class PhysioStationService {
   );
 
   constructor() {
-    const timer = setInterval(() => {
-      this.nowMs.set(Date.now());
-    }, 1000);
-
+    const timer = setInterval(() => this.nowMs.set(Date.now()), 1000);
     this.destroyRef.onDestroy(() => clearInterval(timer));
 
+    this.loadLocalDrafts();
+
     effect(() => {
-      const snapshot = this.state();
+      const drafts = this._drafts();
       try {
-        localStorage.setItem(STATION_STORAGE_KEY, JSON.stringify(snapshot));
+        localStorage.setItem(STATION_STORAGE_KEY, JSON.stringify(drafts));
       } catch {
         // Ignorar errores de almacenamiento
       }
     });
+
+    effect(() => {
+      if (environment.useSupabase && this.auth.user() && this.stationRepo) {
+        void this.refreshStationsFromSupabase();
+      }
+    });
   }
 
-  private loadInitialState(): StationPersistedState {
+  async refreshStationsFromSupabase(): Promise<void> {
+    if (!this.stationRepo) return;
     try {
-      const raw = localStorage.getItem(STATION_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as StationPersistedState;
-        if (parsed && Array.isArray(parsed.stations) && Array.isArray(parsed.patients)) {
-          return parsed;
+      const loaded = await this.stationRepo.loadStations();
+      if (loaded.length > 0) {
+        this._stations.set(loaded);
+        const currentSel = this.selectedStationId();
+        const stillOccupied = loaded.some(
+          (s) => s.id === currentSel && s.status === 'Ocupada',
+        );
+        if (!stillOccupied) {
+          const myId = this.effectiveTherapistFilter();
+          const preferred =
+            loaded.find(
+              (s) => s.status === 'Ocupada' && (!myId || s.therapistId === myId),
+            ) ?? loaded.find((s) => s.status === 'Ocupada');
+          this.selectedStationId.set(preferred?.id ?? null);
         }
       }
     } catch {
-      // Fallback
+      // Mantiene estado local si falla la lectura
     }
-    return createInitialStationState();
   }
 
-  getPatientById(id: string | null): WaitingRoomPatient | undefined {
-    if (!id) return undefined;
-    return this.patients().find((p) => p.id === id);
-  }
-
-  formatElapsed(startedAtMs: number | null): string {
-    if (!startedAtMs) return '00:00';
-    const diffSec = Math.max(0, Math.floor((this.nowMs() - startedAtMs) / 1000));
-    const mins = Math.floor(diffSec / 60);
-    const secs = diffSec % 60;
-    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  }
-
-  /**
-   * Inicia atención desde una cita de la Agenda:
-   * marca la cita como 'En sala' y asigna al paciente a una camilla libre (o cola de espera).
-   */
-  startFromAppointment(appointmentId: string): void {
-    const apt = this.clinicState.appointments().find((a) => a.id === appointmentId);
-    if (!apt) return;
-
-    const clinicPatient = this.clinicState.getPatientById(apt.patientId);
-    const therapist = this.clinicState.getTherapistById(apt.therapistId);
-    if (!clinicPatient) return;
-
-    this.clinicState.updateAppointmentStatus(appointmentId, 'En sala');
-
-    const existing = this.patients().find(
-      (p) => p.appointmentId === appointmentId || p.clinicPatientId === clinicPatient.id,
-    );
-
-    if (existing && existing.queueStatus !== 'Finalizado') {
-      this.state.update((s) => ({
-        ...s,
-        selectedPatientId: existing.id,
-        patients: s.patients.map((p) =>
-          p.id === existing.id ? { ...p, appointmentId } : p,
-        ),
-      }));
-      if (existing.queueStatus === 'En espera') {
-        const free = this.stations().find((st) => st.status === 'Libre');
-        if (free) {
-          this.assignPatientToStation(existing.id, free.id);
+  private loadLocalDrafts(): void {
+    try {
+      const raw = localStorage.getItem(STATION_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<string, StationSessionDraft>;
+        if (parsed && typeof parsed === 'object') {
+          this._drafts.set(parsed);
         }
       }
-      return;
+    } catch {
+      // Ignorar
     }
+  }
 
-    const newId = `st-pat-${Date.now()}`;
-    const zonesText =
-      clinicPatient.clinicalAssessment.affectedZones
-        .map((z) => `${z.zoneName} (${z.laterality})`)
-        .join(', ') || apt.therapyType;
+  private mapAppointmentToWaitingPatient(
+    appointmentId: string,
+    queueStatus: 'En espera' | 'En camilla',
+  ): WaitingRoomPatient | null {
+    const apt = this.clinicState.appointments().find((a) => a.id === appointmentId);
+    if (!apt) return null;
+    const base = this.mapClinicPatientToWaiting(apt.patientId, apt.therapistId, queueStatus);
+    if (!base) return null;
+    return {
+      ...base,
+      appointmentId: apt.id,
+      appointmentTime: apt.time,
+    };
+  }
 
-    const pkg = clinicPatient.activePackage;
-    const newWaitingPatient: WaitingRoomPatient = {
-      id: newId,
-      clinicPatientId: clinicPatient.id,
-      appointmentId,
-      fullName: clinicPatient.fullName,
-      age: 35,
-      phone: clinicPatient.phone,
-      shortDiagnosis: clinicPatient.clinicalAssessment.medicalDiagnosis,
-      affectedZone: zonesText,
+  private mapClinicPatientToWaiting(
+    patientId: string,
+    therapistId: string | null,
+    queueStatus: 'En espera' | 'En camilla',
+  ): WaitingRoomPatient | null {
+    const pat = this.clinicState.getPatientById(patientId);
+    if (!pat) return null;
+    const therapist = therapistId ? this.clinicState.getTherapistById(therapistId) : null;
+    const pkg = pat.activePackage;
+
+    return {
+      id: pat.id,
+      clinicPatientId: pat.id,
+      fullName: pat.fullName,
+      cedula: pat.cedula,
+      phone: pat.phone,
+      shortDiagnosis: pat.clinicalAssessment?.medicalDiagnosis || 'Valoración / Sesión',
+      affectedZone:
+        pat.clinicalAssessment?.affectedZones?.map((z) => z.zoneName).join(', ') ||
+        'Por definir',
+      assignedTherapistId: therapistId ?? undefined,
       assignedTherapist: therapist?.fullName ?? 'Fisioterapeuta',
       packageInfo: pkg
         ? {
             name: pkg.name,
-            currentSession: pkg.totalSessions - pkg.remainingSessions + 1,
+            currentSession: Math.min(pkg.totalSessions, pkg.totalSessions - pkg.remainingSessions + 1),
             totalSessions: pkg.totalSessions,
             remainingSessions: pkg.remainingSessions,
           }
         : null,
-      queueStatus: 'En espera',
+      queueStatus,
     };
+  }
 
-    this.state.update((s) => ({
-      ...s,
-      patients: [...s.patients, newWaitingPatient],
-      drafts: {
-        ...s.drafts,
-        [newId]: {
-          patientId: newId,
-          painScale: 5,
-          mobilityLevel: 'Moderada',
-          clinicalNotes: '',
-          appliedTherapies: [],
-          homeExercises: [],
-        },
-      },
-      selectedPatientId: newId,
-    }));
-
-    const free = this.stations().find((st) => st.status === 'Libre');
-    if (free) {
-      this.assignPatientToStation(newId, free.id);
-    }
+  getPatientById(patientId: string | null): WaitingRoomPatient | null {
+    if (!patientId) return null;
+    return this.patients().find((p) => p.id === patientId) ??
+      this.mapClinicPatientToWaiting(patientId, null, 'En camilla');
   }
 
   selectStation(stationId: StationId): void {
-    const station = this.stations().find((s) => s.id === stationId);
-    if (station?.patientId) {
-      this.state.update((s) => ({ ...s, selectedPatientId: station.patientId }));
+    const st = this._stations().find((s) => s.id === stationId);
+    if (!st || st.status !== 'Ocupada') return;
+    this.selectedStationId.set(stationId);
+    this.actionError.set(null);
+  }
+
+  async assignAppointmentToStation(
+    appointmentId: string,
+    stationId: StationId,
+  ): Promise<boolean> {
+    this.actionError.set(null);
+    this.successMessage.set(null);
+
+    const apt = this.clinicState.appointments().find((a) => a.id === appointmentId);
+    if (!apt) {
+      this.actionError.set('No se encontró la cita seleccionada.');
+      return false;
     }
-  }
 
-  selectPatient(patientId: string): void {
-    this.state.update((s) => ({ ...s, selectedPatientId: patientId }));
-  }
+    const therapist = this.clinicState.getTherapistById(apt.therapistId);
+    const now = Date.now();
 
-  assignPatientToStation(patientId: string, stationId: StationId): void {
-    const patient = this.getPatientById(patientId);
-    if (!patient) return;
-
-    this.state.update((s) => ({
-      ...s,
-      selectedPatientId: patientId,
-      stations: s.stations.map((st) => {
-        if (st.patientId === patientId) {
-          return {
-            ...st,
-            status: 'Libre',
-            patientId: null,
-            therapistName: null,
-            startedAtMs: null,
-          };
-        }
-        if (st.id === stationId) {
-          return {
-            ...st,
-            status: 'Ocupada',
-            patientId,
-            therapistName: patient.assignedTherapist,
-            startedAtMs: Date.now(),
-          };
-        }
-        return st;
-      }),
-      patients: s.patients.map((p) =>
-        p.id === patientId ? { ...p, queueStatus: 'En camilla' } : p,
+    this._stations.update((list) =>
+      list.map((s) =>
+        s.id === stationId
+          ? {
+              ...s,
+              status: 'Ocupada',
+              patientId: apt.patientId,
+              appointmentId: apt.id,
+              therapistId: apt.therapistId,
+              therapistName: therapist?.fullName ?? 'Fisioterapeuta',
+              startedAtMs: now,
+            }
+          : s,
       ),
-    }));
+    );
+
+    this.ensureDraft(apt.patientId);
+    this.selectedStationId.set(stationId);
+    this.clinicState.updateAppointmentStatus(apt.id, 'En sala');
+
+    if (environment.useSupabase && this.stationRepo && this.auth.user()) {
+      try {
+        await this.stationRepo.assignStation(stationId, {
+          patientId: apt.patientId,
+          appointmentId: apt.id,
+          therapistId: apt.therapistId,
+        });
+      } catch (err) {
+        this.actionError.set(
+          err instanceof Error ? err.message : 'No se pudo asignar la camilla en Supabase.',
+        );
+        await this.refreshStationsFromSupabase();
+        return false;
+      }
+    }
+
+    return true;
   }
 
-  moveActivePatientToStation(newStationId: StationId): void {
-    const pid = this.selectedPatientId();
-    if (!pid) return;
-    const target = this.stations().find((s) => s.id === newStationId);
-    if (!target || target.status === 'Ocupada') return;
+  async startFromAppointment(appointmentId: string): Promise<void> {
+    const alreadyInBed = this._stations().find(
+      (s) => s.status === 'Ocupada' && s.appointmentId === appointmentId,
+    );
+    if (alreadyInBed) {
+      this.selectedStationId.set(alreadyInBed.id);
+      return;
+    }
 
-    const currentStation = this.activePatientStation();
-    const preservedStart = currentStation?.startedAtMs ?? Date.now();
-    const patient = this.activePatient();
+    const freeBed = this.freeStations()[0];
+    if (!freeBed) {
+      this.actionError.set('Todas las camillas están ocupadas en este momento.');
+      return;
+    }
 
-    this.state.update((s) => ({
-      ...s,
-      stations: s.stations.map((st) => {
-        if (st.patientId === pid) {
+    await this.assignAppointmentToStation(appointmentId, freeBed.id);
+  }
+
+  async moveActivePatientToStation(targetStationId: StationId): Promise<void> {
+    const current = this.activePatientStation();
+    if (!current || current.id === targetStationId) return;
+    const target = this._stations().find((s) => s.id === targetStationId);
+    if (!target || target.status !== 'Libre') return;
+
+    this._stations.update((list) =>
+      list.map((s) => {
+        if (s.id === current.id) {
           return {
-            ...st,
+            ...s,
             status: 'Libre',
             patientId: null,
+            appointmentId: null,
+            therapistId: null,
             therapistName: null,
             startedAtMs: null,
           };
         }
-        if (st.id === newStationId) {
+        if (s.id === targetStationId) {
           return {
-            ...st,
+            ...s,
             status: 'Ocupada',
-            patientId: pid,
-            therapistName: patient?.assignedTherapist ?? 'Fisioterapeuta',
-            startedAtMs: preservedStart,
+            patientId: current.patientId,
+            appointmentId: current.appointmentId,
+            therapistId: current.therapistId,
+            therapistName: current.therapistName,
+            startedAtMs: current.startedAtMs,
           };
         }
-        return st;
+        return s;
       }),
-    }));
-  }
+    );
 
-  private updateDraft(
-    patientId: string,
-    updater: (draft: StationSessionDraft) => StationSessionDraft,
-  ): void {
-    this.state.update((s) => {
-      const existing: StationSessionDraft = s.drafts[patientId] ?? {
-        patientId,
-        painScale: 5,
-        mobilityLevel: 'Moderada',
-        clinicalNotes: '',
-        appliedTherapies: [],
-        homeExercises: [],
-      };
-      return {
-        ...s,
-        drafts: {
-          ...s.drafts,
-          [patientId]: updater(existing),
-        },
-      };
-    });
+    this.selectedStationId.set(targetStationId);
+
+    if (environment.useSupabase && this.stationRepo && this.auth.user() && current.patientId && current.therapistId) {
+      try {
+        await this.stationRepo.releaseStation(current.id);
+        await this.stationRepo.assignStation(targetStationId, {
+          patientId: current.patientId,
+          appointmentId: current.appointmentId ?? undefined,
+          therapistId: current.therapistId,
+        });
+      } catch {
+        await this.refreshStationsFromSupabase();
+      }
+    }
   }
 
   setPainScale(patientId: string, painScale: number): void {
@@ -573,19 +507,17 @@ export class PhysioStationService {
           appliedTherapies: d.appliedTherapies.filter((t) => t.optionId !== option.id),
         };
       }
+      const nextTherapy: AppliedTherapy = {
+        optionId: option.id,
+        name: option.name,
+        category: option.category,
+        hasAdditionalCharge: option.hasAdditionalCharge,
+        zone: patient?.affectedZone ?? 'Zona tratada',
+        parameters: option.defaultParamHint,
+      };
       return {
         ...d,
-        appliedTherapies: [
-          ...d.appliedTherapies,
-          {
-            optionId: option.id,
-            name: option.name,
-            category: option.category,
-            hasAdditionalCharge: option.hasAdditionalCharge,
-            zone: patient?.affectedZone ?? '',
-            parameters: option.defaultParamHint,
-          },
-        ],
+        appliedTherapies: [...d.appliedTherapies, nextTherapy],
       };
     });
   }
@@ -593,7 +525,7 @@ export class PhysioStationService {
   updateTherapyDetail(
     patientId: string,
     optionId: string,
-    patch: { zone?: string; parameters?: string },
+    patch: Partial<Pick<AppliedTherapy, 'zone' | 'parameters'>>,
   ): void {
     this.updateDraft(patientId, (d) => ({
       ...d,
@@ -603,187 +535,130 @@ export class PhysioStationService {
     }));
   }
 
-  toggleExercise(patientId: string, option: HomeExerciseOption): void {
-    this.updateDraft(patientId, (d) => {
-      const exists = d.homeExercises.some((e) => e.exerciseId === option.id);
-      if (exists) {
-        return {
-          ...d,
-          homeExercises: d.homeExercises.filter((e) => e.exerciseId !== option.id),
-        };
+  async finalizeActiveSession(): Promise<boolean> {
+    if (this.saving()) return false;
+
+    const station = this.activePatientStation();
+    const patient = this.activePatient();
+    const draft = this.activeDraft();
+    if (!station || !patient || !draft) return false;
+
+    this.saving.set(true);
+    this.actionError.set(null);
+    this.successMessage.set(null);
+
+    const therapistId =
+      station.therapistId ??
+      patient.assignedTherapistId ??
+      this.auth.profile()?.id ??
+      this.clinicState.therapists()[0]?.id ??
+      '';
+
+    try {
+      if (environment.useSupabase && this.stationRepo && this.auth.user()) {
+        await this.stationRepo.finalizeSessionAtomic({
+          stationId: station.id,
+          appointmentId: station.appointmentId ?? undefined,
+          patientId: patient.id,
+          therapistId,
+          painScale: draft.painScale,
+          mobilityLevel: draft.mobilityLevel,
+          clinicalNotes: draft.clinicalNotes,
+          appliedTherapies: draft.appliedTherapies,
+        });
+
+        await Promise.all([
+          this.refreshStationsFromSupabase(),
+          this.clinicState.refreshFromRepository(),
+        ]);
+      } else {
+        if (station.appointmentId) {
+          this.clinicState.updateAppointmentStatus(station.appointmentId, 'Completada');
+        }
+
+        this._stations.update((list) =>
+          list.map((s) =>
+            s.id === station.id
+              ? {
+                  ...s,
+                  status: 'Libre',
+                  patientId: null,
+                  appointmentId: null,
+                  therapistId: null,
+                  therapistName: null,
+                  startedAtMs: null,
+                }
+              : s,
+          ),
+        );
       }
-      return {
-        ...d,
-        homeExercises: [
-          ...d.homeExercises,
-          {
-            exerciseId: option.id,
-            name: option.name,
-            sets: option.defaultSets,
-            reps: option.defaultReps,
-          },
-        ],
-      };
-    });
-  }
 
-  updateExercise(
-    patientId: string,
-    exerciseId: string,
-    patch: { sets?: number; reps?: string },
-  ): void {
-    this.updateDraft(patientId, (d) => ({
-      ...d,
-      homeExercises: d.homeExercises.map((e) =>
-        e.exerciseId === exerciseId ? { ...e, ...patch } : e,
-      ),
-    }));
-  }
-
-  finalizeSession(patientId: string): CompletedSessionSummary | null {
-    const patient = this.getPatientById(patientId);
-    const draft = this.state().drafts[patientId];
-    if (!patient || !draft) return null;
-
-    const station = this.stations().find((s) => s.patientId === patientId);
-    const durationFormatted = this.formatElapsed(station?.startedAtMs ?? null);
-
-    const additionalTechNames = draft.appliedTherapies
-      .filter((t) => t.hasAdditionalCharge)
-      .map((t) => t.name);
-
-    const therapiesText =
-      draft.appliedTherapies.length > 0
-        ? draft.appliedTherapies
-            .map(
-              (t) =>
-                `• ${t.name}${t.zone ? ` (${t.zone})` : ''}${
-                  t.parameters ? ` — ${t.parameters}` : ''
-                }`,
-            )
-            .join('\n')
-        : '• Evaluación y manejo clínico general';
-
-    const exercisesText =
-      draft.homeExercises.length > 0
-        ? draft.homeExercises
-            .map((e, idx) => `${idx + 1}. *${e.name}*: ${e.sets} series × ${e.reps}`)
-            .join('\n')
-        : 'Sin ejercicios asignados para hoy.';
-
-    const message = `Hola ${patient.fullName}, resumen de tu sesión hoy en FisioCare:\n\n*Terapias aplicadas:*\n${therapiesText}\n\n*Rutina recomendada en casa:*\n${exercisesText}\n\nAnte cualquier molestia inusual, escríbenos antes de continuar.`;
-    const digits = patient.phone.replace(/\D/g, '');
-    const whatsAppUrl = `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
-
-    // Sincronizar evolución y cierre de cita con ClinicStateService (Historia Clínica + Agenda)
-    if (patient.clinicPatientId) {
-      const therapistObj = this.clinicState
-        .therapists()
-        .find((t) => t.fullName === patient.assignedTherapist);
-
-      const appliedSummary = draft.appliedTherapies.map((t) => t.name).join(', ');
-      const notes =
-        draft.clinicalNotes.trim() ||
-        (appliedSummary
-          ? `Técnicas aplicadas en ${station?.name ?? 'sala'}: ${appliedSummary}.`
-          : `Sesión completada en ${station?.name ?? 'sala'}.`);
-
-      this.clinicState.addSessionEvolution({
-        appointmentId: patient.appointmentId,
-        patientId: patient.clinicPatientId,
-        therapistId: therapistObj?.id ?? this.clinicState.therapists()[0]?.id ?? 'th-1',
-        painScale: draft.painScale,
-        mobilityLevel: draft.mobilityLevel,
-        mobilityNotes: `Atención en ${station?.name ?? 'sala'} (${durationFormatted})`,
-        clinicalNotes: notes,
-        homeRoutine: draft.homeExercises.map((e) => ({
-          exerciseId: e.exerciseId,
-          name: e.name,
-          sets: e.sets,
-          reps: e.reps,
-          notes: '',
-        })),
-        completeAppointment: Boolean(patient.appointmentId),
+      this._drafts.update((map) => {
+        const next = { ...map };
+        delete next[patient.id];
+        return next;
       });
-    }
 
-    const updatedClinicPatient = patient.clinicPatientId
-      ? this.clinicState.getPatientById(patient.clinicPatientId)
-      : undefined;
-
-    const newRemaining = updatedClinicPatient?.activePackage
-      ? updatedClinicPatient.activePackage.remainingSessions
-      : patient.packageInfo && patient.packageInfo.remainingSessions > 0
-        ? patient.packageInfo.remainingSessions - 1
-        : patient.packageInfo?.remainingSessions ?? null;
-
-    const totalSessions =
-      updatedClinicPatient?.activePackage?.totalSessions ??
-      patient.packageInfo?.totalSessions ??
-      null;
-
-    const summary: CompletedSessionSummary = {
-      patientName: patient.fullName,
-      patientPhone: patient.phone,
-      stationName: station?.name ?? 'Sala',
-      durationFormatted,
-      painScale: draft.painScale,
-      mobilityLevel: draft.mobilityLevel,
-      appliedTherapies: draft.appliedTherapies,
-      homeExercises: draft.homeExercises,
-      hasAdditionalTechCharge: additionalTechNames.length > 0,
-      additionalTechNames,
-      remainingPackageSessions: newRemaining,
-      totalPackageSessions: totalSessions,
-      whatsAppUrl,
-    };
-
-    this.state.update((s) => {
-      const updatedStations = s.stations.map((st) =>
-        st.patientId === patientId
-          ? {
-              ...st,
-              status: 'Libre' as const,
-              patientId: null,
-              therapistName: null,
-              startedAtMs: null,
-            }
-          : st,
+      const nextOccupied = this._stations().find((s) => s.status === 'Ocupada');
+      this.selectedStationId.set(nextOccupied?.id ?? null);
+      this.successMessage.set(
+        `Sesión de ${patient.fullName} finalizada. La cita quedó Completada y la ${station.name} quedó libre.`,
       );
+      return true;
+    } catch (err) {
+      if (this.isConcurrencyAlreadyFinalizedError(err)) {
+        if (environment.useSupabase && this.stationRepo && this.auth.user()) {
+          await Promise.all([
+            this.refreshStationsFromSupabase(),
+            this.clinicState.refreshFromRepository(),
+          ]);
+        }
 
-      const updatedPatients = s.patients.map((p) => {
-        if (p.id !== patientId) return p;
-        return {
-          ...p,
-          queueStatus: 'Finalizado' as const,
-          packageInfo: p.packageInfo
-            ? {
-                ...p.packageInfo,
-                currentSession: Math.min(
-                  p.packageInfo.totalSessions,
-                  p.packageInfo.currentSession + 1,
-                ),
-                remainingSessions: newRemaining ?? Math.max(0, p.packageInfo.remainingSessions - 1),
-              }
-            : null,
-        };
-      });
+        this._drafts.update((map) => {
+          const next = { ...map };
+          delete next[patient.id];
+          return next;
+        });
 
-      const nextOccupied = updatedStations.find((st) => st.patientId !== null);
-      return {
-        ...s,
-        stations: updatedStations,
-        patients: updatedPatients,
-        selectedPatientId: nextOccupied?.patientId ?? null,
-      };
-    });
+        const nextOccupied = this._stations().find((s) => s.status === 'Ocupada');
+        this.selectedStationId.set(nextOccupied?.id ?? null);
+        this.successMessage.set(
+          `La sesión de ${patient.fullName} ya había sido registrada. Se actualizó la vista.`,
+        );
+        return true;
+      }
 
-    this.lastCompletedSummary.set(summary);
-    return summary;
+      this.actionError.set(
+        err instanceof Error ? err.message : 'No se pudo finalizar la sesión.',
+      );
+      return false;
+    } finally {
+      this.saving.set(false);
+    }
   }
 
-  dismissSummary(): void {
-    this.lastCompletedSummary.set(null);
+  private isConcurrencyAlreadyFinalizedError(err: unknown): boolean {
+    if (err instanceof SessionAlreadyFinalizedError) return true;
+    if (!(err instanceof Error)) return false;
+    const msg = err.message ?? '';
+    return (
+      msg.includes('23505') ||
+      msg.includes('SESSION_ALREADY_FINALIZED') ||
+      msg.includes('uq_session_evolutions_appointment_id')
+    );
+  }
+
+  dismissFeedback(): void {
+    this.actionError.set(null);
+    this.successMessage.set(null);
+  }
+
+  formatElapsed(startedAtMs: number | null): string {
+    if (!startedAtMs) return '00:00';
+    const diffSec = Math.max(0, Math.floor((this.nowMs() - startedAtMs) / 1000));
+    const mins = Math.floor(diffSec / 60);
+    const secs = diffSec % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   }
 
   resetDemo(): void {
@@ -792,7 +667,43 @@ export class PhysioStationService {
     } catch {
       // Ignorar
     }
-    this.lastCompletedSummary.set(null);
-    this.state.set(createInitialStationState());
+    this._stations.set(createEmptyEightStations());
+    this._drafts.set({});
+    this.selectedStationId.set(null);
+    this.actionError.set(null);
+    this.successMessage.set(null);
+  }
+
+  private ensureDraft(patientId: string): void {
+    if (this._drafts()[patientId]) return;
+    this._drafts.update((map) => ({
+      ...map,
+      [patientId]: {
+        patientId,
+        painScale: 5,
+        mobilityLevel: 'Moderada',
+        clinicalNotes: '',
+        appliedTherapies: [],
+      },
+    }));
+  }
+
+  private updateDraft(
+    patientId: string,
+    updater: (current: StationSessionDraft) => StationSessionDraft,
+  ): void {
+    this._drafts.update((map) => {
+      const base: StationSessionDraft = map[patientId] ?? {
+        patientId,
+        painScale: 5,
+        mobilityLevel: 'Moderada',
+        clinicalNotes: '',
+        appliedTherapies: [],
+      };
+      return {
+        ...map,
+        [patientId]: updater(base),
+      };
+    });
   }
 }

@@ -1,0 +1,264 @@
+@if (patient(); as activePatient) {
+  @if (station(); as activeStation) {
+    @if (draft(); as activeDraft) {
+      <div class="flex flex-col gap-4">
+        <!-- Encabezado de atención activa -->
+        <section hlmCard class="flex flex-col gap-3 p-4">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span hlmBadge class="bg-emerald-600 text-white">
+                  {{ activeStation.shortLabel }} · En atención
+                </span>
+                @if (activePatient.packageInfo; as pkg) {
+                  <span hlmBadge variant="outline" class="border-teal-200 bg-teal-50 text-teal-800">
+                    Sesión {{ pkg.currentSession }}/{{ pkg.totalSessions }}
+                  </span>
+                }
+                <span class="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                  <ng-icon name="lucideClock" class="h-3.5 w-3.5" />
+                  {{ formatElapsed(activeStation.startedAtMs) }}
+                </span>
+              </div>
+
+              <h2 class="mt-2 truncate text-lg font-bold text-foreground">
+                {{ activePatient.fullName }}
+              </h2>
+              <p class="text-xs text-muted-foreground">
+                {{ activePatient.cedula }} · {{ activePatient.shortDiagnosis }} ({{ activePatient.affectedZone }})
+              </p>
+            </div>
+
+            @if (freeStations().length > 0) {
+              <div class="w-full sm:w-44">
+                <hlm-select
+                  [itemToString]="stationItemToString"
+                  (valueChange)="onMoveStation($event)"
+                >
+                  <hlm-select-trigger class="min-h-11 w-full sm:min-h-9" aria-label="Mover a otra camilla">
+                    <hlm-select-value placeholder="Mover de camilla" />
+                  </hlm-select-trigger>
+                  <hlm-select-content *hlmSelectPortal>
+                    @for (bed of freeStations(); track bed.id) {
+                      <hlm-select-item [value]="bed.id">{{ bed.name }}</hlm-select-item>
+                    }
+                  </hlm-select-content>
+                </hlm-select>
+              </div>
+            }
+          </div>
+        </section>
+
+        <!-- Equipos y Técnicas Aplicadas -->
+        <section hlmCard class="flex flex-col gap-4 p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-semibold text-foreground">Equipos y Técnicas Aplicadas</h3>
+              <p class="text-xs text-muted-foreground">
+                Toca para seleccionar los agentes y técnicas de la sesión.
+              </p>
+            </div>
+            @if (hasAdditionalTechSelected()) {
+              <span hlmBadge variant="outline" class="border-amber-300 bg-amber-50 text-amber-800">
+                +Plus Tecnología
+              </span>
+            }
+          </div>
+
+          <div class="flex flex-col gap-4">
+            @for (group of groupedTherapies(); track group.key) {
+              <div class="flex flex-col gap-2">
+                <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <ng-icon [name]="group.icon" class="h-3.5 w-3.5 text-primary" />
+                  <span>{{ group.label }}</span>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                  @for (option of group.options; track option.id) {
+                    @let selected = isTherapySelected(option.id);
+                    <button
+                      type="button"
+                      (click)="toggleTherapy.emit(option)"
+                      [attr.aria-pressed]="selected"
+                      class="inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      [class.border-primary]="selected"
+                      [class.bg-primary]="selected"
+                      [class.text-primary-foreground]="selected"
+                      [class.border-border]="!selected"
+                      [class.bg-background]="!selected"
+                      [class.text-foreground]="!selected"
+                      [class.hover:bg-accent]="!selected"
+                    >
+                      <span>{{ option.name }}</span>
+                      @if (option.hasAdditionalCharge) {
+                        <span
+                          class="rounded px-1 py-0.5 text-[10px] font-bold"
+                          [class.bg-white/20]="selected"
+                          [class.text-white]="selected"
+                          [class.bg-amber-100]="!selected"
+                          [class.text-amber-800]="!selected"
+                        >
+                          +Plus
+                        </span>
+                      }
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+
+          <!-- Detalles opcionales de equipos seleccionados -->
+          @if (activeDraft.appliedTherapies.length > 0) {
+            <div class="flex flex-col gap-2.5 border-t border-border pt-3">
+              <p class="text-xs font-medium text-muted-foreground">
+                Parámetros / Zona aplicada (opcional)
+              </p>
+              @for (item of activeDraft.appliedTherapies; track item.optionId) {
+                <div class="grid grid-cols-1 gap-2 rounded-lg border border-border bg-muted/20 p-2.5 sm:grid-cols-12 sm:items-center">
+                  <span class="text-xs font-semibold text-foreground sm:col-span-4">
+                    {{ item.name }}
+                  </span>
+                  <input
+                    hlmInput
+                    type="text"
+                    class="min-h-11 text-xs sm:col-span-4 sm:min-h-9"
+                    [value]="item.zone"
+                    (input)="onZoneInput(item.optionId, $event)"
+                    placeholder="Zona (ej. Lumbar)"
+                    [attr.aria-label]="'Zona para ' + item.name"
+                  />
+                  <input
+                    hlmInput
+                    type="text"
+                    class="min-h-11 text-xs sm:col-span-4 sm:min-h-9"
+                    [value]="item.parameters"
+                    (input)="onParametersInput(item.optionId, $event)"
+                    placeholder="Parámetros (ej. 15 min)"
+                    [attr.aria-label]="'Parámetros para ' + item.name"
+                  />
+                </div>
+              }
+            </div>
+          }
+        </section>
+
+        <!-- Valoración Rápida y Notas -->
+        <section hlmCard class="flex flex-col gap-4 p-4">
+          <div class="flex items-center gap-2">
+            <ng-icon name="lucideActivity" class="h-4 w-4 text-primary" />
+            <h3 class="text-sm font-semibold text-foreground">Evolución de la Sesión</h3>
+          </div>
+
+          <!-- Escala EVA -->
+          <div class="flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <label hlmLabel class="text-xs font-medium text-muted-foreground">
+                Escala de Dolor (EVA)
+              </label>
+              <span class="text-xs font-bold text-foreground">{{ activeDraft.painScale }}/10</span>
+            </div>
+            <div class="grid grid-cols-5 gap-1.5 sm:grid-cols-10">
+              @for (val of painValues; track val) {
+                @let isSelected = activeDraft.painScale === val;
+                <button
+                  type="button"
+                  (click)="painScaleChange.emit(val)"
+                  [attr.aria-pressed]="isSelected"
+                  class="flex min-h-11 items-center justify-center rounded-lg border text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  [class.border-emerald-600]="isSelected && val <= 3"
+                  [class.bg-emerald-600]="isSelected && val <= 3"
+                  [class.text-white]="isSelected"
+                  [class.border-amber-500]="isSelected && val >= 4 && val <= 6"
+                  [class.bg-amber-500]="isSelected && val >= 4 && val <= 6"
+                  [class.border-rose-600]="isSelected && val >= 7"
+                  [class.bg-rose-600]="isSelected && val >= 7"
+                  [class.border-border]="!isSelected"
+                  [class.bg-background]="!isSelected"
+                  [class.text-foreground]="!isSelected"
+                  [class.hover:bg-accent]="!isSelected"
+                >
+                  {{ val }}
+                </button>
+              }
+            </div>
+          </div>
+
+          <!-- Movilidad -->
+          <div class="flex flex-col gap-2">
+            <label hlmLabel class="text-xs font-medium text-muted-foreground">
+              Movilidad al cierre
+            </label>
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              @for (level of mobilityLevels; track level) {
+                @let isSelected = activeDraft.mobilityLevel === level;
+                <button
+                  type="button"
+                  (click)="mobilityLevelChange.emit(level)"
+                  [attr.aria-pressed]="isSelected"
+                  class="flex min-h-11 items-center justify-center rounded-lg border px-3 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  [class.border-primary]="isSelected"
+                  [class.bg-primary]="isSelected"
+                  [class.text-primary-foreground]="isSelected"
+                  [class.border-border]="!isSelected"
+                  [class.bg-background]="!isSelected"
+                  [class.text-foreground]="!isSelected"
+                  [class.hover:bg-accent]="!isSelected"
+                >
+                  {{ level }}
+                </button>
+              }
+            </div>
+          </div>
+
+          <!-- Notas clínicas -->
+          <div class="flex flex-col gap-2">
+            <label hlmLabel for="station-clinical-notes" class="text-xs font-medium text-muted-foreground">
+              Notas clínicas de la sesión
+            </label>
+            <textarea
+              hlmTextarea
+              id="station-clinical-notes"
+              rows="3"
+              class="min-h-24 text-sm"
+              [value]="activeDraft.clinicalNotes"
+              (input)="onNotesInput($event)"
+              placeholder="Respuesta al tratamiento, tolerancia, observaciones para la próxima sesión..."
+            ></textarea>
+          </div>
+
+          <!-- Botón Finalizar Sesión -->
+          <div class="flex justify-end pt-1">
+            <button
+              hlmBtn
+              type="button"
+              class="min-h-12 w-full gap-2 text-sm font-semibold sm:w-auto sm:px-6"
+              [disabled]="saving()"
+              (click)="finalize.emit()"
+            >
+              @if (saving()) {
+                <hlm-spinner class="size-4" />
+                <span>Guardando evolución...</span>
+              } @else {
+                <ng-icon name="lucideCheckCircle2" class="h-4 w-4" />
+                <span>Finalizar Sesión</span>
+              }
+            </button>
+          </div>
+        </section>
+      </div>
+    }
+  }
+} @else {
+  <section hlmCard class="flex min-h-64 flex-col items-center justify-center gap-3 p-6 text-center">
+    <div class="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+      <ng-icon name="lucideBedDouble" class="h-6 w-6" />
+    </div>
+    <div class="max-w-sm">
+      <h3 class="text-base font-semibold text-foreground">Sin camilla seleccionada</h3>
+      <p class="mt-1 text-xs text-muted-foreground">
+        Toca una camilla ocupada arriba o pasa un paciente desde la lista de espera para registrar su atención.
+      </p>
+    </div>
+  </section>
+}

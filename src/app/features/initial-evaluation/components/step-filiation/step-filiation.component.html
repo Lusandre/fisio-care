@@ -1,0 +1,239 @@
+<section hlmCard [formGroup]="form()" class="gap-5 py-5">
+  <div hlmCardHeader class="border-border border-b pb-4">
+    <h2 hlmCardTitle class="text-lg">1. Filiación y Datos Personales</h2>
+    <p hlmCardDescription>Identificación y contacto principal del paciente.</p>
+  </div>
+
+  <div hlmCardContent class="flex flex-col gap-5">
+    <!-- Precarga rápida desde pacientes registrados (solo en modo creación) -->
+    @if (!isEditMode() && clinicState.patients().length > 0) {
+      <div class="border-primary/25 bg-primary/5 flex flex-col gap-2 rounded-xl border p-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex items-center gap-2 text-xs">
+          <ng-icon name="lucideUserCheck" size="16" class="text-primary shrink-0" aria-hidden="true" />
+          <span class="text-foreground font-medium">
+            ¿El paciente ya está registrado? Precarga sus datos en un toque:
+          </span>
+        </div>
+
+        <hlm-select
+          class="w-full sm:w-72"
+          [itemToString]="patientItemToString"
+          (valueChange)="onPrefillPatientSelect($event)"
+        >
+          <hlm-select-trigger
+            class="bg-card min-h-11 w-full text-xs sm:min-h-9"
+            aria-label="Precargar datos de paciente existente"
+          >
+            <hlm-select-value
+              class="min-w-0 flex-1 truncate text-left"
+              placeholder="Buscar paciente registrado..."
+            />
+          </hlm-select-trigger>
+          <hlm-select-content *hlmSelectPortal>
+            @for (pat of clinicState.patients(); track pat.id) {
+              <hlm-select-item [value]="pat.id">
+                <span class="block truncate">{{ pat.fullName }} · {{ pat.cedula }}</span>
+              </hlm-select-item>
+            }
+          </hlm-select-content>
+        </hlm-select>
+      </div>
+    }
+
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <!-- N° Historia -->
+      <div hlmField>
+        <label hlmFieldLabel for="ev-hist">N° Historia</label>
+        <input
+          hlmInput
+          id="ev-hist"
+          type="text"
+          formControlName="historyNumber"
+          readonly
+          class="bg-muted min-h-11 font-bold sm:min-h-10"
+        />
+      </div>
+
+      <!-- Fecha de Ingreso -->
+      <div hlmField>
+        <label hlmFieldLabel for="ev-adm">Fecha de Ingreso *</label>
+        <app-date-input-es
+          inputId="ev-adm"
+          formControlName="admissionDate"
+          [max]="todayIso()"
+          placeholder="DD/MM/AAAA"
+        />
+        @if (showError(form().controls.admissionDate)) {
+          <hlm-field-error>Fecha requerida (no puede ser futura).</hlm-field-error>
+        }
+      </div>
+
+      <!-- Nombres y Apellidos -->
+      <div hlmField>
+        <label hlmFieldLabel for="ev-name">Nombres y Apellidos *</label>
+        <input
+          hlmInput
+          id="ev-name"
+          type="text"
+          formControlName="fullName"
+          placeholder="Ej. María Alejandra Pérez"
+          class="min-h-11 sm:min-h-10"
+        />
+        @if (showError(form().controls.fullName)) {
+          <hlm-field-error>Requerido (mínimo 3 letras, solo letras y espacios).</hlm-field-error>
+        }
+      </div>
+
+      <!-- Cédula -->
+      <div hlmField>
+        <label hlmFieldLabel for="ev-ci">Cédula de Identidad *</label>
+        <div class="flex items-center gap-2">
+          <hlm-select
+            class="w-20 shrink-0"
+            [value]="form().controls.cedulaPrefix.value"
+            [itemToString]="prefixItemToString"
+            (valueChange)="onPrefixChange($event)"
+          >
+            <hlm-select-trigger
+              class="min-h-11 w-full sm:min-h-10"
+              aria-label="Prefijo de cédula"
+            >
+              <hlm-select-value />
+            </hlm-select-trigger>
+            <hlm-select-content *hlmSelectPortal>
+              @for (pref of cedulaPrefixes; track pref) {
+                <hlm-select-item [value]="pref">{{ pref }}</hlm-select-item>
+              }
+            </hlm-select-content>
+          </hlm-select>
+
+          <input
+            hlmInput
+            id="ev-ci"
+            type="text"
+            inputmode="numeric"
+            formControlName="cedulaNumber"
+            (input)="onCedulaInput()"
+            placeholder="27.450.123"
+            class="min-h-11 min-w-0 flex-1 sm:min-h-10"
+          />
+        </div>
+        @if (showError(form().controls.cedulaNumber)) {
+          <hlm-field-error>Ingresa entre 6 y 9 dígitos numéricos.</hlm-field-error>
+        }
+      </div>
+
+      <!-- Fecha de Nacimiento + Edad -->
+      <div hlmField>
+        <label hlmFieldLabel for="ev-birth">Fecha de Nacimiento *</label>
+        <div class="flex items-center gap-2">
+          <app-date-input-es
+            class="min-w-0 flex-1"
+            inputId="ev-birth"
+            formControlName="birthDate"
+            [max]="todayIso()"
+            placeholder="DD/MM/AAAA"
+          />
+          <span hlmBadge variant="secondary" class="min-h-11 shrink-0 px-3 text-xs font-bold sm:min-h-10">
+            {{ computedAge() }} años
+          </span>
+        </div>
+        @if (showError(form().controls.birthDate)) {
+          <hlm-field-error>Ingresa una fecha válida en formato DD/MM/AAAA (no futura).</hlm-field-error>
+        }
+      </div>
+
+      <!-- Mano Dominante -->
+      <div hlmField>
+        <span hlmFieldLabel>Mano Dominante *</span>
+        <div class="grid grid-cols-3 gap-1.5" role="group" aria-label="Mano dominante">
+          @for (hand of dominantHands; track hand) {
+            @let active = form().controls.dominantHand.value === hand;
+            <button
+              type="button"
+              (click)="form().controls.dominantHand.setValue(hand)"
+              [attr.aria-pressed]="active"
+              [class]="
+                active
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border bg-card text-foreground hover:bg-muted/60'
+              "
+              class="focus-visible:outline-primary min-h-11 rounded-lg border px-2 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:min-h-10"
+            >
+              {{ hand }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Profesión / Oficio -->
+      <div hlmField>
+        <label hlmFieldLabel for="ev-occ">Profesión / Oficio *</label>
+        <input
+          hlmInput
+          id="ev-occ"
+          type="text"
+          formControlName="occupation"
+          placeholder="Ej. Ingeniero / Docente"
+          class="min-h-11 sm:min-h-10"
+        />
+        @if (showError(form().controls.occupation)) {
+          <hlm-field-error>Requerido (mínimo 2 caracteres).</hlm-field-error>
+        }
+      </div>
+
+      <!-- Teléfono Celular -->
+      <div hlmField>
+        <label hlmFieldLabel for="ev-mobile">Teléfono Celular *</label>
+        <app-phone-number-picker inputId="ev-mobile" formControlName="mobilePhone" />
+        @if (showError(form().controls.mobilePhone)) {
+          <hlm-field-error>
+            @if (form().controls.mobilePhone.hasError('invalidIntlPhone')) {
+              Ingresa un número internacional válido (solo dígitos, entre 7 y 15 en total).
+            } @else {
+              Ingresa un teléfono válido (en +58 operadoras 0412/0414/0416/0422/0424/0426 o código de área 02xx).
+            }
+          </hlm-field-error>
+        }
+      </div>
+
+      <!-- E-mail -->
+      <div hlmField>
+        <label hlmFieldLabel for="ev-email">E-mail (Opcional)</label>
+        <input
+          hlmInput
+          id="ev-email"
+          type="email"
+          formControlName="email"
+          placeholder="correo@ejemplo.com"
+          class="min-h-11 sm:min-h-10"
+        />
+        @if (showError(form().controls.email)) {
+          <hlm-field-error>Ingresa un correo electrónico válido.</hlm-field-error>
+        }
+      </div>
+
+      <!-- Dirección -->
+      <div hlmField class="sm:col-span-2 lg:col-span-3">
+        <label hlmFieldLabel for="ev-addr">Dirección de Habitación *</label>
+        <input
+          hlmInput
+          id="ev-addr"
+          type="text"
+          formControlName="address"
+          placeholder="Urb. / Sector, Calle, Municipio"
+          class="min-h-11 sm:min-h-10"
+        />
+        @if (showError(form().controls.address)) {
+          <hlm-field-error>Requerida (mínimo 5 caracteres).</hlm-field-error>
+        }
+      </div>
+
+      <!-- Referido por -->
+      <div hlmField class="sm:col-span-2 lg:col-span-3">
+        <label hlmFieldLabel for="ev-ref">Referido por (Opcional)</label>
+        <app-referral-combobox inputId="ev-ref" formControlName="referredBy" />
+      </div>
+    </div>
+  </div>
+</section>

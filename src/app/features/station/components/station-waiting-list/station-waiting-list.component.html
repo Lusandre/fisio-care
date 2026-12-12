@@ -1,0 +1,114 @@
+<section hlmCard class="flex flex-col gap-3 p-4">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2">
+      <ng-icon name="lucideUsers" class="h-4 w-4 text-primary" />
+      <h2 class="text-sm font-semibold text-foreground">En Espera Hoy</h2>
+      <span hlmBadge variant="secondary" class="text-xs">
+        {{ waitingPatients().length }}
+      </span>
+    </div>
+
+    @if (isAdminView() && therapistOptions().length > 0) {
+      <hlm-select
+        class="w-full sm:w-48"
+        [value]="selectedTherapistFilter()"
+        [itemToString]="therapistItemToString"
+        (valueChange)="onTherapistChange($event)"
+      >
+        <hlm-select-trigger class="min-h-11 w-full sm:min-h-9" aria-label="Filtrar por fisioterapeuta">
+          <hlm-select-value placeholder="Todos los fisios" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          <hlm-select-item value="all">Todos los fisios</hlm-select-item>
+          @for (therapist of therapistOptions(); track therapist.id) {
+            <hlm-select-item [value]="therapist.id">
+              {{ therapist.fullName }}
+            </hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
+    }
+  </div>
+
+  @if (waitingPatients().length === 0) {
+    <div class="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-muted/20 px-4 py-8 text-center">
+      <ng-icon name="lucideUserCheck" class="h-7 w-7 text-muted-foreground/60" />
+      <p class="text-sm font-medium text-foreground">No hay pacientes en espera</p>
+      <p class="text-xs text-muted-foreground">
+        Las citas confirmadas de hoy aparecerán aquí listas para pasar a camilla.
+      </p>
+    </div>
+  } @else {
+    <div class="flex flex-col gap-2.5">
+      @for (patient of waitingPatients(); track patient.appointmentId) {
+        @let selectedBed = getSelectedBed(patient.appointmentId);
+        <article class="flex flex-col gap-2.5 rounded-lg border border-border bg-background p-3 transition-colors hover:border-primary/30">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <h3 class="truncate text-sm font-semibold text-foreground">
+                  {{ patient.fullName }}
+                </h3>
+                @if (patient.packageInfo; as pkg) {
+                  <span hlmBadge variant="outline" class="border-teal-200 bg-teal-50 text-[11px] text-teal-800">
+                    Sesión {{ pkg.currentSession }}/{{ pkg.totalSessions }}
+                  </span>
+                }
+              </div>
+              <p class="mt-0.5 truncate text-xs text-muted-foreground">
+                {{ patient.shortDiagnosis }} · {{ patient.affectedZone }}
+              </p>
+            </div>
+
+            <span class="inline-flex shrink-0 items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
+              <ng-icon name="lucideClock" class="h-3 w-3" />
+              {{ patient.appointmentTime }}
+            </span>
+          </div>
+
+          @if (isAdminView()) {
+            <p class="text-[11px] text-muted-foreground">
+              Fisio: <span class="font-medium text-foreground">{{ patient.assignedTherapist }}</span>
+            </p>
+          }
+
+          <div class="flex flex-wrap items-center gap-2 pt-0.5">
+            @if (freeStations().length > 0 && selectedBed) {
+              <hlm-select
+                class="w-24 shrink-0"
+                [value]="selectedBed"
+                [itemToString]="stationItemToString"
+                (valueChange)="onBedChange(patient.appointmentId, $event)"
+              >
+                <hlm-select-trigger class="min-h-11 w-full sm:min-h-10" aria-label="Seleccionar camilla libre">
+                  <hlm-select-value />
+                </hlm-select-trigger>
+                <hlm-select-content *hlmSelectPortal>
+                  @for (bed of freeStations(); track bed.id) {
+                    <hlm-select-item [value]="bed.id">{{ bed.shortLabel }}</hlm-select-item>
+                  }
+                </hlm-select-content>
+              </hlm-select>
+
+              <button
+                hlmBtn
+                type="button"
+                size="sm"
+                class="min-h-11 flex-1 gap-1.5 sm:min-h-10"
+                [disabled]="saving()"
+                (click)="onAssign(patient.appointmentId)"
+              >
+                <span>Pasar a {{ stationItemToString(selectedBed) }}</span>
+                <ng-icon name="lucideArrowRight" class="h-4 w-4" />
+              </button>
+            } @else {
+              <p class="w-full rounded-md bg-amber-50 px-2.5 py-2 text-center text-xs font-medium text-amber-800">
+                Todas las camillas están ocupadas
+              </p>
+            }
+          </div>
+        </article>
+      }
+    </div>
+  }
+</section>
