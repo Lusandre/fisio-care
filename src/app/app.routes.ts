@@ -122,6 +122,16 @@ export const routes: Routes = [
     redirectTo: 'configuracion/catalogos',
   },
   {
+    path: 'ayuda',
+    title: 'Centro de Ayuda | FisioCare',
+    canActivate: [
+      authGuard,
+      roleGuard(['admin', 'recepcion', 'fisioterapeuta', 'pasante']),
+    ],
+    loadComponent: () =>
+      import('./features/help/help.component').then((m) => m.HelpComponent),
+  },
+  {
     path: '**',
     redirectTo: 'agenda',
   },

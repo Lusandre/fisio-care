@@ -40,9 +40,16 @@
         Autocompletado desde la sesión de hoy ({{ info.therapistName }}):
       </p>
       <p class="mt-0.5 text-[11px] text-emerald-800">
-        1 sesión cargada
+        @if (info.sessionCoveredByBalance) {
+          <span class="font-semibold">Sesión cubierta por saldo a favor</span>
+        } @else {
+          <span>1 sesión por cobrar</span>
+        }
         @if (info.extrasCount > 0) {
-          <span> + {{ info.extrasCount }} tratamiento(s) adicional(es) con costo extra</span>
+          <span> + {{ info.extrasCount }} tratamiento(s) +Plus pendiente(s)</span>
+        }
+        @if (info.coveredExtraNames.length > 0) {
+          <span> · Cubierto(s) por saldo: {{ info.coveredExtraNames.join(', ') }}</span>
         }
         @if (info.conventionalNames.length > 0) {
           <span> · En sala: {{ info.conventionalNames.join(', ') }}</span>
@@ -91,6 +98,34 @@
   </div>
 
   <!-- Modo de cobro -->
+  @let bal = selectedPatientBalance();
+  <div class="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-muted/25 px-3 py-2 text-xs">
+    <span class="font-semibold text-muted-foreground">Saldo actual:</span>
+    @if (bal.sessionsBalance > 0) {
+      <span hlmBadge variant="outline" class="border-emerald-200 bg-emerald-50 text-emerald-800">
+        Sesiones: +{{ bal.sessionsBalance }} a favor
+      </span>
+    } @else if (bal.sessionsBalance < 0) {
+      <span hlmBadge variant="outline" class="border-amber-300 bg-amber-50 text-amber-900">
+        Sesiones: {{ -bal.sessionsBalance }} pendiente(s)
+      </span>
+    } @else {
+      <span hlmBadge variant="secondary">Sesiones: Al día</span>
+    }
+
+    @for (ex of nonZeroExtraBalances(); track ex.key) {
+      @if (ex.balance > 0) {
+        <span hlmBadge variant="outline" class="border-emerald-200 bg-emerald-50 text-emerald-800">
+          {{ ex.label }}: +{{ ex.balance }} a favor
+        </span>
+      } @else {
+        <span hlmBadge variant="outline" class="border-amber-300 bg-amber-50 text-amber-900">
+          {{ ex.label }}: {{ -ex.balance }} pend.
+        </span>
+      }
+    }
+  </div>
+
   <div class="grid grid-cols-2 gap-1 rounded-xl border border-border bg-muted p-1">
     <button
       type="button"

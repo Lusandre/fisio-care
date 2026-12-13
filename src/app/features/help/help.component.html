@@ -1,0 +1,165 @@
+<div class="mx-auto flex w-full max-w-6xl flex-col gap-5 p-3 sm:p-5">
+  <!-- Encabezado -->
+  <header class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+        <ng-icon name="lucideHelpCircle" class="h-5 w-5" />
+      </div>
+      <div>
+        <h1 class="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+          Centro de Ayuda y Manual
+        </h1>
+        <p class="text-xs text-muted-foreground sm:text-sm">
+          Guía rápida paso a paso para Recepción, Fisioterapeutas y Administración.
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <!-- Buscador y filtros por rol -->
+  <section hlmCard class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+    <div class="relative w-full sm:max-w-xs">
+      <ng-icon
+        name="lucideSearch"
+        class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+      />
+      <input
+        hlmInput
+        type="search"
+        class="min-h-11 w-full pl-9 sm:min-h-10"
+        [value]="searchQuery()"
+        (input)="onSearchInput($event)"
+        placeholder="Buscar tema (ej. pago mixto, camilla)..."
+        aria-label="Buscar en el manual"
+      />
+    </div>
+
+    <div class="flex flex-wrap gap-1.5">
+      <button
+        type="button"
+        (click)="roleFilter.set('all')"
+        class="min-h-10 rounded-lg border px-3 text-xs font-semibold transition-colors"
+        [class.border-primary]="roleFilter() === 'all'"
+        [class.bg-primary]="roleFilter() === 'all'"
+        [class.text-primary-foreground]="roleFilter() === 'all'"
+        [class.border-border]="roleFilter() !== 'all'"
+        [class.bg-background]="roleFilter() !== 'all'"
+      >
+        Todos
+      </button>
+      <button
+        type="button"
+        (click)="roleFilter.set('recepcion')"
+        class="min-h-10 rounded-lg border px-3 text-xs font-semibold transition-colors"
+        [class.border-primary]="roleFilter() === 'recepcion'"
+        [class.bg-primary]="roleFilter() === 'recepcion'"
+        [class.text-primary-foreground]="roleFilter() === 'recepcion'"
+        [class.border-border]="roleFilter() !== 'recepcion'"
+        [class.bg-background]="roleFilter() !== 'recepcion'"
+      >
+        Recepción
+      </button>
+      <button
+        type="button"
+        (click)="roleFilter.set('fisioterapeuta')"
+        class="min-h-10 rounded-lg border px-3 text-xs font-semibold transition-colors"
+        [class.border-primary]="roleFilter() === 'fisioterapeuta'"
+        [class.bg-primary]="roleFilter() === 'fisioterapeuta'"
+        [class.text-primary-foreground]="roleFilter() === 'fisioterapeuta'"
+        [class.border-border]="roleFilter() !== 'fisioterapeuta'"
+        [class.bg-background]="roleFilter() !== 'fisioterapeuta'"
+      >
+        Fisioterapeutas
+      </button>
+      <button
+        type="button"
+        (click)="roleFilter.set('general')"
+        class="min-h-10 rounded-lg border px-3 text-xs font-semibold transition-colors"
+        [class.border-primary]="roleFilter() === 'general'"
+        [class.bg-primary]="roleFilter() === 'general'"
+        [class.text-primary-foreground]="roleFilter() === 'general'"
+        [class.border-border]="roleFilter() !== 'general'"
+        [class.bg-background]="roleFilter() !== 'general'"
+      >
+        Historias y Presupuestos
+      </button>
+    </div>
+  </section>
+
+  <!-- Secciones del manual -->
+  <div class="flex flex-col gap-4">
+    @for (sec of filteredSections(); track sec.id) {
+      <article hlmCard class="grid grid-cols-1 gap-5 p-4 sm:p-5 lg:grid-cols-12 lg:items-center">
+        <div class="flex flex-col gap-3 lg:col-span-7">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span hlmBadge variant="outline" class="border-teal-200 bg-teal-50 text-xs text-teal-800">
+              {{ sec.roleLabel }}
+            </span>
+            <a
+              hlmBtn
+              [routerLink]="[sec.route]"
+              variant="outline"
+              size="sm"
+              class="min-h-9 gap-1.5 text-xs"
+            >
+              <span>{{ sec.routeLabel }}</span>
+              <ng-icon name="lucideArrowRight" class="h-3.5 w-3.5" />
+            </a>
+          </div>
+
+          <div>
+            <h2 class="text-base font-bold text-foreground sm:text-lg">{{ sec.title }}</h2>
+            <p class="mt-1 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+              {{ sec.summary }}
+            </p>
+          </div>
+
+          <ol class="flex flex-col gap-1.5 text-xs text-foreground sm:text-sm">
+            @for (step of sec.steps; track $index) {
+              <li class="flex items-start gap-2">
+                <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-bold text-primary">
+                  {{ $index + 1 }}
+                </span>
+                <span>{{ step }}</span>
+              </li>
+            }
+          </ol>
+
+          @if (sec.tips.length > 0) {
+            <div class="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-900">
+              <span class="font-semibold">Tip:</span> {{ sec.tips[0] }}
+            </div>
+          }
+        </div>
+
+        <!-- Captura real del módulo -->
+        <div class="lg:col-span-5">
+          @if (!missingImages()[sec.id]) {
+            <div class="overflow-hidden rounded-xl border border-border bg-muted/30 shadow-xs">
+              <img
+                [ngSrc]="sec.imageSrc"
+                width="1280"
+                height="800"
+                [alt]="sec.imageAlt"
+                (error)="onImageError(sec.id)"
+                class="h-auto w-full object-cover"
+              />
+            </div>
+          } @else {
+            <div class="flex min-h-44 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-muted/20 p-4 text-center">
+              <ng-icon name="lucideImage" class="h-6 w-6 text-muted-foreground/60" />
+              <p class="text-xs text-muted-foreground">
+                Captura aún no generada. Ejecuta <code class="rounded bg-muted px-1 py-0.5">npm run docs:screenshots</code>.
+              </p>
+            </div>
+          }
+        </div>
+      </article>
+    } @empty {
+      <section hlmCard class="flex flex-col items-center justify-center gap-2 p-10 text-center">
+        <ng-icon name="lucideBookOpen" class="h-7 w-7 text-muted-foreground/60" />
+        <p class="text-sm font-semibold text-foreground">No se encontraron guías para "{{ searchQuery() }}"</p>
+      </section>
+    }
+  </div>
+</div>

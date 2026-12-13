@@ -1,6 +1,8 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { environment } from '../../environments/environment';
 import { AuthService, StaffRole } from '../core/auth/auth.service';
+import { ErrorNotificationService } from '../core/errors/error-notification.service';
+import { toFriendlyNetworkError } from '../core/network/network-status.service';
 import {
   CreateManagedUserDto,
   ManagedUser,
@@ -98,6 +100,7 @@ function buildInitials(fullName: string): string {
 export class UserManagementService {
   private readonly usersRepo = inject(USERS_REPOSITORY);
   private readonly auth = inject(AuthService);
+  private readonly errorNotifications = inject(ErrorNotificationService);
 
   private readonly _users = signal<ManagedUser[]>(this.loadInitialUsers());
   readonly users = this._users.asReadonly();
@@ -171,14 +174,21 @@ export class UserManagementService {
 
   async createUser(dto: CreateManagedUserDto): Promise<{ error: string | null }> {
     if (environment.useSupabase) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        return {
+          error: 'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+        };
+      }
       this._saving.set(true);
       try {
         const { data, error } = await this.usersRepo.createUser(dto);
         if (error || !data) {
-          return { error: error ?? 'No se pudo crear el usuario.' };
+          return { error: toFriendlyNetworkError(error, 'No se pudo crear el usuario.') };
         }
         this._users.update((list) => [data, ...list]);
         return { error: null };
+      } catch (err) {
+        return { error: toFriendlyNetworkError(err, 'No se pudo crear el usuario.') };
       } finally {
         this._saving.set(false);
       }
@@ -209,14 +219,21 @@ export class UserManagementService {
     dto: UpdateManagedUserDto,
   ): Promise<{ error: string | null }> {
     if (environment.useSupabase) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        return {
+          error: 'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+        };
+      }
       this._saving.set(true);
       try {
         const { data, error } = await this.usersRepo.updateUser(userId, dto);
         if (error || !data) {
-          return { error: error ?? 'No se pudo actualizar el usuario.' };
+          return { error: toFriendlyNetworkError(error, 'No se pudo actualizar el usuario.') };
         }
         this._users.update((list) => list.map((u) => (u.id === userId ? data : u)));
         return { error: null };
+      } catch (err) {
+        return { error: toFriendlyNetworkError(err, 'No se pudo actualizar el usuario.') };
       } finally {
         this._saving.set(false);
       }
@@ -250,8 +267,32 @@ export class UserManagementService {
 
   async updateUserRole(userId: string, newRole: StaffRole): Promise<void> {
     if (environment.useSupabase) {
-      const { error } = await this.usersRepo.updateUserRole(userId, newRole);
-      if (error) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        this.errorNotifications.notify({
+          title: 'Sin conexión',
+          message: 'Sin conexión a internet. No se pudo actualizar el rol.',
+          isChunkError: false,
+        });
+        return;
+      }
+      try {
+        const { error } = await this.usersRepo.updateUserRole(userId, newRole);
+        if (error) {
+          this.errorNotifications.notify({
+            title: 'Error al cambiar rol',
+            message: toFriendlyNetworkError(error, 'No se pudo actualizar el rol.'),
+            isChunkError: false,
+          });
+          return;
+        }
+      } catch (err) {
+        this.errorNotifications.notify({
+          title: 'Error al cambiar rol',
+          message: toFriendlyNetworkError(err, 'No se pudo actualizar el rol.'),
+          isChunkError: false,
+        });
+        return;
+      }
     }
 
     this._users.update((list) =>
@@ -265,8 +306,32 @@ export class UserManagementService {
     const nextActive = !target.isActive;
 
     if (environment.useSupabase) {
-      const { error } = await this.usersRepo.setUserActive(userId, nextActive);
-      if (error) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        this.errorNotifications.notify({
+          title: 'Sin conexión',
+          message: 'Sin conexión a internet. No se pudo cambiar el estado del usuario.',
+          isChunkError: false,
+        });
+        return;
+      }
+      try {
+        const { error } = await this.usersRepo.setUserActive(userId, nextActive);
+        if (error) {
+          this.errorNotifications.notify({
+            title: 'Error al actualizar usuario',
+            message: toFriendlyNetworkError(error, 'No se pudo cambiar el estado del usuario.'),
+            isChunkError: false,
+          });
+          return;
+        }
+      } catch (err) {
+        this.errorNotifications.notify({
+          title: 'Error al actualizar usuario',
+          message: toFriendlyNetworkError(err, 'No se pudo cambiar el estado del usuario.'),
+          isChunkError: false,
+        });
+        return;
+      }
     }
 
     this._users.update((list) =>

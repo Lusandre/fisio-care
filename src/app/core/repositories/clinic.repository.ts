@@ -1,4 +1,4 @@
-import { InjectionToken } from '@angular/core';
+import { InjectionToken, inject } from '@angular/core';
 import {
   Appointment,
   AppointmentStatus,
@@ -19,6 +19,7 @@ import {
   SessionEvolution,
   TherapyType,
 } from '../../models/clinic.models';
+import { SupabaseClinicRepository } from './supabase/supabase-clinic.repository';
 
 export interface CreatePatientDto {
   fullName: string;
@@ -42,6 +43,13 @@ export interface CompletePatientProfileDto {
   occupation: string;
   address: string;
   referredBy?: string;
+}
+
+export interface UpdatePatientBasicInfoDto {
+  fullName: string;
+  phone: string;
+  email?: string;
+  representativeName?: string | null;
 }
 
 export interface CreateAppointmentDto {
@@ -97,6 +105,7 @@ export interface ClinicRepository {
   loadSnapshot(): Promise<ClinicPersistedState>;
   createPatient(dto: CreatePatientDto): Promise<Patient>;
   completePatientProfile(patientId: string, dto: CompletePatientProfileDto): Promise<Patient>;
+  updatePatientBasicInfo(patientId: string, dto: UpdatePatientBasicInfoDto): Promise<Patient>;
   updateAssessment(patientId: string, assessment: ClinicalAssessment): Promise<void>;
   createAppointment(dto: CreateAppointmentDto): Promise<Appointment>;
   updateAppointment(appointmentId: string, dto: UpdateAppointmentDto): Promise<Appointment>;
@@ -111,6 +120,7 @@ export interface ClinicRepository {
   ): Promise<{ packageDeducted: boolean }>;
   saveEvolution(dto: CreateEvolutionDto): Promise<SessionEvolution>;
   recordPayment(dto: CreatePaymentDto): Promise<PaymentRecord>;
+  voidPayment(paymentId: string, reason: string): Promise<PaymentRecord>;
   getLatestExchangeRate(currency?: string): Promise<ExchangeRateRecord | null>;
   insertManualExchangeRate(rate: number, currency?: string): Promise<ExchangeRateRecord>;
   updateBcvRate(rate: number): Promise<void>;
@@ -118,4 +128,8 @@ export interface ClinicRepository {
 
 export const CLINIC_REPOSITORY = new InjectionToken<ClinicRepository>(
   'CLINIC_REPOSITORY',
+  {
+    providedIn: 'root',
+    factory: () => inject(SupabaseClinicRepository),
+  },
 );

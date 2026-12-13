@@ -1,5 +1,5 @@
 import { Injectable, effect, inject, signal } from '@angular/core';
-import { formatIsoDate } from '../data/mock-clinic.data';
+import { formatIsoDate } from '../shared/utils/date.utils';
 import {
   HistoryKind,
   InitialEvaluationRecord,
@@ -260,6 +260,13 @@ export class MedicalHistoriesService {
     const normalized = cedulaWithPrefix.trim().toUpperCase();
     return this._histories().filter(
       (h) => `${h.cedulaPrefix}${h.cedulaNumber}`.toUpperCase() === normalized,
+    );
+  }
+
+  getHistoryByNumber(historyNumber: string): InitialEvaluationRecord | undefined {
+    const target = historyNumber.trim().toUpperCase();
+    return this._histories().find(
+      (h) => h.historyNumber.trim().toUpperCase() === target,
     );
   }
 

@@ -5,9 +5,21 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  lucideArrowLeft,
+  lucideFileText,
+  lucideMessageCircle,
+  lucidePencil,
+  lucidePlus,
+  lucideWallet,
+} from '@ng-icons/lucide';
+import { HlmBadgeImports } from '@spartan-ng/helm/badge';
+import { HlmButton } from '@spartan-ng/helm/button';
+import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
+import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
 import { AuthService } from '../../core/auth/auth.service';
 import { Patient } from '../../models/clinic.models';
 import { ClinicStateService } from '../../services/clinic-state.service';
@@ -22,7 +34,27 @@ import {
   HistoryKind,
   InitialEvaluationRecord,
 } from '../initial-evaluation/initial-evaluation.models';
-import { PainChartComponent } from './pain-chart.component';
+import {
+  EditPatientDialogComponent,
+  EditPatientDialogContext,
+  EditPatientDialogResult,
+} from './components/edit-patient-dialog/edit-patient-dialog.component';
+import {
+  EvolutionTimelineItem,
+  PatientEvolutionTabComponent,
+} from './components/patient-evolution-tab/patient-evolution-tab.component';
+import { PatientHistoriesTabComponent } from './components/patient-histories-tab/patient-histories-tab.component';
+import {
+  PatientFilterCounts,
+  PatientListBadge,
+  PatientListComponent,
+  PatientListItem,
+  PatientQuickFilter,
+} from './components/patient-list/patient-list.component';
+import {
+  AppliedTherapyAuditItem,
+  PatientOverviewTabComponent,
+} from './components/patient-overview-tab/patient-overview-tab.component';
 
 type PatientTab = 'datos' | 'historias' | 'evolucion';
 type ViewMode = 'detail' | 'create' | 'edit';
@@ -30,10 +62,27 @@ type ViewMode = 'detail' | 'create' | 'edit';
 @Component({
   selector: 'app-patients',
   imports: [
-    FormsModule,
     RouterLink,
-    PainChartComponent,
+    NgIcon,
+    HlmCardImports,
+    HlmButton,
+    HlmBadgeImports,
+    HlmSkeleton,
     InitialEvaluationComponent,
+    PatientListComponent,
+    PatientOverviewTabComponent,
+    PatientHistoriesTabComponent,
+    PatientEvolutionTabComponent,
+  ],
+  providers: [
+    provideIcons({
+      lucideArrowLeft,
+      lucidePlus,
+      lucidePencil,
+      lucideMessageCircle,
+      lucideFileText,
+      lucideWallet,
+    }),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './patients.component.html',
@@ -45,28 +94,94 @@ export class PatientsComponent {
   private readonly dialogService = inject(HlmDialogService);
 
   protected readonly searchQuery = signal('');
+  protected readonly quickFilter = signal<PatientQuickFilter>('all');
   protected readonly activeTab = signal<PatientTab>('datos');
   protected readonly viewMode = signal<ViewMode>('detail');
   protected readonly activeHistoryKind = signal<HistoryKind>('general');
   protected readonly editingHistory = signal<InitialEvaluationRecord | null>(null);
+  protected readonly mobileShowDetail = signal(false);
 
   protected readonly canManageHistories = computed(() =>
     this.auth.hasAnyRole(['admin', 'fisioterapeuta', 'pasante']),
   );
 
-  protected readonly filteredPatients = computed(() => {
-    const q = this.searchQuery().trim().toLowerCase();
-    if (!q) return this.state.patients();
-    return this.state
-      .patients()
-      .filter(
-        (p) =>
-          p.fullName.toLowerCase().includes(q) ||
-          p.cedula.toLowerCase().includes(q),
-      );
+  protected readonly canEditPatient = computed(() =>
+    this.auth.hasAnyRole(['admin', 'recepcion', 'fisioterapeuta']),
+  );
+
+  protected readonly canAccessCashier = computed(() =>
+    this.auth.hasAnyRole(['admin', 'recepcion']),
+  );
+
+  private readonly existingHistoryNumbers = computed<ReadonlySet<string>>(
+    () =>
+      new Set(
+        this.historiesService
+          .histories()
+          .map((h) => h.historyNumber.trim().toUpperCase()),
+      ),
+  );
+
+  protected readonly existingHistoryNumberSet = this.existingHistoryNumbers;
+
+  private readonly historyCountByCedula = computed(() => {
+    const counts = new Map<string, number>();
+    for (const h of this.historiesService.histories()) {
+      const key = `${h.cedulaPrefix}${h.cedulaNumber}`.trim().toUpperCase();
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
   });
 
-  protected readonly selectedPatient = computed(() => {
+  protected readonly filterCounts = computed<PatientFilterCounts>(() => {
+    const patients = this.state.patients();
+    const histCounts = this.historyCountByCedula();
+    let pending = 0;
+    let noHistory = 0;
+    let quickProfile = 0;
+
+    for (const p of patients) {
+      if (this.hasPendingBalance(p.id)) pending++;
+      if ((histCounts.get(p.cedula.trim().toUpperCase()) ?? 0) === 0) noHistory++;
+      if (p.profileStatus === 'quick') quickProfile++;
+    }
+
+    return {
+      all: patients.length,
+      pending,
+      noHistory,
+      quickProfile,
+    };
+  });
+
+  protected readonly filteredPatientItems = computed<PatientListItem[]>(() => {
+    const q = this.searchQuery().trim().toLowerCase();
+    const filter = this.quickFilter();
+    const histCounts = this.historyCountByCedula();
+
+    return this.state
+      .patients()
+      .filter((p) => {
+        if (q) {
+          const matchesQuery =
+            p.fullName.toLowerCase().includes(q) ||
+            p.cedula.toLowerCase().includes(q);
+          if (!matchesQuery) return false;
+        }
+        if (filter === 'pending') return this.hasPendingBalance(p.id);
+        if (filter === 'no_history') {
+          return (histCounts.get(p.cedula.trim().toUpperCase()) ?? 0) === 0;
+        }
+        if (filter === 'quick_profile') return p.profileStatus === 'quick';
+        return true;
+      })
+      .map((patient) => ({
+        patient,
+        badge: this.buildPatientBadge(patient),
+      }));
+  });
+
+  protected readonly selectedPatient = computed<Patient | null>(() => {
     const id = this.state.selectedPatientId();
     return this.state.getPatientById(id) ?? this.state.patients()[0] ?? null;
   });
@@ -83,12 +198,25 @@ export class PatientsComponent {
     return this.state.evolutions().filter((e) => e.patientId === pid);
   });
 
-  protected readonly patientEvolutionsDesc = computed(() =>
-    [...this.patientEvolutions()].reverse(),
-  );
+  protected readonly evolutionTimelineItems = computed<EvolutionTimelineItem[]>(() => {
+    const desc = [...this.patientEvolutions()].reverse();
+    const total = desc.length;
+    return desc.map((evolution, index) => ({
+      evolution,
+      therapistName:
+        this.state.getTherapistById(evolution.therapistId)?.fullName ??
+        'Fisioterapeuta',
+      sessionNumber: total - index,
+      formattedDate: this.formatEsDate(evolution.date),
+    }));
+  });
 
   protected readonly totalSessionsCompleted = computed(
     () => this.patientEvolutions().length,
+  );
+
+  protected readonly selectedPatientBalance = computed(() =>
+    this.state.getPatientBalance(this.selectedPatient()?.id),
   );
 
   protected readonly treatmentStartDate = computed<string | null>(() => {
@@ -97,6 +225,11 @@ export class PatientsComponent {
       .filter((d) => Boolean(d))
       .sort();
     return dates[0] ?? null;
+  });
+
+  protected readonly treatmentStartDateFormatted = computed<string | null>(() => {
+    const iso = this.treatmentStartDate();
+    return iso ? this.formatEsDate(iso) : null;
   });
 
   protected readonly treatmentWeeks = computed<number>(() => {
@@ -109,13 +242,8 @@ export class PatientsComponent {
     return Math.max(1, Math.ceil((diffDays + 1) / 7));
   });
 
-  protected readonly appliedTherapiesAudit = computed<
-    { name: string; count: number; hasAdditionalCharge: boolean }[]
-  >(() => {
-    const map = new Map<
-      string,
-      { name: string; count: number; hasAdditionalCharge: boolean }
-    >();
+  protected readonly appliedTherapiesAudit = computed<AppliedTherapyAuditItem[]>(() => {
+    const map = new Map<string, AppliedTherapyAuditItem>();
     for (const ev of this.patientEvolutions()) {
       for (const therapy of ev.appliedTherapies ?? []) {
         const key = `${therapy.name}__${therapy.hasAdditionalCharge ? '1' : '0'}`;
@@ -145,15 +273,55 @@ export class PatientsComponent {
       .reduce((sum, item) => sum + item.count, 0),
   );
 
-  protected selectPatient(id: string): void {
-    this.state.selectedPatientId.set(id);
+  private hasPendingBalance(patientId: string): boolean {
+    const bal = this.state.getPatientBalance(patientId);
+    return bal.sessionsBalance < 0 || bal.extras.some((ex) => ex.balance < 0);
   }
 
-  protected tabClass(tab: PatientTab): string {
-    const isActive = this.activeTab() === tab;
-    return isActive
-      ? 'rounded-lg bg-[#0F766E] px-3.5 py-1.5 text-xs font-semibold text-white'
-      : 'rounded-lg bg-slate-100 px-3.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200';
+  private buildPatientBadge(patient: Patient): PatientListBadge | null {
+    const bal = this.state.getPatientBalance(patient.id);
+    const hasPendingExtras = bal.extras.some((ex) => ex.balance < 0);
+
+    if (bal.sessionsBalance < 0) {
+      return {
+        label: `${-bal.sessionsBalance} pend.`,
+        className: 'border border-amber-200 bg-amber-50 text-amber-800',
+      };
+    }
+    if (hasPendingExtras) {
+      return {
+        label: '+Plus pend.',
+        className: 'border border-amber-200 bg-amber-50 text-amber-800',
+      };
+    }
+    if (bal.sessionsBalance > 0) {
+      return {
+        label: `+${bal.sessionsBalance} a favor`,
+        className: 'border border-emerald-200 bg-emerald-50 text-emerald-800',
+      };
+    }
+    if (bal.hasPositiveBalance) {
+      return {
+        label: '+Plus a favor',
+        className: 'border border-emerald-200 bg-emerald-50 text-emerald-800',
+      };
+    }
+    if (patient.profileStatus === 'quick') {
+      return {
+        label: 'Ficha rápida',
+        className: 'border border-sky-200 bg-sky-50 text-sky-800',
+      };
+    }
+    return null;
+  }
+
+  protected selectPatient(id: string): void {
+    this.state.selectedPatientId.set(id);
+    this.mobileShowDetail.set(true);
+  }
+
+  protected backToList(): void {
+    this.mobileShowDetail.set(false);
   }
 
   protected openCreateHistory(kind: HistoryKind = 'general'): void {
@@ -235,6 +403,30 @@ export class PatientsComponent {
     );
   }
 
+  protected openReferencedHistory(historyNumber: string): void {
+    const found = this.historiesService.getHistoryByNumber(historyNumber);
+    if (found) {
+      this.openPreviewHistory(found);
+    }
+  }
+
+  protected openEditPatient(patient: Patient): void {
+    this.dialogService.open<EditPatientDialogResult, EditPatientDialogContext>(
+      EditPatientDialogComponent,
+      {
+        context: { patient },
+        contentClass: 'w-[calc(100vw-1.5rem)] max-w-md p-4 sm:p-6',
+      },
+    );
+  }
+
+  protected patientWhatsAppUrl(patient: Patient): string {
+    return this.state.buildWhatsAppUrl(
+      patient.phone,
+      `Hola ${patient.fullName}, te escribimos desde Somos Fisio.`,
+    );
+  }
+
   protected openEditHistory(hist: InitialEvaluationRecord): void {
     this.activeHistoryKind.set(hist.historyKind ?? 'general');
     this.editingHistory.set(hist);
@@ -252,30 +444,11 @@ export class PatientsComponent {
     this.editingHistory.set(null);
     this.viewMode.set('detail');
     this.activeTab.set('historias');
+    this.mobileShowDetail.set(true);
   }
 
-  protected formatEsDate(iso: string): string {
+  private formatEsDate(iso: string): string {
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec((iso ?? '').trim());
     return match ? `${match[3]}/${match[2]}/${match[1]}` : iso;
-  }
-
-  protected evaBadgeClass(eva: number): string {
-    if (eva >= 7) return 'border-rose-200 bg-rose-50 text-rose-800';
-    if (eva >= 4) return 'border-amber-200 bg-amber-50 text-amber-800';
-    return 'border-emerald-200 bg-emerald-50 text-emerald-800';
-  }
-
-  protected isAlertHistoryTag(tag: string): boolean {
-    const lower = tag.toLowerCase();
-    return (
-      lower.includes('alergia') ||
-      lower.includes('cirug') ||
-      lower.includes('marcapaso') ||
-      lower.includes('implante')
-    );
-  }
-
-  protected formatPainMeta(hist: InitialEvaluationRecord): string {
-    return [hist.painPhase, hist.painDepth].filter(Boolean).join(' · ');
   }
 }

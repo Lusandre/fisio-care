@@ -1,10 +1,84 @@
 <section hlmCard [formGroup]="form()" class="gap-5 py-5">
   <div hlmCardHeader class="border-border border-b pb-4">
     <h2 hlmCardTitle class="text-lg">2. Subjetivo (Motivo y Anamnesis)</h2>
-    <p hlmCardDescription>Motivo de consulta, antecedentes relevantes e historia del cuadro actual.</p>
+    <p hlmCardDescription>
+      Motivo de consulta, referencia a historia previa, antecedentes separados e historia del cuadro actual.
+    </p>
   </div>
 
   <div hlmCardContent class="flex flex-col gap-5">
+    <!-- Referencia a Historia Pasada del mismo paciente -->
+    @if (pastHistories().length > 0) {
+      <div class="flex flex-col gap-3 rounded-xl border border-teal-200 bg-teal-50/50 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <ng-icon name="lucideHistory" class="h-4 w-4 text-primary" />
+            <span class="text-xs font-semibold uppercase tracking-wide text-primary">
+              Historia Pasada del Paciente ({{ pastHistories().length }} disponibles)
+            </span>
+          </div>
+          <span class="text-[11px] text-muted-foreground">Opcional</span>
+        </div>
+
+        <hlm-select
+          [value]="selectedReferencedHistoryNumber() || 'none'"
+          [itemToString]="historyItemToString"
+          (valueChange)="onReferencedHistoryChange($event)"
+        >
+          <hlm-select-trigger class="min-h-11 w-full bg-background sm:min-h-10" aria-label="Referenciar historia pasada">
+            <hlm-select-value placeholder="Sin historia previa referenciada" />
+          </hlm-select-trigger>
+          <hlm-select-content *hlmSelectPortal>
+            <hlm-select-item value="none">Sin historia previa referenciada</hlm-select-item>
+            @for (hist of pastHistories(); track hist.historyNumber) {
+              <hlm-select-item [value]="hist.historyNumber">
+                {{ hist.historyNumber }} · {{ hist.admissionDate }} · {{ hist.medicalDiagnosis }}
+              </hlm-select-item>
+            }
+          </hlm-select-content>
+        </hlm-select>
+
+        @if (selectedReferencedHistory(); as refHist) {
+          <div class="flex flex-col gap-2 rounded-lg border border-border bg-background p-3 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span hlmBadge variant="outline" class="border-teal-200 bg-teal-50 text-teal-800">
+                  {{ refHist.historyNumber }}
+                </span>
+                <span class="text-muted-foreground">{{ refHist.admissionDate }}</span>
+              </div>
+              <button
+                hlmBtn
+                type="button"
+                variant="outline"
+                size="sm"
+                class="min-h-9 gap-1.5 text-xs"
+                (click)="copyAntecedentsFromHistory.emit(refHist)"
+              >
+                <ng-icon name="lucideCopy" class="h-3.5 w-3.5" />
+                <span>Copiar antecedentes</span>
+              </button>
+            </div>
+
+            <p class="font-semibold text-foreground">
+              DX previo: {{ refHist.medicalDiagnosis }}
+            </p>
+            @if (refHist.functionalDiagnosis) {
+              <p class="text-muted-foreground">
+                <strong>DX funcional:</strong> {{ refHist.functionalDiagnosis }}
+              </p>
+            }
+            @if (refHist.personalHistoryTags.length > 0) {
+              <p class="text-muted-foreground">
+                <strong>Ant. Personales previos:</strong> {{ refHist.personalHistoryTags.join(', ') }}
+              </p>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    <!-- DX Médico -->
     <div hlmField>
       <label hlmFieldLabel for="ev-dx">DX Médico / Motivo de Consulta *</label>
       <app-diagnosis-selector
@@ -18,14 +92,15 @@
       }
     </div>
 
-    <div hlmField>
-      <span hlmFieldLabel>Antecedentes Personales / Familiares / Tratamientos Previos</span>
+    <!-- 1. Antecedentes Personales -->
+    <div hlmField class="rounded-xl border border-border bg-muted/15 p-3.5">
+      <span hlmFieldLabel>Antecedentes Personales</span>
       <app-hybrid-tag-selector
         formControlName="personalHistoryTags"
         [frequentOptions]="catalogService.personalHistoryFrequent()"
         [catalogOptions]="catalogService.personalHistoryCatalog()"
         noneOption="Niega"
-        placeholder="Buscar o agregar antecedente..."
+        placeholder="Buscar o agregar antecedente personal..."
       />
       @if (!hidePersonalHistoryNotes()) {
         <textarea
@@ -35,9 +110,9 @@
           [placeholder]="
             requiresPersonalHistoryDetail()
               ? 'Obligatorio: especifica alergias, cirugías o implantes marcados...'
-              : 'Detalle adicional de antecedentes (opcional)...'
+              : 'Detalle adicional de antecedentes personales (opcional)...'
           "
-          class="min-h-20 w-full"
+          class="min-h-20 w-full bg-background"
         ></textarea>
         @if (showError(form().controls.personalHistoryNotes)) {
           <hlm-field-error>
@@ -47,6 +122,49 @@
       }
     </div>
 
+    <!-- 2. Antecedentes Familiares -->
+    <div hlmField class="rounded-xl border border-border bg-muted/15 p-3.5">
+      <span hlmFieldLabel>Antecedentes Familiares</span>
+      <app-hybrid-tag-selector
+        formControlName="familyHistoryTags"
+        [frequentOptions]="familyHistoryOptions"
+        [catalogOptions]="familyHistoryOptions"
+        noneOption="Niega"
+        placeholder="Buscar o agregar antecedente familiar..."
+      />
+      @if (!hideFamilyHistoryNotes()) {
+        <textarea
+          hlmTextarea
+          rows="2"
+          formControlName="familyHistoryNotes"
+          placeholder="Parentesco o detalle relevante (ej. madre con HTA, padre con diabetes)..."
+          class="min-h-18 w-full bg-background"
+        ></textarea>
+      }
+    </div>
+
+    <!-- 3. Tratamientos Previos -->
+    <div hlmField class="rounded-xl border border-border bg-muted/15 p-3.5">
+      <span hlmFieldLabel>Tratamientos Previos</span>
+      <app-hybrid-tag-selector
+        formControlName="previousTreatmentsTags"
+        [frequentOptions]="previousTreatmentsOptions"
+        [catalogOptions]="previousTreatmentsOptions"
+        noneOption="Ninguno"
+        placeholder="Buscar o agregar tratamiento previo..."
+      />
+      @if (!hidePreviousTreatmentsNotes()) {
+        <textarea
+          hlmTextarea
+          rows="2"
+          formControlName="previousTreatmentsNotes"
+          placeholder="Dónde se realizó, hace cuánto tiempo y respuesta obtenida (opcional)..."
+          class="min-h-18 w-full bg-background"
+        ></textarea>
+      }
+    </div>
+
+    <!-- Tratamiento Farmacológico Actual -->
     <div hlmField>
       <span hlmFieldLabel>Tratamiento Farmacológico Actual</span>
       <app-hybrid-tag-selector
@@ -68,6 +186,7 @@
       }
     </div>
 
+    <!-- Anamnesis -->
     <div hlmField>
       <label hlmFieldLabel for="ev-anam">Anamnesis *</label>
       <textarea
@@ -75,7 +194,7 @@
         id="ev-anam"
         rows="4"
         formControlName="anamnesis"
-        placeholder="Describe cómo inició la molestia, mecanismo de lesión, tiempo de evolución y tratamientos previos..."
+        placeholder="Describe cómo inició la molestia, mecanismo de lesión y tiempo de evolución..."
         class="min-h-28 w-full"
       ></textarea>
       @if (showError(form().controls.anamnesis)) {

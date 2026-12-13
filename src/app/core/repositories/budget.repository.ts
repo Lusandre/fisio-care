@@ -1,5 +1,6 @@
-import { InjectionToken } from '@angular/core';
+import { InjectionToken, inject } from '@angular/core';
 import { BudgetDocument, CreateBudgetDto } from '../../models/budget.models';
+import { SupabaseBudgetRepository } from './supabase/supabase-budget.repository';
 
 export interface BudgetRepository {
   loadBudgets(): Promise<BudgetDocument[]>;
@@ -9,4 +10,8 @@ export interface BudgetRepository {
 
 export const BUDGET_REPOSITORY = new InjectionToken<BudgetRepository>(
   'BUDGET_REPOSITORY',
+  {
+    providedIn: 'root',
+    factory: () => inject(SupabaseBudgetRepository),
+  },
 );

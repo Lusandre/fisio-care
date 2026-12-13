@@ -1,6 +1,7 @@
 import { Injectable, effect, inject, signal } from '@angular/core';
 import { environment } from '../../environments/environment';
 import { AuthService } from '../core/auth/auth.service';
+import { toFriendlyNetworkError } from '../core/network/network-status.service';
 import { BUDGET_REPOSITORY } from '../core/repositories/budget.repository';
 import {
   BudgetDocument,
@@ -175,6 +176,12 @@ export class BudgetService {
 
     try {
       if (environment.useSupabase && this.repo && this.auth.user()) {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          this.errorMessage.set(
+            'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+          );
+          return null;
+        }
         const created = await this.repo.createBudget(dto);
         this.budgets.update((list) => [created, ...list]);
         return created;
@@ -194,7 +201,7 @@ export class BudgetService {
       return localDoc;
     } catch (err) {
       this.errorMessage.set(
-        err instanceof Error ? err.message : 'No se pudo guardar el presupuesto.',
+        toFriendlyNetworkError(err, 'No se pudo guardar el presupuesto.'),
       );
       return null;
     } finally {
@@ -206,6 +213,12 @@ export class BudgetService {
     this.errorMessage.set(null);
     try {
       if (environment.useSupabase && this.repo && this.auth.user()) {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          this.errorMessage.set(
+            'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+          );
+          return false;
+        }
         await this.repo.deleteBudget(id);
       }
       this.budgets.update((list) => {
@@ -218,7 +231,7 @@ export class BudgetService {
       return true;
     } catch (err) {
       this.errorMessage.set(
-        err instanceof Error ? err.message : 'No se pudo eliminar el presupuesto.',
+        toFriendlyNetworkError(err, 'No se pudo eliminar el presupuesto.'),
       );
       return false;
     }

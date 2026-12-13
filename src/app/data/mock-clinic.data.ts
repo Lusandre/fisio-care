@@ -5,20 +5,9 @@ import {
   PaymentMethodConfig,
   Therapist,
 } from '../models/clinic.models';
+import { addDaysIso, formatIsoDate } from '../shared/utils/date.utils';
 
-export function formatIsoDate(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-export function addDaysIso(baseIso: string, days: number): string {
-  const [y, m, d] = baseIso.split('-').map(Number);
-  const dt = new Date(y, m - 1, d);
-  dt.setDate(dt.getDate() + days);
-  return formatIsoDate(dt);
-}
+export { addDaysIso, formatIsoDate };
 
 export const ANATOMICAL_ZONES: AnatomicalZone[] = [
   { id: 'cervical', name: 'Columna Cervical', region: 'Columna' },

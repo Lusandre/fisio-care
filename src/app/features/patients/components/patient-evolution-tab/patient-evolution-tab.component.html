@@ -1,0 +1,83 @@
+<div class="flex flex-col gap-5">
+  @defer (on viewport) {
+    <app-pain-chart [evolutions]="evolutions()" />
+  } @placeholder {
+    <hlm-skeleton class="h-56 w-full rounded-2xl" />
+  }
+
+  <div class="flex flex-col gap-3">
+    <h3 class="text-foreground text-sm font-semibold">Línea de Tiempo Clínica</h3>
+
+    @for (item of timelineItems(); track item.evolution.id) {
+      @let ev = item.evolution;
+      <article hlmCard class="bg-muted/25 py-4 shadow-none">
+        <div hlmCardContent class="flex flex-col gap-2.5 px-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span hlmBadge variant="secondary" class="bg-primary/10 text-primary text-[11px] font-bold">
+                Sesión #{{ item.sessionNumber }}
+              </span>
+              <span class="bg-muted text-foreground rounded-md px-2 py-0.5 text-xs font-semibold">
+                {{ item.formattedDate }}
+              </span>
+              <span class="text-muted-foreground text-xs font-medium">
+                {{ item.therapistName }}
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="border-primary/25 bg-primary/5 text-primary rounded-full border px-2.5 py-0.5 text-xs font-medium">
+                Movilidad: {{ ev.mobilityLevel }}
+              </span>
+              <span
+                [class]="evaBadgeClass(ev.painScale)"
+                class="rounded-full border px-2.5 py-0.5 text-xs font-semibold"
+              >
+                EVA {{ ev.painScale }}/10
+              </span>
+            </div>
+          </div>
+
+          @if (ev.clinicalNotes) {
+            <p class="text-foreground text-sm">{{ ev.clinicalNotes }}</p>
+          }
+          @if (ev.mobilityNotes) {
+            <p class="text-muted-foreground text-xs">
+              <strong>Movilidad:</strong> {{ ev.mobilityNotes }}
+            </p>
+          }
+
+          @if ((ev.appliedTherapies ?? []).length > 0) {
+            <div class="border-border flex flex-wrap items-center gap-1.5 border-t pt-2.5">
+              <span class="text-muted-foreground text-[11px] font-semibold">Aplicado:</span>
+              @for (therapy of ev.appliedTherapies ?? []; track therapy.name + (therapy.zone ?? '') + $index) {
+                <span
+                  [class]="
+                    therapy.hasAdditionalCharge
+                      ? 'border-amber-200 bg-amber-50 text-amber-900 font-semibold'
+                      : 'border-border bg-card text-foreground font-medium'
+                  "
+                  class="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px]"
+                >
+                  <span>{{ therapy.name }}</span>
+                  @if (therapy.zone) {
+                    <span class="text-[10px] opacity-75">· {{ therapy.zone }}</span>
+                  }
+                  @if (therapy.hasAdditionalCharge) {
+                    <span class="rounded bg-amber-200/70 px-1 py-0.2 text-[9px] font-bold text-amber-900">
+                      +Plus
+                    </span>
+                  }
+                </span>
+              }
+            </div>
+          }
+        </div>
+      </article>
+    } @empty {
+      <p class="border-border text-muted-foreground rounded-xl border border-dashed py-6 text-center text-xs">
+        No hay evoluciones registradas para este paciente.
+      </p>
+    }
+  </div>
+</div>

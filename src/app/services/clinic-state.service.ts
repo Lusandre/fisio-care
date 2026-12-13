@@ -1,7 +1,10 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { environment } from '../../environments/environment';
 import { AuthService } from '../core/auth/auth.service';
+import { ErrorNotificationService } from '../core/errors/error-notification.service';
+import { toFriendlyNetworkError } from '../core/network/network-status.service';
 import { CLINIC_REPOSITORY } from '../core/repositories/clinic.repository';
+import { isWeekendIso } from '../shared/utils/date.utils';
 import {
   ANATOMICAL_ZONES,
   EXERCISE_CATALOG,
@@ -21,10 +24,13 @@ import {
   ExchangeRateSource,
   MobilityLevel,
   Patient,
+  PatientExtraBalance,
+  PatientTreatmentBalance,
   PaymentMethodName,
   PaymentRecord,
   SessionEvolution,
   TherapyType,
+  normalizeExtraTreatment,
 } from '../models/clinic.models';
 
 const STORAGE_KEY = 'fisio_clinic_demo_v1';
@@ -35,6 +41,7 @@ const STORAGE_KEY = 'fisio_clinic_demo_v1';
 export class ClinicStateService {
   private readonly clinicRepo = inject(CLINIC_REPOSITORY, { optional: true });
   private readonly auth = inject(AuthService);
+  private readonly errorNotifications = inject(ErrorNotificationService);
 
   private readonly state = signal<ClinicPersistedState>(this.loadInitialState());
 
@@ -57,7 +64,7 @@ export class ClinicStateService {
   readonly todayIso = formatIsoDate(new Date());
 
   readonly todayPayments = computed(() =>
-    this.payments().filter((p) => p.date === this.todayIso),
+    this.payments().filter((p) => p.date === this.todayIso && p.status !== 'voided'),
   );
 
   readonly todayUsdTotal = computed(() =>
@@ -91,12 +98,119 @@ export class ClinicStateService {
   readonly paidByBudgetId = computed(() => {
     const map = new Map<string, number>();
     for (const pay of this.payments()) {
+      if (pay.status === 'voided') continue;
       if (pay.budgetId) {
         map.set(pay.budgetId, (map.get(pay.budgetId) ?? 0) + pay.amountUsd);
       }
     }
     return map;
   });
+
+  readonly patientBalancesMap = computed(() => {
+    const map = new Map<string, PatientTreatmentBalance>();
+    const allPatients = this.patients();
+    const allPayments = this.payments();
+    const allEvolutions = this.evolutions();
+
+    const ensureEntry = (pid: string) => {
+      let entry = map.get(pid);
+      if (!entry) {
+        entry = {
+          sessionsPaid: 0,
+          sessionsUsed: 0,
+          sessionsBalance: 0,
+          extras: [],
+          hasPositiveBalance: false,
+        };
+        map.set(pid, entry);
+      }
+      return entry;
+    };
+
+    const extrasByPatient = new Map<string, Map<string, PatientExtraBalance>>();
+    const ensureExtra = (pid: string, rawName: string): PatientExtraBalance => {
+      let pMap = extrasByPatient.get(pid);
+      if (!pMap) {
+        pMap = new Map<string, PatientExtraBalance>();
+        extrasByPatient.set(pid, pMap);
+      }
+      const { key, label } = normalizeExtraTreatment(rawName);
+      let item = pMap.get(key);
+      if (!item) {
+        item = { key, label, paid: 0, used: 0, balance: 0 };
+        pMap.set(key, item);
+      }
+      return item;
+    };
+
+    for (const p of allPatients) {
+      ensureEntry(p.id);
+    }
+
+    for (const pay of allPayments) {
+      if (pay.status === 'voided') continue;
+      const entry = ensureEntry(pay.patientId);
+      const explicitSessions = pay.sessionsCount ?? 0;
+      if (explicitSessions > 0) {
+        entry.sessionsPaid += explicitSessions;
+      } else if (pay.conceptType === 'Cita individual') {
+        entry.sessionsPaid += 1;
+      }
+
+      for (const line of pay.lineItems ?? []) {
+        if (line.kind === 'extra' && line.quantity > 0) {
+          const ex = ensureExtra(pay.patientId, line.description);
+          ex.paid += line.quantity;
+        }
+      }
+    }
+
+    for (const ev of allEvolutions) {
+      const entry = ensureEntry(ev.patientId);
+      entry.sessionsUsed += 1;
+      for (const therapy of ev.appliedTherapies ?? []) {
+        if (therapy.hasAdditionalCharge) {
+          const ex = ensureExtra(ev.patientId, therapy.name);
+          ex.used += 1;
+        }
+      }
+    }
+
+    for (const [pid, entry] of map.entries()) {
+      entry.sessionsBalance = entry.sessionsPaid - entry.sessionsUsed;
+      const pExtras = Array.from(extrasByPatient.get(pid)?.values() ?? []).map((ex) => ({
+        ...ex,
+        balance: ex.paid - ex.used,
+      }));
+      pExtras.sort((a, b) => b.balance - a.balance || a.label.localeCompare(b.label));
+      entry.extras = pExtras;
+      entry.hasPositiveBalance =
+        entry.sessionsBalance > 0 || pExtras.some((e) => e.balance > 0);
+    }
+
+    return map;
+  });
+
+  getPatientBalance(patientId: string | null | undefined): PatientTreatmentBalance {
+    if (!patientId) {
+      return {
+        sessionsPaid: 0,
+        sessionsUsed: 0,
+        sessionsBalance: 0,
+        extras: [],
+        hasPositiveBalance: false,
+      };
+    }
+    return (
+      this.patientBalancesMap().get(patientId) ?? {
+        sessionsPaid: 0,
+        sessionsUsed: 0,
+        sessionsBalance: 0,
+        extras: [],
+        hasPositiveBalance: false,
+      }
+    );
+  }
 
   constructor() {
     effect(() => {
@@ -180,16 +294,17 @@ export class ClinicStateService {
     if (!Number.isFinite(newRate) || newRate <= 0) return false;
 
     const normalized = Number(newRate.toFixed(4));
-    const optimisticTimestamp = new Date().toISOString();
-
-    this.state.update((s) => ({
-      ...s,
-      bcvRate: normalized,
-      bcvUpdatedAt: optimisticTimestamp,
-      bcvSource: 'manual',
-    }));
 
     if (environment.useSupabase && this.clinicRepo && this.auth.user()) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        this.errorNotifications.notify({
+          title: 'Sin conexión',
+          message: 'Sin conexión a internet. No se pudo actualizar la tasa BCV.',
+          isChunkError: false,
+        });
+        return false;
+      }
+
       try {
         const saved = await this.clinicRepo.insertManualExchangeRate(normalized, 'USD_BCV');
         this.state.update((s) => ({
@@ -198,15 +313,52 @@ export class ClinicStateService {
           bcvUpdatedAt: saved.recordedAt,
           bcvSource: saved.source,
         }));
-      } catch {
-        // Conserva el valor local en modo demo o si la sesión remota no tiene permisos
+        return true;
+      } catch (err) {
+        this.errorNotifications.notify({
+          title: 'Error al guardar Tasa BCV',
+          message: toFriendlyNetworkError(err, 'No se pudo actualizar la tasa BCV.'),
+          isChunkError: false,
+        });
+        return false;
       }
     }
+
+    this.state.update((s) => ({
+      ...s,
+      bcvRate: normalized,
+      bcvUpdatedAt: new Date().toISOString(),
+      bcvSource: 'manual',
+    }));
 
     return true;
   }
 
-  updateAppointmentStatus(appointmentId: string, newStatus: AppointmentStatus): void {
+  async updateAppointmentStatus(
+    appointmentId: string,
+    newStatus: AppointmentStatus,
+  ): Promise<{ ok: boolean; error?: string }> {
+    if (environment.useSupabase && this.clinicRepo && this.auth.user()) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        return {
+          ok: false,
+          error: 'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+        };
+      }
+
+      try {
+        await this.clinicRepo.updateAppointmentStatus(appointmentId, newStatus);
+      } catch (err) {
+        return {
+          ok: false,
+          error: toFriendlyNetworkError(
+            err,
+            'No se pudo actualizar el estado de la cita.',
+          ),
+        };
+      }
+    }
+
     this.state.update((s) => {
       const target = s.appointments.find((a) => a.id === appointmentId);
       if (!target) return s;
@@ -249,14 +401,10 @@ export class ClinicStateService {
       };
     });
 
-    if (environment.useSupabase && this.clinicRepo && this.auth.user()) {
-      void this.clinicRepo.updateAppointmentStatus(appointmentId, newStatus).catch(() => {
-        // Mantiene consistencia si falla la red
-      });
-    }
+    return { ok: true };
   }
 
-  addAppointment(payload: {
+  async addAppointment(payload: {
     patientId: string;
     therapistId: string;
     date: string;
@@ -265,15 +413,64 @@ export class ClinicStateService {
     type: AppointmentType;
     therapyType: TherapyType;
     notes?: string;
-  }): Appointment {
-    const tempId = `apt-${Date.now()}`;
+  }): Promise<{ ok: boolean; appointment?: Appointment; error?: string }> {
+    if (isWeekendIso(payload.date)) {
+      return { ok: false, error: 'Solo se pueden agendar citas de lunes a viernes.' };
+    }
+    const duration = payload.durationMinutes ?? 60;
+    const conflict = this.hasAppointmentConflict({
+      therapistId: payload.therapistId,
+      date: payload.date,
+      time: payload.time,
+      durationMinutes: duration,
+    });
+
+    if (conflict) {
+      return {
+        ok: false,
+        error: 'Choque de horario: el fisioterapeuta ya tiene una cita que inicia a esa misma hora.',
+      };
+    }
+
+    if (environment.useSupabase && this.clinicRepo && this.auth.user()) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        return {
+          ok: false,
+          error: 'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+        };
+      }
+
+      try {
+        const saved = await this.clinicRepo.createAppointment({
+          patientId: payload.patientId,
+          therapistId: payload.therapistId,
+          date: payload.date,
+          time: payload.time,
+          durationMinutes: duration,
+          type: payload.type,
+          therapyType: payload.therapyType,
+          notes: payload.notes,
+        });
+        this.state.update((s) => ({
+          ...s,
+          appointments: [...s.appointments, saved],
+        }));
+        return { ok: true, appointment: saved };
+      } catch (err) {
+        return {
+          ok: false,
+          error: toFriendlyNetworkError(err, 'No se pudo guardar la cita.'),
+        };
+      }
+    }
+
     const newAppointment: Appointment = {
-      id: tempId,
+      id: `apt-${Date.now()}`,
       patientId: payload.patientId,
       therapistId: payload.therapistId,
       date: payload.date,
       time: payload.time,
-      durationMinutes: payload.durationMinutes ?? 60,
+      durationMinutes: duration,
       type: payload.type,
       therapyType: payload.therapyType,
       status: 'Pendiente',
@@ -285,33 +482,7 @@ export class ClinicStateService {
       appointments: [...s.appointments, newAppointment],
     }));
 
-    if (environment.useSupabase && this.clinicRepo && this.auth.user()) {
-      void this.clinicRepo
-        .createAppointment({
-          patientId: payload.patientId,
-          therapistId: payload.therapistId,
-          date: payload.date,
-          time: payload.time,
-          durationMinutes: payload.durationMinutes ?? 60,
-          type: payload.type,
-          therapyType: payload.therapyType,
-          notes: payload.notes,
-        })
-        .then((saved) => {
-          this.state.update((s) => ({
-            ...s,
-            appointments: s.appointments.map((a) => (a.id === tempId ? saved : a)),
-          }));
-        })
-        .catch(() => {
-          this.state.update((s) => ({
-            ...s,
-            appointments: s.appointments.filter((a) => a.id !== tempId),
-          }));
-        });
-    }
-
-    return newAppointment;
+    return { ok: true, appointment: newAppointment };
   }
 
   hasAppointmentConflict(params: {
@@ -332,13 +503,17 @@ export class ClinicStateService {
     );
   }
 
-  rescheduleAppointment(
+  async rescheduleAppointment(
     appointmentId: string,
     payload: { date: string; time: string; durationMinutes?: number },
-  ): { ok: boolean; error?: string } {
+  ): Promise<{ ok: boolean; error?: string }> {
     const current = this.appointments().find((a) => a.id === appointmentId);
     if (!current) {
       return { ok: false, error: 'La cita no existe.' };
+    }
+
+    if (isWeekendIso(payload.date)) {
+      return { ok: false, error: 'Solo se pueden agendar citas de lunes a viernes.' };
     }
 
     const duration = payload.durationMinutes ?? current.durationMinutes ?? 60;
@@ -361,6 +536,28 @@ export class ClinicStateService {
       };
     }
 
+    if (environment.useSupabase && this.clinicRepo && this.auth.user()) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        return {
+          ok: false,
+          error: 'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+        };
+      }
+
+      try {
+        await this.clinicRepo.rescheduleAppointment(appointmentId, {
+          date: payload.date,
+          time: payload.time,
+          durationMinutes: duration,
+        });
+      } catch (err) {
+        return {
+          ok: false,
+          error: toFriendlyNetworkError(err, 'No se pudo reprogramar la cita.'),
+        };
+      }
+    }
+
     this.state.update((s) => ({
       ...s,
       appointments: s.appointments.map((a) =>
@@ -370,27 +567,10 @@ export class ClinicStateService {
       ),
     }));
 
-    if (environment.useSupabase && this.clinicRepo && this.auth.user()) {
-      void this.clinicRepo
-        .rescheduleAppointment(appointmentId, {
-          date: payload.date,
-          time: payload.time,
-          durationMinutes: duration,
-        })
-        .catch(() => {
-          this.state.update((s) => ({
-            ...s,
-            appointments: s.appointments.map((a) =>
-              a.id === appointmentId ? current : a,
-            ),
-          }));
-        });
-    }
-
     return { ok: true };
   }
 
-  updateAppointment(
+  async updateAppointment(
     appointmentId: string,
     payload: {
       patientId: string;
@@ -402,8 +582,11 @@ export class ClinicStateService {
       therapyType: TherapyType;
       notes?: string;
     },
-  ): { ok: boolean; error?: string } {
+  ): Promise<{ ok: boolean; error?: string }> {
     const current = this.appointments().find((a) => a.id === appointmentId);
+    if (isWeekendIso(payload.date)) {
+      return { ok: false, error: 'Solo se pueden agendar citas de lunes a viernes.' };
+    }
     const duration = payload.durationMinutes ?? 60;
     const conflict = this.hasAppointmentConflict({
       therapistId: payload.therapistId,
@@ -418,6 +601,27 @@ export class ClinicStateService {
         ok: false,
         error: 'Choque de horario: el fisioterapeuta ya tiene otra cita que inicia a esa misma hora.',
       };
+    }
+
+    if (environment.useSupabase && this.clinicRepo && this.auth.user() && current) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        return {
+          ok: false,
+          error: 'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+        };
+      }
+
+      try {
+        await this.clinicRepo.updateAppointment(appointmentId, {
+          ...payload,
+          durationMinutes: duration,
+        });
+      } catch (err) {
+        return {
+          ok: false,
+          error: toFriendlyNetworkError(err, 'No se pudo actualizar la cita.'),
+        };
+      }
     }
 
     this.state.update((s) => ({
@@ -439,22 +643,6 @@ export class ClinicStateService {
       ),
     }));
 
-    if (environment.useSupabase && this.clinicRepo && this.auth.user() && current) {
-      void this.clinicRepo
-        .updateAppointment(appointmentId, {
-          ...payload,
-          durationMinutes: duration,
-        })
-        .catch(() => {
-          this.state.update((s) => ({
-            ...s,
-            appointments: s.appointments.map((a) =>
-              a.id === appointmentId ? current : a,
-            ),
-          }));
-        });
-    }
-
     return { ok: true };
   }
 
@@ -472,6 +660,12 @@ export class ClinicStateService {
     const cleanRepDocNum = payload.representativeDocumentNumber?.replace(/\D/g, '') || null;
 
     if (environment.useSupabase && this.clinicRepo && this.auth.user()) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        return {
+          error: 'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+        };
+      }
+
       try {
         const saved = await this.clinicRepo.createPatient({
           fullName: payload.fullName.trim(),
@@ -492,7 +686,7 @@ export class ClinicStateService {
         return { patient: saved };
       } catch (err) {
         return {
-          error: err instanceof Error ? err.message : 'No se pudo registrar el paciente.',
+          error: toFriendlyNetworkError(err, 'No se pudo registrar el paciente.'),
         };
       }
     }
@@ -723,6 +917,11 @@ export class ClinicStateService {
     const frozenBs = Number((frozenUsd * frozenRate).toFixed(2));
 
     if (environment.useSupabase && this.clinicRepo && this.auth.user()) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        throw new Error(
+          'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+        );
+      }
       const saved = await this.clinicRepo.recordPayment({
         patientId: payload.patientId,
         therapistId: payload.therapistId ?? null,
@@ -778,9 +977,140 @@ export class ClinicStateService {
     return record;
   }
 
+  async voidPayment(
+    paymentId: string,
+    reason: string,
+  ): Promise<{ ok: boolean; error?: string }> {
+    const cleanReason = reason.trim();
+    if (cleanReason.length < 3) {
+      return { ok: false, error: 'Indica un motivo de anulación (mínimo 3 caracteres).' };
+    }
+
+    if (environment.useSupabase && this.clinicRepo && this.auth.user()) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        return {
+          ok: false,
+          error: 'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+        };
+      }
+
+      try {
+        const voided = await this.clinicRepo.voidPayment(paymentId, cleanReason);
+        this.state.update((s) => ({
+          ...s,
+          payments: s.payments.map((p) => (p.id === paymentId ? voided : p)),
+        }));
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: toFriendlyNetworkError(err, 'No se pudo anular el cobro.'),
+        };
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    this.state.update((s) => ({
+      ...s,
+      payments: s.payments.map((p) =>
+        p.id === paymentId
+          ? {
+              ...p,
+              status: 'voided',
+              voidedAt: nowIso,
+              voidedBy: this.auth.profile()?.id,
+              voidReason: cleanReason,
+            }
+          : p,
+      ),
+    }));
+    return { ok: true };
+  }
+
   buildWhatsAppUrl(phone: string, message: string): string {
     const digits = phone.replace(/\D/g, '');
     return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+  }
+
+  async updatePatientBasicInfo(
+    patientId: string,
+    payload: {
+      fullName: string;
+      phone: string;
+      email?: string;
+      representativeName?: string | null;
+    },
+  ): Promise<{ patient?: Patient; error?: string }> {
+    const fullName = payload.fullName.trim();
+    const phone = payload.phone.trim();
+    const email = payload.email?.trim() || undefined;
+    const representativeName =
+      payload.representativeName !== undefined
+        ? payload.representativeName?.trim() || null
+        : undefined;
+
+    if (environment.useSupabase && this.clinicRepo && this.auth.user()) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        return {
+          error: 'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+        };
+      }
+
+      try {
+        const updated = await this.clinicRepo.updatePatientBasicInfo(patientId, {
+          fullName,
+          phone,
+          email,
+          representativeName,
+        });
+
+        this.state.update((s) => ({
+          ...s,
+          patients: s.patients.map((p) =>
+            p.id === patientId
+              ? {
+                  ...p,
+                  fullName: updated.fullName,
+                  phone: updated.phone,
+                  email: updated.email,
+                  representativeName: updated.representativeName,
+                }
+              : p,
+          ),
+        }));
+
+        const merged = this.getPatientById(patientId) ?? updated;
+        return { patient: merged };
+      } catch (err) {
+        return {
+          error: toFriendlyNetworkError(
+            err,
+            'No se pudieron actualizar los datos del paciente.',
+          ),
+        };
+      }
+    }
+
+    let updatedPatient: Patient | undefined;
+    this.state.update((s) => ({
+      ...s,
+      patients: s.patients.map((p) => {
+        if (p.id !== patientId) return p;
+        updatedPatient = {
+          ...p,
+          fullName,
+          phone,
+          email,
+          ...(representativeName !== undefined ? { representativeName } : {}),
+        };
+        return updatedPatient;
+      }),
+    }));
+
+    if (!updatedPatient) {
+      return { error: 'Paciente no encontrado.' };
+    }
+    return { patient: updatedPatient };
   }
 
   resetDemoData(): void {

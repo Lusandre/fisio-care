@@ -66,3 +66,8 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 - Keep `ClinicStateService`, `PhysioStationService`, and `AuthService` as Signal-based domain facades that depend on abstract repository interfaces/injection tokens so the backend adapter can be swapped from Supabase to a REST API (e.g., NestJS) without modifying UI components.
 - Never trust client-side calculations or `localStorage` for critical state in production: schedule conflicts, package session deductions, and multicurrency payment totals must be enforced atomically in the database.
 - Preserve strict TypeScript DTOs and map snake_case database rows to camelCase domain models inside the repository adapter layer.
+
+## Living User Manual (`docs/manual-usuario/`)
+
+- Whenever you create or modify a user-facing feature in `src/app/features/`, update the corresponding guide in `docs/manual-usuario/` so operational workflows stay in sync with the UI.
+- Keep `scripts/capture-manual.mjs` aligned with new routes or key actions so `npm run docs:screenshots` regenerates up-to-date desktop and mobile screenshots.

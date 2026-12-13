@@ -60,12 +60,29 @@
       2. Subjetivo (Motivo y Anamnesis)
     </h3>
     <div class="flex flex-col gap-1.5 text-xs">
+      @if (record.referencedHistoryNumber) {
+        <p><strong>Historia previa referenciada:</strong> {{ record.referencedHistoryNumber }}</p>
+      }
       <p><strong>DX Médico / Motivo:</strong> {{ record.medicalDiagnosis }}</p>
       <p>
-        <strong>Antecedentes:</strong>
+        <strong>Antecedentes Personales:</strong>
         {{ record.personalHistoryTags.join(', ') || 'Ninguno referido' }}
         @if (record.personalHistoryNotes) {
           — {{ record.personalHistoryNotes }}
+        }
+      </p>
+      <p>
+        <strong>Antecedentes Familiares:</strong>
+        {{ (record.familyHistoryTags ?? []).join(', ') || 'Ninguno referido' }}
+        @if (record.familyHistoryNotes) {
+          — {{ record.familyHistoryNotes }}
+        }
+      </p>
+      <p>
+        <strong>Tratamientos Previos:</strong>
+        {{ (record.previousTreatmentsTags ?? []).join(', ') || 'Ninguno referido' }}
+        @if (record.previousTreatmentsNotes) {
+          — {{ record.previousTreatmentsNotes }}
         }
       </p>
       <p>

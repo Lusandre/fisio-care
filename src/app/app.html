@@ -1,12 +1,115 @@
 @if (!isShellReady()) {
-  <div class="flex min-h-dvh items-center justify-center bg-[#F8FAFC] text-slate-600">
-    <div class="flex flex-col items-center gap-3">
-      <div
-        class="size-9 animate-spin rounded-full border-3 border-slate-200 border-t-[#0F766E]"
-        aria-hidden="true"
-      ></div>
-      <p class="text-xs font-medium tracking-wide text-slate-500">Cargando FisioCare...</p>
-    </div>
+  <div role="status" aria-live="polite" class="bg-background min-h-dvh">
+    <span class="sr-only">Cargando Somos Fisio...</span>
+
+    @if (isInitialLoginRoute) {
+      <div class="flex min-h-dvh items-center justify-center p-4" aria-hidden="true">
+        <div class="border-border bg-card flex w-full max-w-md flex-col gap-6 rounded-2xl border p-6 shadow-xs sm:p-8">
+          <div class="flex flex-col items-center gap-3">
+            <div class="bg-muted motion-safe:animate-pulse size-12 rounded-xl"></div>
+            <div class="bg-muted motion-safe:animate-pulse h-6 w-40 rounded-md"></div>
+            <div class="bg-muted motion-safe:animate-pulse h-4 w-56 rounded-md"></div>
+          </div>
+          <div class="flex flex-col gap-4">
+            <div class="flex flex-col gap-2">
+              <div class="bg-muted motion-safe:animate-pulse h-3.5 w-24 rounded-md"></div>
+              <div class="bg-muted motion-safe:animate-pulse h-11 w-full rounded-lg"></div>
+            </div>
+            <div class="flex flex-col gap-2">
+              <div class="bg-muted motion-safe:animate-pulse h-3.5 w-28 rounded-md"></div>
+              <div class="bg-muted motion-safe:animate-pulse h-11 w-full rounded-lg"></div>
+            </div>
+            <div class="bg-muted motion-safe:animate-pulse h-11 w-full rounded-lg"></div>
+          </div>
+        </div>
+      </div>
+    } @else {
+      <div class="flex h-dvh flex-col overflow-hidden" aria-hidden="true">
+        <!-- Topbar skeleton -->
+        <header class="border-border bg-card flex h-14 shrink-0 items-center justify-between border-b px-4">
+          <div class="flex items-center gap-3">
+            <div class="bg-muted motion-safe:animate-pulse size-8 rounded-lg lg:hidden"></div>
+            <div class="bg-muted motion-safe:animate-pulse size-8 rounded-lg"></div>
+            <div class="bg-muted motion-safe:animate-pulse h-5 w-32 rounded-md"></div>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="bg-muted motion-safe:animate-pulse hidden h-8 w-28 rounded-full sm:block"></div>
+            <div class="bg-muted motion-safe:animate-pulse size-8 rounded-full"></div>
+          </div>
+        </header>
+
+        <div class="flex min-h-0 flex-1 overflow-hidden">
+          <!-- Sidebar skeleton (desktop) -->
+          <aside class="border-border bg-card hidden h-full w-64 shrink-0 flex-col justify-between border-r p-4 lg:flex">
+            <div class="flex flex-col gap-6">
+              <div class="flex flex-col gap-2">
+                <div class="bg-muted motion-safe:animate-pulse h-3 w-20 rounded-md"></div>
+                @for (item of [1, 2, 3, 4]; track item) {
+                  <div class="flex items-center gap-3 rounded-lg px-2 py-2">
+                    <div class="bg-muted motion-safe:animate-pulse size-5 rounded-md"></div>
+                    <div class="bg-muted motion-safe:animate-pulse h-4 flex-1 rounded-md"></div>
+                  </div>
+                }
+              </div>
+              <div class="flex flex-col gap-2">
+                <div class="bg-muted motion-safe:animate-pulse h-3 w-24 rounded-md"></div>
+                @for (item of [1, 2, 3]; track item) {
+                  <div class="flex items-center gap-3 rounded-lg px-2 py-2">
+                    <div class="bg-muted motion-safe:animate-pulse size-5 rounded-md"></div>
+                    <div class="bg-muted motion-safe:animate-pulse h-4 flex-1 rounded-md"></div>
+                  </div>
+                }
+              </div>
+            </div>
+
+            <div class="border-border flex flex-col gap-2 rounded-xl border p-3">
+              <div class="bg-muted motion-safe:animate-pulse h-3 w-24 rounded-md"></div>
+              <div class="bg-muted motion-safe:animate-pulse h-5 w-32 rounded-md"></div>
+            </div>
+          </aside>
+
+          <!-- Main workspace skeleton -->
+          <main class="min-w-0 flex-1 overflow-hidden p-3 sm:p-4">
+            <div class="mx-auto flex max-w-7xl flex-col gap-5">
+              <!-- Page heading -->
+              <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex flex-col gap-2">
+                  <div class="bg-muted motion-safe:animate-pulse h-7 w-48 rounded-md"></div>
+                  <div class="bg-muted motion-safe:animate-pulse h-4 w-72 max-w-full rounded-md"></div>
+                </div>
+                <div class="bg-muted motion-safe:animate-pulse h-10 w-36 rounded-lg"></div>
+              </div>
+
+              <!-- KPI cards -->
+              <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                @for (card of [1, 2, 3, 4]; track card) {
+                  <div class="border-border bg-card flex items-center justify-between rounded-xl border px-4 py-3.5">
+                    <div class="bg-muted motion-safe:animate-pulse h-3.5 w-20 rounded-md"></div>
+                    <div class="bg-muted motion-safe:animate-pulse h-6 w-10 rounded-md"></div>
+                  </div>
+                }
+              </div>
+
+              <!-- Main panel -->
+              <div class="border-border bg-card flex flex-col gap-4 rounded-2xl border p-4 sm:p-5">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <div class="flex items-center gap-2">
+                    <div class="bg-muted motion-safe:animate-pulse h-9 w-24 rounded-lg"></div>
+                    <div class="bg-muted motion-safe:animate-pulse h-9 w-24 rounded-lg"></div>
+                  </div>
+                  <div class="bg-muted motion-safe:animate-pulse h-9 w-44 rounded-lg"></div>
+                </div>
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  @for (block of [1, 2, 3, 4, 5, 6]; track block) {
+                    <div class="bg-muted motion-safe:animate-pulse h-24 w-full rounded-xl"></div>
+                  }
+                </div>
+              </div>
+            </div>
+          </main>
+        </div>
+      </div>
+    }
   </div>
 }
 
@@ -15,12 +118,26 @@
     !isShellReady()
       ? 'hidden'
       : showAppShell()
-        ? 'flex h-dvh flex-col overflow-hidden bg-[#F8FAFC] text-slate-900'
-        : 'flex min-h-dvh flex-col bg-[#F8FAFC] text-slate-900'
+        ? 'bg-background text-foreground flex h-dvh flex-col overflow-hidden'
+        : 'bg-background text-foreground flex min-h-dvh flex-col'
   "
 >
+  @if (!network.isOnline()) {
+    <div
+      role="alert"
+      aria-live="assertive"
+      class="flex shrink-0 items-center justify-center gap-2 bg-rose-600 px-3 py-2 text-center text-xs font-semibold text-white print:hidden"
+    >
+      <span>Sin conexión a internet — Los cambios no se pueden guardar hasta recuperar la conexión.</span>
+    </div>
+  }
+
   @if (showAppShell()) {
-    <app-topbar (openMobileMenu)="mobileMenuOpen.set(true)" />
+    @defer (when showAppShell()) {
+      <app-topbar (openMobileMenu)="mobileMenuOpen.set(true)" />
+    } @placeholder {
+      <div class="border-border bg-card h-14 shrink-0 border-b" aria-hidden="true"></div>
+    }
   }
 
   <div
@@ -31,11 +148,18 @@
     "
   >
     @if (showAppShell()) {
-      <app-sidebar
-        class="shrink-0 print:hidden"
-        [mobileOpen]="mobileMenuOpen()"
-        (closeMobile)="mobileMenuOpen.set(false)"
-      />
+      @defer (when showAppShell()) {
+        <app-sidebar
+          class="shrink-0 print:hidden"
+          [mobileOpen]="mobileMenuOpen()"
+          (closeMobile)="mobileMenuOpen.set(false)"
+        />
+      } @placeholder {
+        <div
+          class="border-border bg-card hidden h-full w-64 shrink-0 border-r lg:block"
+          aria-hidden="true"
+        ></div>
+      }
     }
 
     <main
@@ -51,3 +175,35 @@
     </main>
   </div>
 </div>
+
+@if (errorNotifications.activeNotice(); as notice) {
+  <div
+    role="alert"
+    aria-live="assertive"
+    class="border-destructive/30 bg-card text-foreground fixed right-4 bottom-4 left-4 z-50 mx-auto flex max-w-md flex-col gap-3 rounded-xl border p-4 shadow-lg sm:left-auto"
+  >
+    <div class="flex flex-col gap-1">
+      <p class="text-destructive text-sm font-semibold">{{ notice.title }}</p>
+      <p class="text-muted-foreground text-xs leading-relaxed">{{ notice.message }}</p>
+    </div>
+
+    <div class="flex items-center justify-end gap-2">
+      @if (notice.isChunkError) {
+        <button
+          type="button"
+          (click)="errorNotifications.reloadApp()"
+          class="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:outline-primary min-h-11 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:min-h-9"
+        >
+          Recargar página
+        </button>
+      }
+      <button
+        type="button"
+        (click)="errorNotifications.dismiss()"
+        class="border-border bg-card text-foreground hover:bg-muted focus-visible:outline-primary min-h-11 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:min-h-9"
+      >
+        Cerrar
+      </button>
+    </div>
+  </div>
+}

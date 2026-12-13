@@ -1,0 +1,79 @@
+name: Respaldo Diario de Base de Datos (Supabase)
+
+on:
+  schedule:
+    # Todos los días a las 03:00 UTC (11:00 PM hora de Venezuela, UTC-4)
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    name: supabase db dump cifrado (roles + schema + data)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Verificar secrets obligatorios
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::Falta configurar el secret SUPABASE_DB_URL (Session Pooler IPv4 de Supabase)."
+            exit 1
+          fi
+          if [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Falta configurar el secret BACKUP_PASSPHRASE para cifrar el respaldo clínico."
+            exit 1
+          fi
+
+      - name: Instalar Supabase CLI oficial
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Generar y cifrar respaldo (roles, schema y data)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          STAMP=$(date -u +"%Y-%m-%d_%H%M-UTC")
+          WORK_DIR="backup-work"
+          OUT_DIR="backup-output"
+          ARCHIVE="fisiocare-db-${STAMP}.tar.gz"
+          ENC_FILE="${ARCHIVE}.enc"
+
+          mkdir -p "$WORK_DIR" "$OUT_DIR"
+
+          # Método oficial de Supabase: filtra esquemas internos y roles reservados
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f "${WORK_DIR}/roles.sql" --role-only
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f "${WORK_DIR}/schema.sql"
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f "${WORK_DIR}/data.sql" --use-copy --data-only
+
+          if [ ! -s "${WORK_DIR}/schema.sql" ] || [ ! -s "${WORK_DIR}/data.sql" ]; then
+            echo "::error::El respaldo de schema.sql o data.sql quedó vacío."
+            exit 1
+          fi
+
+          tar -czf "${OUT_DIR}/${ARCHIVE}" -C "$WORK_DIR" roles.sql schema.sql data.sql
+
+          openssl enc -aes-256-cbc -pbkdf2 -iter 100000 -salt \
+            -in "${OUT_DIR}/${ARCHIVE}" \
+            -out "${OUT_DIR}/${ENC_FILE}" \
+            -pass env:BACKUP_PASSPHRASE
+
+          rm -rf "$WORK_DIR" "${OUT_DIR}/${ARCHIVE}"
+          ls -lh "${OUT_DIR}/${ENC_FILE}"
+          echo "BACKUP_NAME=fisiocare-db-${STAMP}" >> "$GITHUB_ENV"
+
+      - name: Subir respaldo cifrado como Artifact (90 días)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BACKUP_NAME }}
+          path: backup-output/*.tar.gz.enc
+          retention-days: 90
+          if-no-files-found: error

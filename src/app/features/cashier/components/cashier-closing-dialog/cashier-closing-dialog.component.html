@@ -1,0 +1,155 @@
+<div class="flex flex-col gap-4">
+  <hlm-dialog-header class="border-border border-b pb-3">
+    <div class="flex flex-wrap items-start justify-between gap-2 pe-7">
+      <div class="flex flex-col gap-0.5">
+        <h3 hlmDialogTitle class="text-foreground text-lg font-bold">
+          Cierre de Caja Diario
+        </h3>
+        <p hlmDialogDescription class="text-xs">
+          Resumen por método de pago del {{ formatEsDate(selectedDate()) }} (excluye cobros anulados).
+        </p>
+      </div>
+    </div>
+  </hlm-dialog-header>
+
+  <!-- Selector de fecha y acciones -->
+  <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between print:hidden">
+    <div class="w-full sm:w-48">
+      <label for="closing-date" class="text-muted-foreground mb-1 block text-xs font-medium">
+        Fecha del cierre
+      </label>
+      <app-date-input-es inputId="closing-date" [formControl]="dateControl" />
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <button
+        hlmBtn
+        type="button"
+        variant="outline"
+        size="sm"
+        class="min-h-11 flex-1 gap-1.5 text-xs sm:min-h-9 sm:flex-none"
+        (click)="exportCsv()"
+      >
+        <ng-icon name="lucideDownload" size="15" aria-hidden="true" />
+        <span>Exportar CSV</span>
+      </button>
+      <button
+        hlmBtn
+        type="button"
+        size="sm"
+        class="min-h-11 flex-1 gap-1.5 text-xs sm:min-h-9 sm:flex-none"
+        (click)="printReport()"
+      >
+        <ng-icon name="lucidePrinter" size="15" aria-hidden="true" />
+        <span>Imprimir</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Totales del día -->
+  <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+    <div class="border-border bg-muted/30 rounded-xl border px-3 py-2.5">
+      <p class="text-muted-foreground text-[11px] font-medium">Cobrado en USD</p>
+      <p class="mt-0.5 text-base font-bold text-emerald-700 tabular-nums">
+        ${{ totalUsdCollected() | number: '1.2-2' }}
+      </p>
+    </div>
+    <div class="border-border bg-muted/30 rounded-xl border px-3 py-2.5">
+      <p class="text-muted-foreground text-[11px] font-medium">Cobrado en Bs</p>
+      <p class="text-primary mt-0.5 text-base font-bold tabular-nums">
+        Bs {{ totalBsCollected() | number: '1.2-2' }}
+      </p>
+    </div>
+    <div class="border-border bg-muted/30 rounded-xl border px-3 py-2.5">
+      <p class="text-muted-foreground text-[11px] font-medium">Ref. Total USD</p>
+      <p class="text-foreground mt-0.5 text-base font-bold tabular-nums">
+        ${{ totalRefUsd() | number: '1.2-2' }}
+      </p>
+    </div>
+    <div class="border-border bg-muted/30 rounded-xl border px-3 py-2.5">
+      <p class="text-muted-foreground text-[11px] font-medium">Movimientos</p>
+      <p class="text-foreground mt-0.5 text-base font-bold tabular-nums">
+        {{ activeDayPayments().length }}
+        @if (voidedDayPayments().length > 0) {
+          <span class="text-destructive text-xs font-medium">
+            ({{ voidedDayPayments().length }} anul.)
+          </span>
+        }
+      </p>
+    </div>
+  </div>
+
+  <!-- Desglose por método de pago -->
+  <div class="flex flex-col gap-2">
+    <h4 class="text-foreground text-xs font-semibold tracking-wide uppercase">
+      Desglose por método de pago
+    </h4>
+
+    @if (methodBreakdown().length === 0) {
+      <p class="border-border text-muted-foreground rounded-xl border border-dashed py-6 text-center text-xs">
+        No hay cobros activos registrados para el {{ formatEsDate(selectedDate()) }}.
+      </p>
+    } @else {
+      <div hlmTableContainer class="border-border rounded-xl border">
+        <table hlmTable>
+          <thead hlmTHead>
+            <tr hlmTr>
+              <th hlmTh>Método</th>
+              <th hlmTh class="text-center">Ops.</th>
+              <th hlmTh class="text-right">USD</th>
+              <th hlmTh class="text-right">Bolívares</th>
+            </tr>
+          </thead>
+          <tbody hlmTBody>
+            @for (row of methodBreakdown(); track row.methodName + row.currency) {
+              <tr hlmTr>
+                <td hlmTd class="text-xs font-medium text-foreground">
+                  {{ row.methodName }}
+                </td>
+                <td hlmTd class="text-center text-xs tabular-nums">
+                  {{ row.count }}
+                </td>
+                <td hlmTd class="text-right text-xs font-semibold tabular-nums">
+                  @if (row.currency === 'USD') {
+                    ${{ row.totalUsd | number: '1.2-2' }}
+                  } @else {
+                    <span class="text-muted-foreground">${{ row.totalUsd | number: '1.2-2' }}</span>
+                  }
+                </td>
+                <td hlmTd class="text-right text-xs font-semibold tabular-nums">
+                  @if (row.currency === 'Bs') {
+                    Bs {{ row.totalBs | number: '1.2-2' }}
+                  } @else {
+                    <span class="text-muted-foreground">—</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+
+  <!-- Cobros anulados del día (auditoría) -->
+  @if (voidedDayPayments().length > 0) {
+    <div class="border-destructive/25 bg-destructive/5 flex flex-col gap-2 rounded-xl border p-3">
+      <h4 class="text-destructive text-xs font-semibold tracking-wide uppercase">
+        Cobros anulados del día ({{ voidedDayPayments().length }})
+      </h4>
+      <div class="flex flex-col gap-1.5">
+        @for (vp of voidedDayPayments(); track vp.id) {
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="min-w-0">
+              <span class="text-foreground font-semibold">{{ vp.time }} · {{ getPatientName(vp.patientId) }}</span>
+              <span class="text-muted-foreground"> — {{ vp.voidReason || 'Sin motivo' }}</span>
+            </div>
+            <span class="text-destructive shrink-0 font-semibold line-through tabular-nums">
+              ${{ vp.amountUsd | number: '1.2-2' }}
+            </span>
+          </div>
+        }
+      </div>
+    </div>
+  }
+</div>

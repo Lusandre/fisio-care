@@ -9,17 +9,15 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideActivity,
   lucideCalendar,
-  lucideCheck,
   lucideChevronLeft,
   lucideCoins,
   lucideFileText,
-  lucidePencil,
+  lucideHelpCircle,
   lucideRotateCcw,
   lucideSettings,
   lucideShield,
@@ -45,7 +43,8 @@ interface NavItem {
     | 'lucideWallet'
     | 'lucideFileText'
     | 'lucideShield'
-    | 'lucideSettings';
+    | 'lucideSettings'
+    | 'lucideHelpCircle';
   section: NavSection;
   badgeKey?: 'agenda' | 'station';
   allowedRoles: readonly StaffRole[];
@@ -123,11 +122,19 @@ const NAV_ITEMS: NavItem[] = [
     section: 'gestion',
     allowedRoles: ['admin', 'recepcion'],
   },
+  {
+    label: 'Centro de Ayuda',
+    route: '/ayuda',
+    description: 'Manual y guías de uso',
+    icon: 'lucideHelpCircle',
+    section: 'gestion',
+    allowedRoles: ['admin', 'recepcion', 'fisioterapeuta', 'pasante'],
+  },
 ];
 
 @Component({
   selector: 'app-sidebar',
-  imports: [RouterLink, RouterLinkActive, ReactiveFormsModule, NgIcon, DecimalPipe],
+  imports: [RouterLink, RouterLinkActive, NgIcon, DecimalPipe],
   providers: [
     provideIcons({
       lucideCalendar,
@@ -137,12 +144,11 @@ const NAV_ITEMS: NavItem[] = [
       lucideWallet,
       lucideShield,
       lucideSettings,
+      lucideHelpCircle,
       lucideChevronLeft,
       lucideCoins,
       lucideRotateCcw,
       lucideX,
-      lucidePencil,
-      lucideCheck,
     }),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -162,21 +168,11 @@ export class SidebarComponent {
   readonly closeMobile = output<void>();
 
   protected readonly collapsed = signal<boolean>(this.loadCollapsedState());
-  protected readonly editingBcv = signal(false);
-  protected readonly bcvControl = new FormControl<number | null>(null, {
-    validators: [Validators.required, Validators.min(0.01)],
-  });
-
   protected readonly confirmingReset = signal(false);
   protected readonly justReset = signal(false);
 
   private confirmTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private resetTimeoutId: ReturnType<typeof setTimeout> | null = null;
-
-  protected readonly canEditBcv = computed(() => {
-    const role = this.auth.role();
-    return role === 'admin' || role === 'recepcion';
-  });
 
   protected readonly todayPendingCount = computed(
     () =>
@@ -207,10 +203,6 @@ export class SidebarComponent {
   }
 
   protected onEscape(): void {
-    if (this.editingBcv()) {
-      this.cancelEditingBcv();
-      return;
-    }
     if (this.mobileOpen()) {
       this.closeMobile.emit();
     }
@@ -239,24 +231,6 @@ export class SidebarComponent {
     } catch {
       return false;
     }
-  }
-
-  protected startEditingBcv(): void {
-    if (!this.canEditBcv()) return;
-    this.bcvControl.setValue(this.state.bcvRate());
-    this.editingBcv.set(true);
-  }
-
-  protected cancelEditingBcv(): void {
-    this.editingBcv.set(false);
-  }
-
-  protected saveBcvRate(): void {
-    if (this.bcvControl.invalid) return;
-    const value = Number(this.bcvControl.value);
-    if (!Number.isFinite(value) || value <= 0) return;
-    void this.state.updateManualBcvRate(value);
-    this.editingBcv.set(false);
   }
 
   protected handleReset(): void {

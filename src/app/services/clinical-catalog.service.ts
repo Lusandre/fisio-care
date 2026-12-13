@@ -1,4 +1,9 @@
-import { Injectable, computed, effect, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { environment } from '../../environments/environment';
+import { AuthService } from '../core/auth/auth.service';
+import { ErrorNotificationService } from '../core/errors/error-notification.service';
+import { toFriendlyNetworkError } from '../core/network/network-status.service';
+import { CLINICAL_CATALOG_REPOSITORY } from '../core/repositories/clinical-catalog.repository';
 import {
   AGGRAVATING_CHIPS,
   FUNCTIONAL_LIMITATION_CHIPS,
@@ -339,14 +344,71 @@ export class ClinicalCatalogService {
     return counts;
   });
 
+  private readonly auth = inject(AuthService);
+  private readonly notifications = inject(ErrorNotificationService);
+  private readonly repo = inject(CLINICAL_CATALOG_REPOSITORY, { optional: true });
+  private hydratedFromRemote = false;
+
   constructor() {
     effect(() => {
+      if (environment.useSupabase) return;
       const snapshot = this.items();
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
       } catch {
         // Ignorar errores de cuota/privacidad en entornos restringidos
       }
+    });
+
+    effect(() => {
+      if (environment.useSupabase && this.repo && this.auth.user()) {
+        if (!this.hydratedFromRemote) {
+          this.hydratedFromRemote = true;
+          void this.refreshFromRepository();
+        }
+      } else {
+        this.hydratedFromRemote = false;
+      }
+    });
+  }
+
+  async refreshFromRepository(): Promise<void> {
+    if (!this.repo) return;
+    try {
+      const remote = await this.repo.loadAll();
+      if (remote.length > 0) {
+        this.items.set(remote);
+        return;
+      }
+
+      if (this.auth.role() === 'admin') {
+        const defaults = createInitialClinicalCatalogItems().map((item) => ({
+          category: item.category,
+          label: item.label,
+          normalizedLabel: normalizeCatalogLabel(item.label),
+          isFrequent: item.isFrequent,
+          isActive: item.isActive,
+        }));
+        const seeded = await this.repo.seedDefaults(defaults);
+        if (seeded.length > 0) {
+          this.items.set(seeded);
+        }
+      }
+    } catch (err) {
+      this.hydratedFromRemote = false;
+      this.notifySyncError(err, 'No se pudieron sincronizar los catálogos clínicos.');
+    }
+  }
+
+  private get canSyncRemote(): boolean {
+    return Boolean(environment.useSupabase && this.repo && this.auth.user());
+  }
+
+  private notifySyncError(err: unknown, fallback: string): void {
+    this.notifications.notify({
+      title: 'Error de sincronización de catálogos',
+      message: toFriendlyNetworkError(err, fallback),
+      isChunkError: false,
     });
   }
 
@@ -404,42 +466,126 @@ export class ClinicalCatalogService {
       };
     }
 
+    const tempId = `cat-${category}-${Date.now()}`;
     const newItem: ClinicalCatalogItem = {
-      id: `cat-${category}-${Date.now()}`,
+      id: tempId,
       category,
       label: cleanLabel,
       isFrequent,
       isActive: true,
     };
 
+    const previous = this.items();
     this.items.update((list) => [newItem, ...list]);
+
+    if (this.canSyncRemote && this.repo) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        this.items.set(previous);
+        this.notifySyncError(null, 'Sin conexión a internet para guardar el término.');
+        return { ok: true, item: newItem };
+      }
+
+      void this.repo
+        .createItem({
+          category,
+          label: cleanLabel,
+          normalizedLabel: norm,
+          isFrequent,
+        })
+        .then((saved) => {
+          this.items.update((list) =>
+            list.map((i) => (i.id === tempId ? saved : i)),
+          );
+        })
+        .catch((err) => {
+          this.items.set(previous);
+          this.notifySyncError(err, 'No se pudo guardar el término en el servidor.');
+        });
+    }
+
     return { ok: true, item: newItem };
   }
 
   toggleFrequent(id: string): void {
+    const target = this.items().find((i) => i.id === id);
+    if (!target) return;
+    const nextValue = !target.isFrequent;
+    const previous = this.items();
+
     this.items.update((list) =>
       list.map((item) =>
-        item.id === id ? { ...item, isFrequent: !item.isFrequent } : item,
+        item.id === id ? { ...item, isFrequent: nextValue } : item,
       ),
     );
+
+    if (this.canSyncRemote && this.repo) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        this.items.set(previous);
+        this.notifySyncError(null, 'Sin conexión a internet para actualizar el catálogo.');
+        return;
+      }
+
+      void this.repo.updateItem(id, { isFrequent: nextValue }).catch((err) => {
+        this.items.set(previous);
+        this.notifySyncError(err, 'No se pudo actualizar el chip rápido.');
+      });
+    }
   }
 
   toggleActive(id: string): void {
+    const target = this.items().find((i) => i.id === id);
+    if (!target) return;
+    const nextValue = !target.isActive;
+    const previous = this.items();
+
     this.items.update((list) =>
       list.map((item) =>
-        item.id === id ? { ...item, isActive: !item.isActive } : item,
+        item.id === id ? { ...item, isActive: nextValue } : item,
       ),
     );
+
+    if (this.canSyncRemote && this.repo) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        this.items.set(previous);
+        this.notifySyncError(null, 'Sin conexión a internet para actualizar el catálogo.');
+        return;
+      }
+
+      void this.repo.updateItem(id, { isActive: nextValue }).catch((err) => {
+        this.items.set(previous);
+        this.notifySyncError(err, 'No se pudo cambiar el estado del término.');
+      });
+    }
   }
 
   reactivateItem(id: string, isFrequent?: boolean): void {
+    const target = this.items().find((i) => i.id === id);
+    if (!target) return;
+    const nextFrequent = isFrequent ?? target.isFrequent;
+    const previous = this.items();
+
     this.items.update((list) =>
       list.map((item) =>
         item.id === id
-          ? { ...item, isActive: true, isFrequent: isFrequent ?? item.isFrequent }
+          ? { ...item, isActive: true, isFrequent: nextFrequent }
           : item,
       ),
     );
+
+    if (this.canSyncRemote && this.repo) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        this.items.set(previous);
+        this.notifySyncError(null, 'Sin conexión a internet para reactivar el término.');
+        return;
+      }
+
+      void this.repo
+        .updateItem(id, { isActive: true, isFrequent: nextFrequent })
+        .catch((err) => {
+          this.items.set(previous);
+          this.notifySyncError(err, 'No se pudo reactivar el término.');
+        });
+    }
   }
 
   updateLabel(id: string, newLabel: string): { ok: boolean; error?: string } {
@@ -465,9 +611,25 @@ export class ClinicalCatalogService {
       return { ok: false, error: 'Ya existe otro término igual en esta categoría.' };
     }
 
+    const previous = this.items();
     this.items.update((list) =>
       list.map((item) => (item.id === id ? { ...item, label: clean } : item)),
     );
+
+    if (this.canSyncRemote && this.repo) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        this.items.set(previous);
+        return { ok: false, error: 'Sin conexión a internet. Verifica tu conexión.' };
+      }
+
+      void this.repo
+        .updateItem(id, { label: clean, normalizedLabel: norm })
+        .catch((err) => {
+          this.items.set(previous);
+          this.notifySyncError(err, 'No se pudo renombrar el término.');
+        });
+    }
+
     return { ok: true };
   }
 }

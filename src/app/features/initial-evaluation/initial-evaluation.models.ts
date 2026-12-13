@@ -44,8 +44,13 @@ export interface InitialEvaluationRecord {
   referredBy: string;
 
   medicalDiagnosis: string;
+  referencedHistoryNumber?: string;
   personalHistoryTags: string[];
   personalHistoryNotes: string;
+  familyHistoryTags?: string[];
+  familyHistoryNotes?: string;
+  previousTreatmentsTags?: string[];
+  previousTreatmentsNotes?: string;
   pharmacologicalTags: string[];
   pharmacologicalNotes: string;
   anamnesis: string;
@@ -97,6 +102,26 @@ export const PERSONAL_HISTORY_CHIPS: readonly string[] = [
   'Fracturas previas',
   'Alergias',
   'Marcapasos / Implantes metálicos',
+];
+
+export const FAMILY_HISTORY_CHIPS: readonly string[] = [
+  'Hipertensión (HTA)',
+  'Diabetes',
+  'Cardiopatías',
+  'Enfermedades reumáticas',
+  'Osteoporosis',
+  'Cáncer',
+  'Patologías de columna',
+];
+
+export const PREVIOUS_TREATMENTS_CHIPS: readonly string[] = [
+  'Fisioterapia previa',
+  'Infiltraciones',
+  'Cirugía ortopédica',
+  'Quiropraxia / Osteopatía',
+  'Acupuntura',
+  'Reposo / Inmovilización',
+  'Uso de férula / órtesis',
 ];
 
 export const PERSONAL_HISTORY_REQUIRES_DETAIL = new Set([

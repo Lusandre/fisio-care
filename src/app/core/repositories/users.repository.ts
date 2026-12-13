@@ -1,5 +1,6 @@
-import { InjectionToken } from '@angular/core';
+import { InjectionToken, inject } from '@angular/core';
 import { StaffProfile, StaffRole } from '../auth/auth.service';
+import { SupabaseUsersRepository } from './supabase/supabase-users.repository';
 
 export interface ManagedUser extends StaffProfile {
   email: string;
@@ -33,4 +34,10 @@ export interface UsersRepository {
   setUserActive(userId: string, isActive: boolean): Promise<{ error: string | null }>;
 }
 
-export const USERS_REPOSITORY = new InjectionToken<UsersRepository>('USERS_REPOSITORY');
+export const USERS_REPOSITORY = new InjectionToken<UsersRepository>(
+  'USERS_REPOSITORY',
+  {
+    providedIn: 'root',
+    factory: () => inject(SupabaseUsersRepository),
+  },
+);

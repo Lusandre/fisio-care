@@ -1,0 +1,192 @@
+<div class="flex flex-col gap-5">
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <div hlmCard class="bg-muted/30 py-4 shadow-none">
+      <div hlmCardContent class="flex flex-col gap-2 px-4">
+        <h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+          Contacto del Paciente
+        </h3>
+        <dl class="flex flex-col gap-1.5 text-sm">
+          <div class="flex justify-between gap-2">
+            <dt class="text-muted-foreground">Cédula:</dt>
+            <dd class="text-foreground font-medium">{{ patient().cedula }}</dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-muted-foreground">Teléfono:</dt>
+            <dd class="text-foreground font-medium">{{ patient().phone }}</dd>
+          </div>
+          <div class="flex justify-between gap-2">
+            <dt class="text-muted-foreground">Correo:</dt>
+            <dd class="text-foreground truncate font-medium">
+              {{ patient().email ?? 'No registrado' }}
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+
+    <div hlmCard class="bg-muted/30 py-4 shadow-none">
+      <div hlmCardContent class="flex flex-col gap-2 px-4">
+        <h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+          {{ patient().isMinorWithoutId ? 'Representante Legal' : 'Estado de Ficha' }}
+        </h3>
+        <dl class="flex flex-col gap-1.5 text-sm">
+          @if (patient().isMinorWithoutId) {
+            <div class="flex justify-between gap-2">
+              <dt class="text-muted-foreground">Representante:</dt>
+              <dd class="text-foreground font-medium">
+                {{ patient().representativeName ?? 'Por registrar' }}
+              </dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-muted-foreground">Cédula Rep.:</dt>
+              <dd class="text-foreground font-medium">
+                {{ patient().representativeDocumentType ?? 'V' }}-{{ patient().representativeDocumentNumber ?? '—' }}
+              </dd>
+            </div>
+          } @else {
+            <div class="flex justify-between gap-2">
+              <dt class="text-muted-foreground">Perfil:</dt>
+              <dd class="text-foreground text-right font-medium">
+                {{
+                  patient().profileStatus === 'quick'
+                    ? 'Registro rápido (pendiente evaluación)'
+                    : 'Ficha completa'
+                }}
+              </dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-muted-foreground">Teléfono:</dt>
+              <dd class="text-foreground font-medium">{{ patient().phone }}</dd>
+            </div>
+          }
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <!-- Auditoría rápida de tratamiento -->
+  <section hlmCard class="py-4 shadow-none">
+    <div hlmCardContent class="flex flex-col gap-4 px-4 sm:px-5">
+      <div class="border-border flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+        <div class="flex flex-col gap-0.5">
+          <h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+            Auditoría Rápida de Tratamiento
+          </h3>
+          @if (treatmentStartDateFormatted(); as startDate) {
+            <p class="text-muted-foreground text-xs">
+              Primera sesión registrada:
+              <span class="text-foreground font-medium">{{ startDate }}</span>
+            </p>
+          }
+        </div>
+        @if (totalPlusTreatments() > 0) {
+          <span
+            hlmBadge
+            variant="outline"
+            class="border-amber-200 bg-amber-50 text-amber-800"
+          >
+            {{ totalPlusTreatments() }} Plus aplicados
+          </span>
+        }
+      </div>
+
+      <!-- Métricas principales -->
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div class="bg-muted/40 rounded-xl px-3.5 py-2.5">
+          <p class="text-muted-foreground text-[11px] font-medium">Sesiones realizadas</p>
+          <p class="text-foreground mt-0.5 text-lg font-bold">
+            {{ totalSessionsCompleted() }}
+          </p>
+        </div>
+
+        <div class="bg-muted/40 rounded-xl px-3.5 py-2.5">
+          <p class="text-muted-foreground text-[11px] font-medium">Semanas de tratamiento</p>
+          <p class="text-primary mt-0.5 text-lg font-bold">
+            @if (treatmentWeeks() === 0) {
+              0
+            } @else if (treatmentWeeks() === 1) {
+              1 semana
+            } @else {
+              {{ treatmentWeeks() }} semanas
+            }
+          </p>
+        </div>
+
+        <div class="bg-muted/40 col-span-2 rounded-xl px-3.5 py-2.5 sm:col-span-1">
+          @let bal = balance();
+          <p class="text-muted-foreground text-[11px] font-medium">Saldo de sesiones</p>
+          @if (bal.sessionsBalance > 0) {
+            <p class="mt-0.5 text-sm font-bold text-emerald-700">
+              +{{ bal.sessionsBalance }} a favor
+            </p>
+          } @else if (bal.sessionsBalance < 0) {
+            <p class="mt-0.5 text-sm font-bold text-amber-700">
+              {{ -bal.sessionsBalance }} pendiente(s)
+            </p>
+          } @else {
+            <p class="text-foreground mt-0.5 text-sm font-semibold">Al día</p>
+          }
+        </div>
+      </div>
+
+      <!-- Saldo a favor / pendiente de tratamientos +Plus -->
+      @if (balance().extras.length > 0) {
+        <div class="border-border bg-muted/30 flex flex-wrap items-center gap-1.5 rounded-xl border px-3 py-2 text-xs">
+          <span class="text-muted-foreground font-semibold">Saldo +Plus:</span>
+          @for (ex of balance().extras; track ex.key) {
+            @if (ex.balance > 0) {
+              <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-800">
+                {{ ex.label }}: +{{ ex.balance }} a favor
+              </span>
+            } @else if (ex.balance < 0) {
+              <span class="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 font-semibold text-amber-800">
+                {{ ex.label }}: {{ -ex.balance }} pend.
+              </span>
+            } @else {
+              <span class="border-border bg-card text-muted-foreground rounded-full border px-2 py-0.5 font-medium">
+                {{ ex.label }}: al día ({{ ex.paid }})
+              </span>
+            }
+          }
+        </div>
+      }
+
+      <!-- Desglose por equipo / técnica -->
+      <div class="flex flex-col gap-2">
+        <p class="text-foreground text-xs font-semibold">
+          Sesiones por equipo o técnica aplicada
+        </p>
+
+        @if (appliedTherapiesAudit().length > 0) {
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            @for (item of appliedTherapiesAudit(); track item.name + item.hasAdditionalCharge) {
+              <div
+                class="flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
+                [class.border-amber-200]="item.hasAdditionalCharge"
+                [class.bg-amber-50/50]="item.hasAdditionalCharge"
+                [class.border-border]="!item.hasAdditionalCharge"
+                [class.bg-muted/30]="!item.hasAdditionalCharge"
+              >
+                <div class="flex min-w-0 items-center gap-1.5">
+                  <span class="text-foreground truncate font-medium">{{ item.name }}</span>
+                  @if (item.hasAdditionalCharge) {
+                    <span class="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                      +Plus
+                    </span>
+                  }
+                </div>
+                <span class="bg-card text-foreground shrink-0 rounded-md px-2 py-0.5 font-bold shadow-2xs">
+                  {{ item.count }} {{ item.count === 1 ? 'sesión' : 'sesiones' }}
+                </span>
+              </div>
+            }
+          </div>
+        } @else {
+          <p class="text-muted-foreground text-xs">
+            Aún no hay equipos ni técnicas registradas en las evoluciones de este paciente.
+          </p>
+        }
+      </div>
+    </div>
+  </section>
+</div>

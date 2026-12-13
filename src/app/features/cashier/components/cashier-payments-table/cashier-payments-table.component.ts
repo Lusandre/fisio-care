@@ -5,10 +5,12 @@ import {
   computed,
   input,
   linkedSignal,
+  output,
   signal,
 } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
+  lucideBan,
   lucideChevronLeft,
   lucideChevronRight,
   lucideReceipt,
@@ -46,6 +48,7 @@ export type DateScopeFilter = 'today' | 'all';
   ],
   providers: [
     provideIcons({
+      lucideBan,
       lucideSearch,
       lucideRotateCcw,
       lucideChevronLeft,
@@ -62,6 +65,9 @@ export class CashierPaymentsTableComponent {
   readonly therapists = input.required<Therapist[]>();
   readonly paymentMethods = input.required<PaymentMethodConfig[]>();
   readonly todayIso = input.required<string>();
+  readonly canVoid = input<boolean>(false);
+
+  readonly voidPayment = output<PaymentRecord>();
 
   readonly searchQuery = signal('');
   readonly therapistFilter = signal<string>('all');

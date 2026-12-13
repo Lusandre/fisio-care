@@ -18,7 +18,7 @@
       <label hlmLabel for="apt-therapist">Fisioterapeuta</label>
       <hlm-select
         class="w-full min-w-0"
-        [value]="selectedTherapistId()"
+        [value]="selectedTherapistId() || undefined"
         [itemToString]="therapistItemToString"
         (valueChange)="onSingleStringSelect(selectedTherapistId, $event)"
       >
@@ -42,11 +42,14 @@
           inputId="apt-date"
           [formControl]="dateControl"
           [min]="state.todayIso"
+          [disableWeekends]="true"
         />
         @if (dateControl.invalid && dateControl.touched) {
           <p role="alert" class="text-destructive text-xs font-medium">
             @if (dateControl.hasError('minDate')) {
               No puede ser anterior a hoy.
+            } @else if (dateControl.hasError('weekendDate')) {
+              Solo de lunes a viernes.
             } @else {
               Formato válido: DD/MM/AAAA.
             }

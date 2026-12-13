@@ -31,6 +31,7 @@ import {
   Appointment,
   CurrencyCode,
   Patient,
+  PatientTreatmentBalance,
   PaymentConceptType,
   PaymentLineItem,
   PaymentMethodConfig,
@@ -39,6 +40,7 @@ import {
   PaymentSplitItem,
   SessionEvolution,
   Therapist,
+  normalizeExtraTreatment,
 } from '../../../../models/clinic.models';
 
 export type CashierChargeMode = 'sessions' | 'budget';
@@ -133,6 +135,7 @@ export class CashierPaymentFormComponent {
   readonly payments = input.required<PaymentRecord[]>();
   readonly budgets = input.required<BudgetDocument[]>();
   readonly paidByBudgetId = input.required<Map<string, number>>();
+  readonly patientBalances = input.required<Map<string, PatientTreatmentBalance>>();
   readonly paymentMethods = input.required<PaymentMethodConfig[]>();
   readonly bcvRate = input.required<number>();
   readonly todayIso = input.required<string>();
@@ -239,7 +242,26 @@ export class CashierPaymentFormComponent {
     therapistName: string;
     conventionalNames: string[];
     extrasCount: number;
+    sessionCoveredByBalance: boolean;
+    coveredExtraNames: string[];
   } | null>(null);
+
+  readonly selectedPatientBalance = computed<PatientTreatmentBalance>(() => {
+    const pid = this.selectedPatientId();
+    return (
+      this.patientBalances().get(pid) ?? {
+        sessionsPaid: 0,
+        sessionsUsed: 0,
+        sessionsBalance: 0,
+        extras: [],
+        hasPositiveBalance: false,
+      }
+    );
+  });
+
+  readonly nonZeroExtraBalances = computed(() =>
+    this.selectedPatientBalance().extras.filter((ex) => ex.balance !== 0),
+  );
 
   readonly pendingCompletedToday = computed(() => {
     const today = this.todayIso();
@@ -330,22 +352,37 @@ export class CashierPaymentFormComponent {
     evolution: SessionEvolution,
     therapistName: string,
   ): void {
+    const balance = this.patientBalances().get(evolution.patientId);
+    const sessionCoveredByBalance = (balance?.sessionsBalance ?? -1) >= 0;
+
     this.chargeMode.set('sessions');
     if (evolution.therapistId) {
       this.selectedTherapistId.set(evolution.therapistId);
     }
-    this.sessionsCount.set(1);
+    this.sessionsCount.set(sessionCoveredByBalance ? 0 : 1);
     this.linkedAppointmentId.set(evolution.appointmentId ?? null);
 
     const applied = evolution.appliedTherapies ?? [];
-    const extras = applied
+    const coveredExtraNames: string[] = [];
+    const extras: ExtraChargeDraft[] = [];
+
+    applied
       .filter((t) => t.hasAdditionalCharge)
-      .map((t, idx) => ({
-        id: `auto-extra-${evolution.id}-${idx}`,
-        description: t.name,
-        quantity: 1,
-        unitPriceUsd: EXTRA_PRICE_BY_OPTION_ID[t.optionId] ?? 40,
-      }));
+      .forEach((t, idx) => {
+        const { key } = normalizeExtraTreatment(t.name);
+        const exBal = balance?.extras.find((e) => e.key === key);
+        if (exBal && exBal.balance >= 0) {
+          coveredExtraNames.push(t.name);
+        } else {
+          extras.push({
+            id: `auto-extra-${evolution.id}-${idx}`,
+            description: t.name,
+            quantity: 1,
+            unitPriceUsd: EXTRA_PRICE_BY_OPTION_ID[t.optionId] ?? 40,
+          });
+        }
+      });
+
     const conventionalNames = applied
       .filter((t) => !t.hasAdditionalCharge)
       .map((t) => t.name);
@@ -355,6 +392,8 @@ export class CashierPaymentFormComponent {
       therapistName,
       conventionalNames,
       extrasCount: extras.length,
+      sessionCoveredByBalance,
+      coveredExtraNames,
     });
   }
 
@@ -589,21 +628,42 @@ export class CashierPaymentFormComponent {
       const payAmt = this.totalChargeUsd();
       const remaining = this.selectedBudgetRemainingUsd();
       const isFull = b ? payAmt >= remaining - 0.01 : true;
+
+      let creditedSessions = 0;
+      const lineItems: PaymentLineItem[] = [
+        {
+          id: `budget-${b?.id ?? 'manual'}`,
+          description: b ? `${b.budgetCode} (${b.patientName})` : 'Presupuesto',
+          quantity: 1,
+          unitPriceUsd: payAmt,
+          kind: 'budget',
+        },
+      ];
+
+      // Al completar el pago del presupuesto, acreditamos sus sesiones y tratamientos +Plus al saldo del paciente
+      if (isFull && b) {
+        for (const item of b.items) {
+          if (item.isSeparateFromConventional) {
+            lineItems.push({
+              id: `budget-extra-${item.id}`,
+              description: item.description,
+              quantity: item.quantity,
+              unitPriceUsd: item.unitPriceUsd,
+              kind: 'extra',
+            });
+          } else {
+            creditedSessions += Math.max(0, Math.floor(item.quantity));
+          }
+        }
+      }
+
       return {
         concept: b
           ? `${isFull ? 'Pago completo' : 'Abono'} presupuesto ${b.budgetCode}`
           : 'Pago de presupuesto',
         conceptType: isFull ? 'Presupuesto completo' : 'Abono a presupuesto',
-        sessionsCount: 0,
-        lineItems: [
-          {
-            id: `budget-${b?.id ?? 'manual'}`,
-            description: b ? `${b.budgetCode} (${b.patientName})` : 'Presupuesto',
-            quantity: 1,
-            unitPriceUsd: payAmt,
-            kind: 'budget',
-          },
-        ],
+        sessionsCount: creditedSessions,
+        lineItems,
         budgetId: b?.id ?? null,
       };
     }

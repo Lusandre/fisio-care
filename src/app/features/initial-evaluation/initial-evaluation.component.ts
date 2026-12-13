@@ -22,8 +22,9 @@ import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { Subject, debounceTime, merge } from 'rxjs';
-import { formatIsoDate } from '../../data/mock-clinic.data';
+import { formatIsoDate } from '../../shared/utils/date.utils';
 import { Patient } from '../../models/clinic.models';
+import { MedicalHistoriesService } from '../../services/medical-histories.service';
 import { venezuelanMobileValidator } from '../../shared/validators/phone.validator';
 import { StepBodyPainComponent } from './components/step-body-pain/step-body-pain.component';
 import { StepDiagnosisPlanComponent } from './components/step-diagnosis-plan/step-diagnosis-plan.component';
@@ -91,6 +92,7 @@ export class InitialEvaluationComponent {
   private readonly fb = inject(FormBuilder);
   private readonly dialogService = inject(HlmDialogService);
   private readonly draftService = inject(EvaluationDraftService);
+  private readonly historiesService = inject(MedicalHistoriesService);
   protected readonly catalogService = inject(EvaluationCatalogService);
   protected readonly todayIso = formatIsoDate(new Date());
 
@@ -150,8 +152,13 @@ export class InitialEvaluationComponent {
 
   protected readonly step2Form: Step2FormGroup = this.fb.nonNullable.group({
     medicalDiagnosis: ['', [Validators.required, Validators.minLength(5)]],
+    referencedHistoryNumber: [''],
     personalHistoryTags: [[] as string[]],
     personalHistoryNotes: [''],
+    familyHistoryTags: [[] as string[]],
+    familyHistoryNotes: [''],
+    previousTreatmentsTags: [[] as string[]],
+    previousTreatmentsNotes: [''],
     pharmacologicalTags: [[] as string[]],
     pharmacologicalNotes: [''],
     anamnesis: ['', [Validators.required, Validators.minLength(15)]],
@@ -220,9 +227,47 @@ export class InitialEvaluationComponent {
     (this.step2Values()?.personalHistoryTags ?? []).includes('Niega'),
   );
 
+  protected readonly hideFamilyHistoryNotes = computed(() =>
+    (this.step2Values()?.familyHistoryTags ?? []).includes('Niega'),
+  );
+
+  protected readonly hidePreviousTreatmentsNotes = computed(() =>
+    (this.step2Values()?.previousTreatmentsTags ?? []).includes('Ninguno'),
+  );
+
   protected readonly hidePharmacologicalNotes = computed(() =>
     (this.step2Values()?.pharmacologicalTags ?? []).includes('Niega'),
   );
+
+  protected readonly patientPastHistories = computed<InitialEvaluationRecord[]>(() => {
+    const s1 = this.step1Values();
+    const digits = (s1?.cedulaNumber ?? '').replace(/\D/g, '');
+    if (!digits) return [];
+    const targetCedula = `${s1?.cedulaPrefix ?? 'V-'}${digits}`.toUpperCase();
+    const currentNum = s1?.historyNumber ?? '';
+    return this.historiesService.histories().filter((h) => {
+      if (currentNum && h.historyNumber === currentNum) return false;
+      const hCedula = `${h.cedulaPrefix}${h.cedulaNumber.replace(/\D/g, '')}`.toUpperCase();
+      return hCedula === targetCedula;
+    });
+  });
+
+  protected readonly selectedReferencedHistoryNumber = computed(
+    () => this.step2Values()?.referencedHistoryNumber ?? '',
+  );
+
+  protected onCopyAntecedentsFromHistory(hist: InitialEvaluationRecord): void {
+    this.step2Form.patchValue({
+      personalHistoryTags: [...hist.personalHistoryTags],
+      personalHistoryNotes: hist.personalHistoryNotes,
+      familyHistoryTags: [...(hist.familyHistoryTags ?? [])],
+      familyHistoryNotes: hist.familyHistoryNotes ?? '',
+      previousTreatmentsTags: [...(hist.previousTreatmentsTags ?? [])],
+      previousTreatmentsNotes: hist.previousTreatmentsNotes ?? '',
+      pharmacologicalTags: [...hist.pharmacologicalTags],
+      pharmacologicalNotes: hist.pharmacologicalNotes,
+    });
+  }
 
   protected readonly zonePresets = computed(() =>
     this.catalogService.getPresetsForZones(this.step3Values()?.affectedZones ?? []),
@@ -600,8 +645,15 @@ export class InitialEvaluationComponent {
       referredBy: s1.referredBy.trim(),
 
       medicalDiagnosis: s2.medicalDiagnosis.trim(),
+      referencedHistoryNumber: s2.referencedHistoryNumber.trim() || undefined,
       personalHistoryTags: s2.personalHistoryTags,
       personalHistoryNotes: this.hidePersonalHistoryNotes() ? '' : s2.personalHistoryNotes.trim(),
+      familyHistoryTags: s2.familyHistoryTags,
+      familyHistoryNotes: this.hideFamilyHistoryNotes() ? '' : s2.familyHistoryNotes.trim(),
+      previousTreatmentsTags: s2.previousTreatmentsTags,
+      previousTreatmentsNotes: this.hidePreviousTreatmentsNotes()
+        ? ''
+        : s2.previousTreatmentsNotes.trim(),
       pharmacologicalTags: s2.pharmacologicalTags,
       pharmacologicalNotes: this.hidePharmacologicalNotes() ? '' : s2.pharmacologicalNotes.trim(),
       anamnesis: s2.anamnesis.trim(),
@@ -769,8 +821,13 @@ export class InitialEvaluationComponent {
 
     this.step2Form.patchValue({
       medicalDiagnosis: rec.medicalDiagnosis,
+      referencedHistoryNumber: rec.referencedHistoryNumber ?? '',
       personalHistoryTags: [...rec.personalHistoryTags],
       personalHistoryNotes: rec.personalHistoryNotes,
+      familyHistoryTags: [...(rec.familyHistoryTags ?? [])],
+      familyHistoryNotes: rec.familyHistoryNotes ?? '',
+      previousTreatmentsTags: [...(rec.previousTreatmentsTags ?? [])],
+      previousTreatmentsNotes: rec.previousTreatmentsNotes ?? '',
       pharmacologicalTags: [...rec.pharmacologicalTags],
       pharmacologicalNotes: rec.pharmacologicalNotes,
       anamnesis: rec.anamnesis,
@@ -866,8 +923,13 @@ export class InitialEvaluationComponent {
 
     this.step2Form.reset({
       medicalDiagnosis: '',
+      referencedHistoryNumber: '',
       personalHistoryTags: [],
       personalHistoryNotes: '',
+      familyHistoryTags: [],
+      familyHistoryNotes: '',
+      previousTreatmentsTags: [],
+      previousTreatmentsNotes: '',
       pharmacologicalTags: [],
       pharmacologicalNotes: '',
       anamnesis: '',

@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
@@ -5,6 +6,8 @@ import { filter, map } from 'rxjs';
 import { SidebarComponent } from './components/sidebar/sidebar.component';
 import { TopbarComponent } from './components/topbar/topbar.component';
 import { AuthService } from './core/auth/auth.service';
+import { ErrorNotificationService } from './core/errors/error-notification.service';
+import { NetworkStatusService } from './core/network/network-status.service';
 
 @Component({
   selector: 'app-root',
@@ -14,9 +17,14 @@ import { AuthService } from './core/auth/auth.service';
 })
 export class App {
   protected readonly auth = inject(AuthService);
+  protected readonly errorNotifications = inject(ErrorNotificationService);
+  protected readonly network = inject(NetworkStatusService);
   private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
 
   protected readonly mobileMenuOpen = signal(false);
+  protected readonly isInitialLoginRoute =
+    this.document.location?.pathname.startsWith('/login') ?? false;
 
   private readonly settledUrl = toSignal(
     this.router.events.pipe(

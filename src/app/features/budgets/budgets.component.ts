@@ -276,9 +276,13 @@ export class BudgetsComponent implements OnInit {
   }
 
   async onDeleteSavedBudget(id: string): Promise<void> {
+    this.actionError.set(null);
+    this.successMessage.set(null);
     const ok = await this.budgetService.deleteBudget(id);
     if (ok) {
       this.successMessage.set('Presupuesto eliminado del historial.');
+    } else if (this.budgetService.errorMessage()) {
+      this.actionError.set(this.budgetService.errorMessage());
     }
   }
 

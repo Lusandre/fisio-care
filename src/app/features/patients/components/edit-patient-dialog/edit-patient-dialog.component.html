@@ -1,0 +1,106 @@
+<hlm-dialog-header>
+  <h3 hlmDialogTitle>Editar datos del paciente</h3>
+  <p hlmDialogDescription>
+    Actualiza el nombre y datos de contacto de {{ ctx.patient.cedula }}.
+  </p>
+</hlm-dialog-header>
+
+<form [formGroup]="form" (ngSubmit)="submit()" class="mt-4 flex flex-col gap-4" novalidate>
+  @if (errorMessage(); as err) {
+    <div
+      role="alert"
+      class="border-destructive/30 bg-destructive/10 text-destructive rounded-lg border px-3 py-2 text-xs font-medium"
+    >
+      {{ err }}
+    </div>
+  }
+
+  <div hlmField>
+    <label hlmFieldLabel for="edit-patient-fullname">Nombre completo</label>
+    <input
+      hlmInput
+      id="edit-patient-fullname"
+      type="text"
+      formControlName="fullName"
+      autocomplete="name"
+      class="min-h-11 w-full sm:min-h-10"
+      [attr.aria-invalid]="hasError('fullName')"
+    />
+    @if (hasError('fullName')) {
+      <hlm-field-error>Ingresa el nombre completo (mínimo 3 caracteres).</hlm-field-error>
+    }
+  </div>
+
+  <div hlmField>
+    <label hlmFieldLabel for="edit-patient-phone">Teléfono / WhatsApp</label>
+    <input
+      hlmInput
+      id="edit-patient-phone"
+      type="tel"
+      formControlName="phone"
+      autocomplete="tel"
+      placeholder="+58 414 000 0000"
+      class="min-h-11 w-full sm:min-h-10"
+      [attr.aria-invalid]="hasError('phone')"
+    />
+    @if (hasError('phone')) {
+      <hlm-field-error>Ingresa un número de teléfono válido.</hlm-field-error>
+    }
+  </div>
+
+  <div hlmField>
+    <label hlmFieldLabel for="edit-patient-email">Correo electrónico (opcional)</label>
+    <input
+      hlmInput
+      id="edit-patient-email"
+      type="email"
+      formControlName="email"
+      autocomplete="email"
+      placeholder="paciente@correo.com"
+      class="min-h-11 w-full sm:min-h-10"
+      [attr.aria-invalid]="hasError('email')"
+    />
+    @if (hasError('email')) {
+      <hlm-field-error>El formato del correo electrónico no es válido.</hlm-field-error>
+    }
+  </div>
+
+  @if (ctx.patient.isMinorWithoutId) {
+    <div hlmField>
+      <label hlmFieldLabel for="edit-patient-rep">Nombre del representante</label>
+      <input
+        hlmInput
+        id="edit-patient-rep"
+        type="text"
+        formControlName="representativeName"
+        class="min-h-11 w-full sm:min-h-10"
+      />
+    </div>
+  }
+
+  <hlm-dialog-footer class="mt-2 flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      class="min-h-11 sm:min-h-9"
+      [disabled]="saving()"
+      (click)="cancel()"
+    >
+      Cancelar
+    </button>
+    <button
+      hlmBtn
+      type="submit"
+      class="min-h-11 gap-2 sm:min-h-9"
+      [disabled]="saving()"
+    >
+      @if (saving()) {
+        <hlm-spinner aria-label="Guardando datos" />
+        <span>Guardando...</span>
+      } @else {
+        <span>Guardar cambios</span>
+      }
+    </button>
+  </hlm-dialog-footer>
+</form>

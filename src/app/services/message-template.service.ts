@@ -1,5 +1,6 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { AuthService } from '../core/auth/auth.service';
+import { toFriendlyNetworkError } from '../core/network/network-status.service';
 import { MESSAGE_TEMPLATE_REPOSITORY } from '../core/repositories/message-template.repository';
 import {
   CreateMessageTemplateDto,
@@ -101,6 +102,13 @@ export class MessageTemplateService {
         return true;
       }
 
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        this.errorMessageSignal.set(
+          'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+        );
+        return false;
+      }
+
       const saved = await this.repository.updateTemplate(id, dto);
       const next = this.templatesSignal().map((tpl) => (tpl.id === id ? saved : tpl));
       this.templatesSignal.set(next);
@@ -108,7 +116,7 @@ export class MessageTemplateService {
       return true;
     } catch (err) {
       this.errorMessageSignal.set(
-        err instanceof Error ? err.message : 'No se pudo guardar la plantilla.',
+        toFriendlyNetworkError(err, 'No se pudo guardar la plantilla.'),
       );
       return false;
     } finally {
@@ -140,6 +148,13 @@ export class MessageTemplateService {
         return created;
       }
 
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        this.errorMessageSignal.set(
+          'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+        );
+        return null;
+      }
+
       const created = await this.repository.createTemplate(dto);
       const next = [...this.templatesSignal(), created];
       this.templatesSignal.set(next);
@@ -147,7 +162,7 @@ export class MessageTemplateService {
       return created;
     } catch (err) {
       this.errorMessageSignal.set(
-        err instanceof Error ? err.message : 'No se pudo crear la plantilla.',
+        toFriendlyNetworkError(err, 'No se pudo crear la plantilla.'),
       );
       return null;
     } finally {
@@ -164,6 +179,12 @@ export class MessageTemplateService {
 
     try {
       if (!this.usingLocalFallbackSignal()) {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          this.errorMessageSignal.set(
+            'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+          );
+          return false;
+        }
         await this.repository.deleteTemplate(id);
       }
       const next = this.templatesSignal().filter((tpl) => tpl.id !== id);
@@ -172,7 +193,7 @@ export class MessageTemplateService {
       return true;
     } catch (err) {
       this.errorMessageSignal.set(
-        err instanceof Error ? err.message : 'No se pudo eliminar la plantilla.',
+        toFriendlyNetworkError(err, 'No se pudo eliminar la plantilla.'),
       );
       return false;
     } finally {

@@ -1,0 +1,302 @@
+<div class="flex flex-col gap-4">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="flex flex-col gap-0.5">
+      <h3 class="text-foreground text-sm font-bold">Historias Médicas Registradas</h3>
+      <p class="text-muted-foreground text-xs">
+        Resumen clínico completo (filiación, anamnesis, mapa, examen físico y plan) de {{ patient().fullName }}
+      </p>
+    </div>
+    @if (canManageHistories()) {
+      <button
+        hlmBtn
+        type="button"
+        variant="outline"
+        size="sm"
+        class="border-primary/40 bg-primary/5 text-primary hover:bg-primary/10 min-h-11 gap-1.5 text-xs sm:min-h-9"
+        (click)="createHistory.emit()"
+      >
+        <ng-icon name="lucidePlus" size="14" aria-hidden="true" />
+        <span>Historia</span>
+      </button>
+    }
+  </div>
+
+  @for (hist of histories(); track hist.historyNumber) {
+    <article hlmCard class="py-4 shadow-none">
+      <div hlmCardContent class="flex flex-col gap-4 px-4 sm:px-5">
+        <!-- Cabecera de la Historia -->
+        <div class="border-border flex flex-col gap-3 border-b pb-3 sm:flex-row sm:items-start sm:justify-between">
+          <div class="flex flex-col gap-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span hlmBadge class="bg-primary text-primary-foreground text-[11px] font-bold">
+                {{ hist.historyNumber }}
+              </span>
+              @if (hist.historyKind === 'hombro') {
+                <span hlmBadge variant="outline" class="border-sky-200 bg-sky-50 text-[11px] font-bold text-sky-800">
+                  Hombro
+                </span>
+              } @else {
+                <span hlmBadge variant="secondary" class="text-[11px] font-semibold">
+                  General
+                </span>
+              }
+              <span class="text-muted-foreground text-xs font-medium">
+                Ingreso: {{ formatEsDate(hist.admissionDate) }}
+              </span>
+              <span
+                [class]="evaBadgeClass(hist.evaIntensity)"
+                class="rounded-full border px-2.5 py-0.5 text-[11px] font-bold"
+              >
+                EVA {{ hist.evaIntensity }}/10
+              </span>
+              @if (hist.painPhase || hist.painDepth) {
+                <span class="border-border bg-muted/40 text-foreground rounded-full border px-2.5 py-0.5 text-[11px] font-medium">
+                  {{ formatPainMeta(hist) }}
+                </span>
+              }
+              @if (hist.interruptsSleep) {
+                <span class="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700">
+                  Interrumpe sueño
+                </span>
+              }
+            </div>
+
+            <h4 class="text-foreground text-base font-bold">
+              {{ hist.medicalDiagnosis }}
+            </h4>
+            @if (hist.referredBy) {
+              <p class="text-muted-foreground text-xs">
+                <strong>Referido por:</strong> {{ hist.referredBy }}
+              </p>
+            }
+          </div>
+
+          <div class="flex shrink-0 flex-wrap items-center gap-2">
+            <a
+              hlmBtn
+              variant="outline"
+              size="sm"
+              [routerLink]="['/presupuestos']"
+              [queryParams]="{ historyNumber: hist.historyNumber }"
+              class="border-primary/30 bg-primary/5 text-primary hover:bg-primary/10 min-h-11 gap-1.5 text-xs sm:min-h-9"
+            >
+              <ng-icon name="lucideFileText" size="14" aria-hidden="true" />
+              <span>Crear presupuesto</span>
+            </a>
+            <button
+              hlmBtn
+              type="button"
+              variant="outline"
+              size="sm"
+              class="min-h-11 gap-1.5 text-xs sm:min-h-9"
+              (click)="previewHistory.emit(hist)"
+            >
+              <ng-icon name="lucidePrinter" size="14" aria-hidden="true" />
+              <span>Ver / Imprimir</span>
+            </button>
+            @if (canManageHistories()) {
+              <button
+                hlmBtn
+                type="button"
+                size="sm"
+                class="min-h-11 gap-1.5 text-xs sm:min-h-9"
+                (click)="editHistory.emit(hist)"
+              >
+                <ng-icon name="lucidePencil" size="14" aria-hidden="true" />
+                <span>Editar</span>
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- Cuerpo Clínico -->
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <!-- Subjetivo y Antecedentes -->
+          <div class="border-border bg-muted/30 flex flex-col gap-2 rounded-xl border p-3.5">
+            <p class="text-primary text-[11px] font-bold tracking-wide uppercase">
+              Anamnesis y Antecedentes
+            </p>
+            @if (hist.anamnesis) {
+              <p class="text-foreground text-xs leading-relaxed">
+                {{ hist.anamnesis }}
+              </p>
+            }
+            @if (hist.personalHistoryTags.length > 0) {
+              <div class="flex flex-wrap gap-1.5 pt-0.5">
+                @for (tag of hist.personalHistoryTags; track tag) {
+                  <span
+                    [class]="
+                      isAlertHistoryTag(tag)
+                        ? 'border-amber-300 bg-amber-50 text-amber-900 font-semibold'
+                        : 'border-border bg-card text-foreground'
+                    "
+                    class="rounded-md border px-2 py-0.5 text-[11px]"
+                  >
+                    {{ tag }}
+                  </span>
+                }
+              </div>
+            }
+            @if (hist.referencedHistoryNumber; as refNum) {
+              <div class="text-primary flex flex-wrap items-center gap-1 text-[11px] font-medium">
+                <strong>Ref. historia previa:</strong>
+                @if (hasReferenced(refNum)) {
+                  <button
+                    type="button"
+                    (click)="openReferencedHistory.emit(refNum)"
+                    class="decoration-primary/50 cursor-pointer underline underline-offset-2 hover:opacity-80"
+                  >
+                    {{ refNum }} (ver)
+                  </button>
+                } @else {
+                  <span>{{ refNum }}</span>
+                }
+              </div>
+            }
+            @if (hist.personalHistoryNotes) {
+              <p class="text-muted-foreground text-[11px]">
+                <strong>Ant. Personales:</strong> {{ hist.personalHistoryNotes }}
+              </p>
+            }
+            @if ((hist.familyHistoryTags ?? []).length > 0 || hist.familyHistoryNotes) {
+              <p class="text-muted-foreground text-[11px]">
+                <strong>Ant. Familiares:</strong>
+                {{ (hist.familyHistoryTags ?? []).join(', ') }}
+                @if (hist.familyHistoryNotes) {
+                  <span>— {{ hist.familyHistoryNotes }}</span>
+                }
+              </p>
+            }
+            @if ((hist.previousTreatmentsTags ?? []).length > 0 || hist.previousTreatmentsNotes) {
+              <p class="text-muted-foreground text-[11px]">
+                <strong>Tratamientos previos:</strong>
+                {{ (hist.previousTreatmentsTags ?? []).join(', ') }}
+                @if (hist.previousTreatmentsNotes) {
+                  <span>— {{ hist.previousTreatmentsNotes }}</span>
+                }
+              </p>
+            }
+            @if (hist.pharmacologicalTags.length > 0 || hist.pharmacologicalNotes) {
+              <p class="text-muted-foreground text-[11px]">
+                <strong>Fármacos:</strong>
+                {{ hist.pharmacologicalTags.join(', ') }}
+                @if (hist.pharmacologicalNotes) {
+                  <span>— {{ hist.pharmacologicalNotes }}</span>
+                }
+              </p>
+            }
+          </div>
+
+          <!-- Zonas, Semiología y Examen Físico -->
+          <div class="border-border bg-muted/30 flex flex-col gap-2 rounded-xl border p-3.5">
+            <p class="text-primary text-[11px] font-bold tracking-wide uppercase">
+              Zonas y Hallazgos Físicos
+            </p>
+
+            @if (hist.affectedZones.length > 0) {
+              <div class="flex flex-wrap gap-1.5">
+                @for (zone of hist.affectedZones; track zone) {
+                  <span class="border-primary/30 bg-primary/5 text-primary rounded-md border px-2 py-0.5 text-[11px] font-semibold">
+                    {{ zone }}
+                  </span>
+                }
+              </div>
+            }
+
+            @if (hist.amaMeasurements.length > 0) {
+              <div class="flex flex-col gap-1">
+                @for (m of hist.amaMeasurements; track m.joint) {
+                  <p class="text-foreground text-[11px]">
+                    <strong>{{ m.joint }}:</strong>
+                    Activo {{ m.activeRom }}° / Pasivo {{ m.passiveRom }}° · Daniels {{ m.danielsStrength }}/5
+                    @if (m.painOnMovement) {
+                      <span class="font-semibold text-rose-700">(con dolor)</span>
+                    }
+                  </p>
+                }
+              </div>
+            } @else {
+              <p class="text-muted-foreground text-[11px]">
+                Rangos articulares y fuerza muscular conservados.
+              </p>
+            }
+
+            @if (hist.specialTests.length > 0) {
+              <div class="flex flex-wrap gap-1.5 pt-0.5">
+                @for (test of hist.specialTests; track test.name) {
+                  <span
+                    [class]="
+                      test.result === 'Positivo (+)'
+                        ? 'border-rose-200 bg-rose-50 text-rose-800'
+                        : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                    "
+                    class="rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                  >
+                    {{ test.name }}: {{ test.result === 'Positivo (+)' ? '+' : '−' }}
+                  </span>
+                }
+              </div>
+            }
+
+            @if (hist.paraclinicalTags.length > 0 || hist.palpationNotes) {
+              <p class="text-muted-foreground text-[11px]">
+                @if (hist.paraclinicalTags.length > 0) {
+                  <span><strong>Paraclínicos:</strong> {{ hist.paraclinicalTags.join(', ') }}</span>
+                }
+                @if (hist.paraclinicalTags.length > 0 && hist.palpationNotes) {
+                  <span> · </span>
+                }
+                @if (hist.palpationNotes) {
+                  <span><strong>Palpación:</strong> {{ hist.palpationNotes }}</span>
+                }
+              </p>
+            }
+          </div>
+        </div>
+
+        <!-- Diagnóstico Funcional y Plan de Sala -->
+        <div class="border-primary/25 bg-primary/5 flex flex-col gap-2 rounded-xl border p-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-primary text-[11px] font-bold tracking-wide uppercase">
+              Diagnóstico Funcional y Plan de Sala
+            </span>
+            <span hlmBadge class="bg-primary text-primary-foreground text-[11px] font-bold">
+              {{ hist.recommendedSessions }} sesiones recomendadas
+            </span>
+          </div>
+          @if (hist.functionalDiagnosis) {
+            <p class="text-foreground text-xs font-medium">
+              {{ hist.functionalDiagnosis }}
+            </p>
+          }
+          @if (hist.suggestedTherapies.length > 0) {
+            <div class="flex flex-wrap gap-1.5">
+              @for (therapy of hist.suggestedTherapies; track therapy) {
+                <span class="border-primary/25 bg-card text-primary rounded-md border px-2 py-0.5 text-[11px] font-semibold">
+                  {{ therapy }}
+                </span>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </article>
+  } @empty {
+    <div class="border-border bg-muted/20 flex flex-col items-center gap-3 rounded-xl border border-dashed p-6 text-center">
+      <p class="text-muted-foreground text-xs font-medium">
+        Este paciente aún no tiene una Historia Médica completa registrada.
+      </p>
+      @if (canManageHistories()) {
+        <button
+          hlmBtn
+          type="button"
+          size="sm"
+          class="min-h-11 text-xs sm:min-h-9"
+          (click)="createHistory.emit()"
+        >
+          Registrar Evaluación Inicial
+        </button>
+      }
+    </div>
+  }
+</div>

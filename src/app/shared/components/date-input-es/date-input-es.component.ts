@@ -19,6 +19,7 @@ import { lucideCalendar, lucideChevronLeft, lucideChevronRight } from '@ng-icons
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmPopoverImports } from '@spartan-ng/helm/popover';
+import { isWeekendIso } from '../../utils/date.utils';
 
 const MONTH_NAMES_ES = [
   'Enero',
@@ -111,6 +112,7 @@ export class DateInputEsComponent implements ControlValueAccessor, Validator {
   readonly placeholder = input<string>('DD/MM/AAAA');
   readonly min = input<string>('');
   readonly max = input<string>('');
+  readonly disableWeekends = input<boolean>(false);
 
   protected readonly weekdayLabels = WEEKDAY_LABELS_ES;
 
@@ -138,6 +140,7 @@ export class DateInputEsComponent implements ControlValueAccessor, Validator {
     const month = this.viewMonth();
     const minIso = this.min();
     const maxIso = this.max();
+    const noWeekends = this.disableWeekends();
     const selected = this.isoValue();
 
     const firstOfMonth = new Date(year, month, 1);
@@ -153,12 +156,13 @@ export class DateInputEsComponent implements ControlValueAccessor, Validator {
       const inCurrentMonth = cellDate.getMonth() === month;
       const beforeMin = Boolean(minIso) && iso < minIso;
       const afterMax = Boolean(maxIso) && iso > maxIso;
+      const isWeekend = cellDate.getDay() === 0 || cellDate.getDay() === 6;
 
       cells.push({
         iso,
         day: cellDate.getDate(),
         inCurrentMonth,
-        isDisabled: beforeMin || afterMax,
+        isDisabled: beforeMin || afterMax || (noWeekends && isWeekend),
         isToday: iso === this.todayIso,
         isSelected: iso === selected,
       });
@@ -213,6 +217,7 @@ export class DateInputEsComponent implements ControlValueAccessor, Validator {
     if (minIso && parsed < minIso) return { minDate: true };
     const maxIso = this.max();
     if (maxIso && parsed > maxIso) return { maxDate: true };
+    if (this.disableWeekends() && isWeekendIso(parsed)) return { weekendDate: true };
     return null;
   }
 

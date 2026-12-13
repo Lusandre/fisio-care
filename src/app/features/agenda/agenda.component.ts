@@ -30,6 +30,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { Appointment, AppointmentStatus } from '../../models/clinic.models';
 import { ClinicStateService } from '../../services/clinic-state.service';
 import { PhysioStationService } from '../../services/physio-station.service';
+import { addDaysIso, nextWeekdayIso } from '../../shared/utils/date.utils';
 import {
   AppointmentEventExtendedProps,
   CalendarViewType,
@@ -116,13 +117,23 @@ export class AgendaComponent {
         const duration = apt.durationMinutes ?? 60;
         const endTime = addMinutesToTime(apt.time, duration);
         const isCanceled = apt.status === 'Cancelada';
+        const isFinished =
+          apt.status === 'Completada' ||
+          apt.status === 'Cancelada' ||
+          apt.status === 'No asistió';
+        const isEditableEvent = !this.isReadOnlySchedule() && !isFinished;
         const isDimmedByFilter = statusFilter !== null && apt.status !== statusFilter;
         const useMutedStyle = isCanceled || isDimmedByFilter;
 
-        const pkg = patient?.activePackage;
-        const sessionCounter = pkg
-          ? `${pkg.totalSessions - pkg.remainingSessions}/${pkg.totalSessions}`
-          : null;
+        const bal = this.state.getPatientBalance(apt.patientId);
+        const sessionCounter =
+          bal.sessionsBalance > 0
+            ? `+${bal.sessionsBalance} fav.`
+            : bal.sessionsBalance < 0
+              ? `${-bal.sessionsBalance} pend.`
+              : bal.sessionsUsed > 0
+                ? `${bal.sessionsUsed} ses.`
+                : null;
 
         const extendedProps: AppointmentEventExtendedProps = {
           appointmentId: apt.id,
@@ -144,6 +155,9 @@ export class AgendaComponent {
           title: extendedProps.patientName,
           start: `${apt.date}T${apt.time}:00`,
           end: `${apt.date}T${endTime}:00`,
+          editable: isEditableEvent,
+          startEditable: isEditableEvent,
+          durationEditable: isEditableEvent,
           backgroundColor: useMutedStyle ? 'var(--muted)' : colors.bg,
           borderColor: useMutedStyle ? 'var(--border)' : colors.border,
           textColor: useMutedStyle ? 'var(--muted-foreground)' : colors.text,
@@ -214,10 +228,11 @@ export class AgendaComponent {
   }
 
   protected openCreateDialog(
-    initialDate = this.state.todayIso,
+    initialDate = nextWeekdayIso(this.state.todayIso),
     initialTime = '09:00',
     initialDurationMinutes = 60,
   ): void {
+    const safeDate = nextWeekdayIso(initialDate);
     this.rescheduleError.set(null);
     this.dialogService.open<AppointmentFormDialogResult, AppointmentFormDialogContext>(
       AppointmentFormDialogComponent,
@@ -226,7 +241,7 @@ export class AgendaComponent {
           'w-[calc(100vw-1.5rem)] max-w-[540px] max-h-[90dvh] overflow-y-auto p-4 sm:p-6',
         context: {
           mode: 'create',
-          initialDate,
+          initialDate: safeDate,
           initialTime,
           initialDurationMinutes,
           initialTherapistId: this.selectedTherapistId(),
@@ -249,6 +264,28 @@ export class AgendaComponent {
           initialTime: appointment.time,
           initialDurationMinutes: appointment.durationMinutes ?? 60,
           initialTherapistId: appointment.therapistId,
+        },
+      },
+    );
+  }
+
+  private openFollowUpDialog(appointment: Appointment): void {
+    const baseDate =
+      appointment.date > this.state.todayIso ? appointment.date : this.state.todayIso;
+    const nextDate = nextWeekdayIso(addDaysIso(baseDate, 1));
+    this.rescheduleError.set(null);
+    this.dialogService.open<AppointmentFormDialogResult, AppointmentFormDialogContext>(
+      AppointmentFormDialogComponent,
+      {
+        contentClass:
+          'w-[calc(100vw-1.5rem)] max-w-[540px] max-h-[90dvh] overflow-y-auto p-4 sm:p-6',
+        context: {
+          mode: 'create',
+          initialDate: nextDate,
+          initialTime: appointment.time,
+          initialDurationMinutes: appointment.durationMinutes ?? 60,
+          initialTherapistId: appointment.therapistId,
+          initialPatientId: appointment.patientId,
         },
       },
     );
@@ -294,9 +331,17 @@ export class AgendaComponent {
       if (!result) return;
       if (result.action === 'edit') {
         this.openEditDialog(result.appointment);
+      } else if (result.action === 'scheduleFollowUp') {
+        this.openFollowUpDialog(result.appointment);
       } else if (result.action === 'startSession') {
         this.stationService.startFromAppointment(result.appointmentId);
         void this.router.navigate(['/estacion']);
+      } else if (result.action === 'viewPatient') {
+        this.state.selectedPatientId.set(result.patientId);
+        void this.router.navigate(['/pacientes']);
+      } else if (result.action === 'openCashier') {
+        this.state.selectedPatientId.set(result.patientId);
+        void this.router.navigate(['/caja']);
       }
     });
   }
@@ -313,12 +358,12 @@ export class AgendaComponent {
     );
   }
 
-  private applyCalendarDragChange(
+  private async applyCalendarDragChange(
     appointmentId: string,
     start: Date | null,
     end: Date | null,
     revert: () => void,
-  ): void {
+  ): Promise<void> {
     this.rescheduleError.set(null);
     if (!start) {
       revert();
@@ -331,7 +376,7 @@ export class AgendaComponent {
       ? Math.max(30, Math.round((end.getTime() - start.getTime()) / 60_000))
       : undefined;
 
-    const result = this.state.rescheduleAppointment(appointmentId, {
+    const result = await this.state.rescheduleAppointment(appointmentId, {
       date,
       time,
       durationMinutes,

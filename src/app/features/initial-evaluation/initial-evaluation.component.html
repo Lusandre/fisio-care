@@ -147,7 +147,12 @@
         [attempted]="step2Attempted()"
         [requiresPersonalHistoryDetail]="requiresPersonalHistoryDetail()"
         [hidePersonalHistoryNotes]="hidePersonalHistoryNotes()"
+        [hideFamilyHistoryNotes]="hideFamilyHistoryNotes()"
+        [hidePreviousTreatmentsNotes]="hidePreviousTreatmentsNotes()"
         [hidePharmacologicalNotes]="hidePharmacologicalNotes()"
+        [pastHistories]="patientPastHistories()"
+        [selectedReferencedHistoryNumber]="selectedReferencedHistoryNumber()"
+        (copyAntecedentsFromHistory)="onCopyAntecedentsFromHistory($event)"
       />
     }
     @case (3) {

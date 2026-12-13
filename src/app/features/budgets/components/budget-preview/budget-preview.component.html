@@ -92,9 +92,11 @@
   </div>
 
   <!-- Firma del profesional -->
-  <footer class="mt-10 border-t border-slate-200 pt-4 text-center text-xs text-slate-800">
-    <p class="text-sm font-bold text-slate-900">{{ doc.therapistName }}</p>
-    <p class="font-semibold tracking-wider text-slate-700">{{ doc.therapistTitle }}</p>
-    <p class="text-slate-600">{{ doc.therapistCredentials }}</p>
+  <footer class="mt-20 pt-2 text-center text-xs text-slate-800 sm:mt-24 print:mt-28">
+    <div class="mx-auto w-64 border-t border-slate-400 pt-3">
+      <p class="text-sm font-bold text-slate-900">{{ doc.therapistName }}</p>
+      <p class="font-semibold tracking-wider text-slate-700">{{ doc.therapistTitle }}</p>
+      <p class="text-slate-600">{{ doc.therapistCredentials }}</p>
+    </div>
   </footer>
 </article>

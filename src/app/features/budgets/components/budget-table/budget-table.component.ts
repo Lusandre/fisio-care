@@ -26,7 +26,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
-import { HlmSpinner } from '@spartan-ng/helm/spinner';
+import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { BudgetDocument } from '../../../../models/budget.models';
 
@@ -44,7 +44,7 @@ export type BudgetHistoryFilter = 'all' | 'linked' | 'unlinked';
     HlmButtonImports,
     HlmBadgeImports,
     HlmInput,
-    HlmSpinner,
+    HlmSkeleton,
     HlmTableImports,
   ],
   providers: [

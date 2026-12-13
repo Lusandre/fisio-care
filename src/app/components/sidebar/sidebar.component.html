@@ -151,105 +151,26 @@
     }
   </nav>
 
-  <!-- Footer: Tasa BCV y Reset protegido -->
-  <div class="space-y-2 border-t border-slate-200 p-3" [class.lg:px-2]="collapsed()">
-    @if (editingBcv()) {
-      <form
-        (ngSubmit)="saveBcvRate()"
-        class="rounded-lg border border-teal-300 bg-teal-50/40 p-2"
-        [class.lg:p-1.5]="collapsed()"
+  <!-- Footer: Tasa BCV (solo lectura; edición en Caja) y Reset protegido -->
+  <div class="flex flex-col gap-2 border-t border-slate-200 p-3" [class.lg:px-2]="collapsed()">
+    <div
+      [title]="'Tasa BCV: ' + (state.bcvRate() | number: '1.2-2') + ' Bs/$ (editable en Caja)'"
+      [class.lg:justify-center]="collapsed()"
+      [class.lg:px-1.5]="collapsed()"
+      class="flex min-h-11 items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-2 text-xs"
+    >
+      <span class="font-medium text-slate-600" [class.lg:hidden]="collapsed()">Tasa BCV</span>
+      <span class="font-semibold text-[#0F766E]" [class.lg:hidden]="collapsed()">
+        {{ state.bcvRate() | number: '1.2-2' }} Bs/$
+      </span>
+      <span
+        class="hidden flex-col items-center leading-tight text-[#0F766E]"
+        [class.lg:flex]="collapsed()"
       >
-        <label
-          for="sidebar-bcv-input"
-          class="mb-1 block text-[11px] font-semibold text-slate-700"
-          [class.lg:text-center]="collapsed()"
-          [class.lg:text-[10px]]="collapsed()"
-        >
-          Tasa BCV
-        </label>
-        <div class="flex items-center gap-1" [class.lg:flex-col]="collapsed()">
-          <input
-            id="sidebar-bcv-input"
-            type="number"
-            step="0.01"
-            min="0.01"
-            [formControl]="bcvControl"
-            class="min-h-11 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-900 focus:border-[#0F766E] focus:outline-none"
-            [class.lg:px-1]="collapsed()"
-            [class.lg:text-center]="collapsed()"
-          />
-          <div class="flex shrink-0 items-center gap-1" [class.lg:w-full]="collapsed()">
-            <button
-              type="submit"
-              [disabled]="bcvControl.invalid"
-              aria-label="Guardar tasa BCV"
-              title="Guardar"
-              class="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md bg-[#0F766E] text-white transition-colors hover:bg-teal-800 disabled:opacity-50"
-              [class.lg:min-w-0]="collapsed()"
-              [class.lg:flex-1]="collapsed()"
-            >
-              <ng-icon name="lucideCheck" size="16" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              (click)="cancelEditingBcv()"
-              aria-label="Cancelar edición de tasa BCV"
-              title="Cancelar"
-              class="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100"
-              [class.lg:min-w-0]="collapsed()"
-              [class.lg:flex-1]="collapsed()"
-            >
-              <ng-icon name="lucideX" size="16" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      </form>
-    } @else if (canEditBcv()) {
-      <button
-        type="button"
-        (click)="startEditingBcv()"
-        aria-label="Editar tasa BCV"
-        [title]="collapsed() ? 'Tasa BCV: ' + (state.bcvRate() | number: '1.2-2') + ' Bs/$' : 'Clic para editar la tasa BCV'"
-        [class.lg:justify-center]="collapsed()"
-        [class.lg:px-1.5]="collapsed()"
-        class="flex min-h-11 w-full items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-2 text-xs transition-colors hover:border-teal-300 hover:bg-teal-50/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
-      >
-        <span class="font-medium text-slate-600" [class.lg:hidden]="collapsed()">Tasa BCV</span>
-        <span
-          class="flex items-center gap-1.5 font-semibold text-[#0F766E]"
-          [class.lg:hidden]="collapsed()"
-        >
-          {{ state.bcvRate() | number: '1.2-2' }} Bs/$
-          <ng-icon name="lucidePencil" size="13" aria-hidden="true" />
-        </span>
-        <span
-          class="hidden flex-col items-center leading-tight text-[#0F766E]"
-          [class.lg:flex]="collapsed()"
-        >
-          <ng-icon name="lucideCoins" size="15" aria-hidden="true" />
-          <span class="mt-0.5 text-[10px] font-bold">{{ state.bcvRate() | number: '1.2-2' }}</span>
-        </span>
-      </button>
-    } @else {
-      <div
-        [title]="collapsed() ? 'Tasa BCV: ' + (state.bcvRate() | number: '1.2-2') + ' Bs/$' : null"
-        [class.lg:justify-center]="collapsed()"
-        [class.lg:px-1.5]="collapsed()"
-        class="flex min-h-11 items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-2 text-xs"
-      >
-        <span class="font-medium text-slate-600" [class.lg:hidden]="collapsed()">Tasa BCV</span>
-        <span class="font-semibold text-[#0F766E]" [class.lg:hidden]="collapsed()">
-          {{ state.bcvRate() | number: '1.2-2' }} Bs/$
-        </span>
-        <span
-          class="hidden flex-col items-center leading-tight text-[#0F766E]"
-          [class.lg:flex]="collapsed()"
-        >
-          <ng-icon name="lucideCoins" size="15" aria-hidden="true" />
-          <span class="mt-0.5 text-[10px] font-bold">{{ state.bcvRate() | number: '1.2-2' }}</span>
-        </span>
-      </div>
-    }
+        <ng-icon name="lucideCoins" size="15" aria-hidden="true" />
+        <span class="mt-0.5 text-[10px] font-bold">{{ state.bcvRate() | number: '1.2-2' }}</span>
+      </span>
+    </div>
 
     <button
       type="button"

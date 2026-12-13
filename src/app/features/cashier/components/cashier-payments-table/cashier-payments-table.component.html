@@ -109,11 +109,15 @@
             <th hlmTh>Pago(s)</th>
             <th hlmTh class="text-right">Ref. USD</th>
             <th hlmTh class="text-right">Equiv. Bs</th>
+            @if (canVoid()) {
+              <th hlmTh class="text-right">Acciones</th>
+            }
           </tr>
         </thead>
         <tbody hlmTBody>
           @for (pay of paginatedPayments(); track pay.id) {
-            <tr hlmTr class="hover:bg-muted/40">
+            @let isVoided = pay.status === 'voided';
+            <tr hlmTr class="hover:bg-muted/40" [class.opacity-60]="isVoided">
               <td hlmTd class="whitespace-nowrap text-xs text-muted-foreground">
                 <div class="font-medium text-foreground">{{ pay.date }}</div>
                 <div>{{ pay.time }}</div>
@@ -128,12 +132,28 @@
                 {{ getTherapistName(pay.therapistId) }}
               </td>
               <td hlmTd class="max-w-xs">
-                <div class="truncate text-xs font-semibold text-foreground" [title]="pay.concept">
+                <div
+                  class="truncate text-xs font-semibold text-foreground"
+                  [class.line-through]="isVoided"
+                  [title]="pay.concept"
+                >
                   {{ pay.concept }}
                 </div>
-                <span hlmBadge variant="outline" class="mt-0.5 text-[10px]">
-                  {{ pay.conceptType }}
-                </span>
+                <div class="mt-0.5 flex flex-wrap items-center gap-1">
+                  <span hlmBadge variant="outline" class="text-[10px]">
+                    {{ pay.conceptType }}
+                  </span>
+                  @if (isVoided) {
+                    <span hlmBadge variant="destructive" class="text-[10px]">
+                      Anulado
+                    </span>
+                  }
+                </div>
+                @if (isVoided && pay.voidReason) {
+                  <p class="text-destructive mt-0.5 truncate text-[10px]" [title]="pay.voidReason">
+                    Motivo: {{ pay.voidReason }}
+                  </p>
+                }
               </td>
               <td hlmTd>
                 @if (pay.paymentSplits && pay.paymentSplits.length > 0) {
@@ -165,13 +185,33 @@
                   </div>
                 }
               </td>
-              <td hlmTd class="text-right font-bold text-foreground tabular-nums">
+              <td hlmTd class="text-right font-bold text-foreground tabular-nums" [class.line-through]="isVoided">
                 ${{ pay.amountUsd | number: '1.2-2' }}
               </td>
-              <td hlmTd class="text-right text-xs tabular-nums">
+              <td hlmTd class="text-right text-xs tabular-nums" [class.line-through]="isVoided">
                 <div class="font-semibold text-foreground">Bs {{ pay.amountBs | number: '1.2-2' }}</div>
                 <div class="text-[10px] text-muted-foreground">Tasa {{ pay.exchangeRate | number: '1.2-2' }}</div>
               </td>
+              @if (canVoid()) {
+                <td hlmTd class="text-right">
+                  @if (!isVoided) {
+                    <button
+                      hlmBtn
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      class="text-muted-foreground hover:text-destructive"
+                      aria-label="Anular cobro"
+                      title="Anular cobro"
+                      (click)="voidPayment.emit(pay)"
+                    >
+                      <ng-icon name="lucideBan" size="15" aria-hidden="true" />
+                    </button>
+                  } @else {
+                    <span class="text-muted-foreground text-[10px]">—</span>
+                  }
+                </td>
+              }
             </tr>
           }
         </tbody>
@@ -181,17 +221,26 @@
     <!-- Móvil: Tarjetas responsivas (< md) -->
     <div class="flex flex-col gap-2.5 md:hidden">
       @for (pay of paginatedPayments(); track pay.id) {
-        <article class="flex flex-col gap-2 rounded-xl border border-border bg-background p-3.5">
+        @let isVoided = pay.status === 'voided';
+        <article
+          class="flex flex-col gap-2 rounded-xl border border-border bg-background p-3.5"
+          [class.opacity-60]="isVoided"
+        >
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
-              <p class="truncate text-sm font-bold text-foreground">
-                {{ getPatientName(pay.patientId) }}
-              </p>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <p class="truncate text-sm font-bold text-foreground">
+                  {{ getPatientName(pay.patientId) }}
+                </p>
+                @if (isVoided) {
+                  <span hlmBadge variant="destructive" class="text-[10px]">Anulado</span>
+                }
+              </div>
               <p class="text-xs text-muted-foreground">
                 {{ pay.date }} · {{ pay.time }} · {{ getTherapistName(pay.therapistId) }}
               </p>
             </div>
-            <div class="text-right">
+            <div class="text-right" [class.line-through]="isVoided">
               <p class="text-sm font-extrabold text-primary tabular-nums">
                 ${{ pay.amountUsd | number: '1.2-2' }}
               </p>
@@ -201,26 +250,50 @@
             </div>
           </div>
 
-          <p class="text-xs font-medium text-foreground">{{ pay.concept }}</p>
+          <p class="text-xs font-medium text-foreground" [class.line-through]="isVoided">
+            {{ pay.concept }}
+          </p>
 
-          <div class="flex flex-wrap gap-1">
-            @if (pay.paymentSplits && pay.paymentSplits.length > 0) {
-              @for (sp of pay.paymentSplits; track sp.id) {
+          @if (isVoided && pay.voidReason) {
+            <p class="text-destructive text-[11px] font-medium">
+              Motivo de anulación: {{ pay.voidReason }}
+            </p>
+          }
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap gap-1">
+              @if (pay.paymentSplits && pay.paymentSplits.length > 0) {
+                @for (sp of pay.paymentSplits; track sp.id) {
+                  <span hlmBadge variant="secondary" class="text-[10px]">
+                    {{ sp.methodName }}:
+                    {{ sp.currency === 'USD' ? '$' + (sp.amountUsd | number: '1.2-2') : 'Bs ' + (sp.amountBs | number: '1.2-2') }}
+                    @if (sp.reference) {
+                      · {{ sp.reference }}
+                    }
+                  </span>
+                }
+              } @else {
                 <span hlmBadge variant="secondary" class="text-[10px]">
-                  {{ sp.methodName }}:
-                  {{ sp.currency === 'USD' ? '$' + (sp.amountUsd | number: '1.2-2') : 'Bs ' + (sp.amountBs | number: '1.2-2') }}
-                  @if (sp.reference) {
-                    · {{ sp.reference }}
+                  {{ pay.methodName }}
+                  @if (pay.reference) {
+                    · {{ pay.reference }}
                   }
                 </span>
               }
-            } @else {
-              <span hlmBadge variant="secondary" class="text-[10px]">
-                {{ pay.methodName }}
-                @if (pay.reference) {
-                  · {{ pay.reference }}
-                }
-              </span>
+            </div>
+
+            @if (canVoid() && !isVoided) {
+              <button
+                hlmBtn
+                type="button"
+                variant="ghost"
+                size="xs"
+                class="text-muted-foreground hover:text-destructive min-h-9 gap-1 text-xs"
+                (click)="voidPayment.emit(pay)"
+              >
+                <ng-icon name="lucideBan" size="13" aria-hidden="true" />
+                <span>Anular</span>
+              </button>
             }
           </div>
         </article>

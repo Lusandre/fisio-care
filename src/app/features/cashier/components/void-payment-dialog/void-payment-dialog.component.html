@@ -1,0 +1,72 @@
+<hlm-dialog-header>
+  <h3 hlmDialogTitle>Anular cobro</h3>
+  <p hlmDialogDescription>
+    El registro no se elimina de la base de datos: quedará marcado como <strong>Anulado</strong> con motivo auditable y se descontará del cierre y del saldo del paciente.
+  </p>
+</hlm-dialog-header>
+
+<div class="border-border bg-muted/40 mt-3 flex flex-col gap-1 rounded-xl border p-3 text-xs">
+  <div class="flex items-center justify-between gap-2">
+    <span class="text-foreground font-semibold">{{ ctx.patientName }}</span>
+    <span class="text-muted-foreground">{{ ctx.payment.date }} · {{ ctx.payment.time }}</span>
+  </div>
+  <p class="text-muted-foreground">{{ ctx.payment.concept }}</p>
+  <div class="text-foreground mt-1 flex items-center justify-between gap-2 font-bold tabular-nums">
+    <span>Ref. USD: ${{ ctx.payment.amountUsd | number: '1.2-2' }}</span>
+    <span>Equiv. Bs: {{ ctx.payment.amountBs | number: '1.2-2' }}</span>
+  </div>
+</div>
+
+<form [formGroup]="form" (ngSubmit)="confirm()" class="mt-4 flex flex-col gap-4" novalidate>
+  @if (errorMessage(); as err) {
+    <div
+      role="alert"
+      class="border-destructive/30 bg-destructive/10 text-destructive rounded-lg border px-3 py-2 text-xs font-medium"
+    >
+      {{ err }}
+    </div>
+  }
+
+  <div hlmField>
+    <label hlmFieldLabel for="void-payment-reason">Motivo de anulación</label>
+    <input
+      hlmInput
+      id="void-payment-reason"
+      type="text"
+      formControlName="reason"
+      placeholder="Ej. Monto duplicado, método equivocado, error en tasa..."
+      class="min-h-11 w-full sm:min-h-10"
+      [attr.aria-invalid]="hasReasonError()"
+    />
+    @if (hasReasonError()) {
+      <hlm-field-error>Escribe un motivo de anulación (mínimo 3 caracteres).</hlm-field-error>
+    }
+  </div>
+
+  <hlm-dialog-footer class="mt-1 flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      class="min-h-11 sm:min-h-9"
+      [disabled]="saving()"
+      (click)="cancel()"
+    >
+      Cancelar
+    </button>
+    <button
+      hlmBtn
+      type="submit"
+      variant="destructive"
+      class="min-h-11 gap-2 sm:min-h-9"
+      [disabled]="saving()"
+    >
+      @if (saving()) {
+        <hlm-spinner aria-label="Anulando cobro" />
+        <span>Anulando...</span>
+      } @else {
+        <span>Confirmar anulación</span>
+      }
+    </button>
+  </hlm-dialog-footer>
+</form>

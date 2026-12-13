@@ -36,6 +36,11 @@ import {
 import { ClinicStateService } from '../../../../services/clinic-state.service';
 import { DateInputEsComponent } from '../../../../shared/components/date-input-es/date-input-es.component';
 import { PhoneNumberPickerComponent } from '../../../../shared/components/phone-number-picker/phone-number-picker.component';
+import {
+  addDaysIso,
+  isWeekendIso,
+  nextWeekdayIso,
+} from '../../../../shared/utils/date.utils';
 import { venezuelanMobileValidator } from '../../../../shared/validators/phone.validator';
 import { DURATION_OPTIONS, TIME_SLOTS_30MIN, addMinutesToTime } from '../agenda-models';
 
@@ -46,6 +51,7 @@ export interface AppointmentFormDialogContext {
   initialTime: string;
   initialDurationMinutes?: number;
   initialTherapistId?: string;
+  initialPatientId?: string;
 }
 
 export interface AppointmentFormDialogResult {
@@ -125,10 +131,10 @@ export class AppointmentFormDialogComponent {
     this.ctx.appointment?.therapistId ??
       (this.ctx.initialTherapistId && this.ctx.initialTherapistId !== 'all'
         ? this.ctx.initialTherapistId
-        : (this.state.therapists()[0]?.id ?? '')),
+        : ''),
   );
   protected readonly dateControl = new FormControl(
-    this.ctx.appointment?.date ?? this.ctx.initialDate,
+    this.ctx.appointment?.date ?? nextWeekdayIso(this.ctx.initialDate),
     { nonNullable: true, validators: [Validators.required] },
   );
   protected readonly dateValue = toSignal(this.dateControl.valueChanges, {
@@ -139,7 +145,9 @@ export class AppointmentFormDialogComponent {
     this.ctx.appointment?.durationMinutes ?? this.ctx.initialDurationMinutes ?? 60,
   );
 
-  protected readonly selectedPatientId = signal(this.ctx.appointment?.patientId ?? '');
+  protected readonly selectedPatientId = signal(
+    this.ctx.appointment?.patientId ?? this.ctx.initialPatientId ?? '',
+  );
   protected readonly quickName = signal('');
   protected readonly quickIsMinor = signal(false);
   protected readonly quickDocType = signal<DocumentType>('V');
@@ -170,11 +178,32 @@ export class AppointmentFormDialogComponent {
     this.state.getPatientById(this.selectedPatientId()) ?? null,
   );
 
+  private readonly recentCutoffIso = computed(() =>
+    addDaysIso(this.state.todayIso, -30),
+  );
+
   private readonly activeWithTherapistIds = computed(() => {
     const therapistId = this.selectedTherapistId();
+    const cutoff = this.recentCutoffIso();
+    const ids = new Set<string>();
+    if (!therapistId) return ids;
+    for (const apt of this.state.appointments()) {
+      if (
+        apt.therapistId === therapistId &&
+        apt.status !== 'Cancelada' &&
+        apt.date >= cutoff
+      ) {
+        ids.add(apt.patientId);
+      }
+    }
+    return ids;
+  });
+
+  private readonly recentlyActivePatientIds = computed(() => {
+    const cutoff = this.recentCutoffIso();
     const ids = new Set<string>();
     for (const apt of this.state.appointments()) {
-      if (apt.therapistId === therapistId && apt.status !== 'Cancelada') {
+      if (apt.status !== 'Cancelada' && apt.date >= cutoff) {
         ids.add(apt.patientId);
       }
     }
@@ -183,23 +212,23 @@ export class AppointmentFormDialogComponent {
 
   protected readonly therapistActivePatients = computed<Patient[]>(() => {
     const withTherapist = this.activeWithTherapistIds();
-    return this.state
-      .patients()
-      .filter((p) => {
-        const hasPkg = Boolean(p.activePackage && p.activePackage.remainingSessions > 0);
-        return withTherapist.has(p.id) && (hasPkg || p.profileStatus !== 'complete');
-      });
+    return this.state.patients().filter((p) => withTherapist.has(p.id));
   });
 
   protected readonly otherActivePatients = computed<Patient[]>(() => {
     const therapistActiveIds = new Set(this.therapistActivePatients().map((p) => p.id));
-    return this.state
-      .patients()
-      .filter(
-        (p) =>
-          !therapistActiveIds.has(p.id) &&
-          Boolean(p.activePackage && p.activePackage.remainingSessions > 0),
+    const recentlyActive = this.recentlyActivePatientIds();
+    return this.state.patients().filter((p) => {
+      if (therapistActiveIds.has(p.id)) return false;
+      const bal = this.state.getPatientBalance(p.id);
+      const hasActiveBalance =
+        bal.sessionsBalance !== 0 || bal.hasPositiveBalance;
+      return (
+        recentlyActive.has(p.id) ||
+        hasActiveBalance ||
+        p.profileStatus === 'quick'
       );
+    });
   });
 
   protected readonly searchedPatients = computed<Patient[]>(() => {
@@ -228,15 +257,17 @@ export class AppointmentFormDialogComponent {
     addMinutesToTime(this.time(), this.durationMinutes()),
   );
 
-  protected readonly hasScheduleConflict = computed(() =>
-    this.state.hasAppointmentConflict({
-      therapistId: this.selectedTherapistId(),
+  protected readonly hasScheduleConflict = computed(() => {
+    const therapistId = this.selectedTherapistId();
+    if (!therapistId) return false;
+    return this.state.hasAppointmentConflict({
+      therapistId,
       date: this.dateValue() || this.ctx.initialDate,
       time: this.time(),
       durationMinutes: this.durationMinutes(),
       excludeAppointmentId: this.ctx.appointment?.id,
-    }),
-  );
+    });
+  });
 
   protected readonly therapistItemToString = (id: string): string => {
     const t = this.state.getTherapistById(id);
@@ -295,14 +326,14 @@ export class AppointmentFormDialogComponent {
     if (isQuickCreate || !patientId) {
       return 'Primera valoración';
     }
-    const patient = this.state.getPatientById(patientId);
-    const hasActivePkg = Boolean(
-      patient?.activePackage && patient.activePackage.remainingSessions > 0,
-    );
+    const bal = this.state.getPatientBalance(patientId);
     const hasPriorAppointment = this.state
       .appointments()
       .some((a) => a.patientId === patientId && a.status !== 'Cancelada');
-    return hasActivePkg || hasPriorAppointment ? 'Sesión de terapia' : 'Primera valoración';
+    const hasPriorSessions = bal.sessionsUsed > 0 || bal.sessionsPaid > 0;
+    return hasPriorSessions || hasPriorAppointment
+      ? 'Sesión de terapia'
+      : 'Primera valoración';
   }
 
   protected onDigitsInput(target: { set: (v: string) => void }, raw: string): void {
@@ -353,12 +384,24 @@ export class AppointmentFormDialogComponent {
     this.formError.set(null);
     this.dateControl.markAsTouched();
 
+    if (!this.selectedTherapistId()) {
+      this.formError.set('Selecciona un fisioterapeuta para la cita.');
+      return;
+    }
+
     if (this.dateControl.invalid || !this.dateControl.value) {
       this.formError.set(
         this.dateControl.hasError('minDate')
           ? 'No puedes agendar una cita en una fecha anterior a hoy.'
-          : 'Ingresa una fecha válida en formato DD/MM/AAAA.',
+          : this.dateControl.hasError('weekendDate')
+            ? 'Solo se pueden agendar citas de lunes a viernes.'
+            : 'Ingresa una fecha válida en formato DD/MM/AAAA.',
       );
+      return;
+    }
+
+    if (isWeekendIso(this.dateControl.value)) {
+      this.formError.set('Solo se pueden agendar citas de lunes a viernes.');
       return;
     }
 
@@ -436,16 +479,25 @@ export class AppointmentFormDialogComponent {
       notes: this.notes(),
     };
 
-    if (this.isEditMode && this.ctx.appointment) {
-      const result = this.state.updateAppointment(this.ctx.appointment.id, payload);
-      if (!result.ok) {
-        this.formError.set(result.error ?? 'No se pudo reprogramar la cita.');
-        return;
+    this.saving.set(true);
+    try {
+      if (this.isEditMode && this.ctx.appointment) {
+        const result = await this.state.updateAppointment(this.ctx.appointment.id, payload);
+        if (!result.ok) {
+          this.formError.set(result.error ?? 'No se pudo reprogramar la cita.');
+          return;
+        }
+      } else {
+        const result = await this.state.addAppointment(payload);
+        if (!result.ok) {
+          this.formError.set(result.error ?? 'No se pudo guardar la cita.');
+          return;
+        }
       }
-    } else {
-      this.state.addAppointment(payload);
-    }
 
-    this.dialogRef.close({ saved: true });
+      this.dialogRef.close({ saved: true });
+    } finally {
+      this.saving.set(false);
+    }
   }
 }

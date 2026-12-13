@@ -10,20 +10,30 @@ import {
   lucideAlertCircle,
   lucideCheckCircle2,
   lucideCreditCard,
+  lucideFileSpreadsheet,
   lucideReceipt,
   lucideWallet,
   lucideX,
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { AuthService } from '../../core/auth/auth.service';
+import { toFriendlyNetworkError } from '../../core/network/network-status.service';
+import { PaymentRecord } from '../../models/clinic.models';
 import { BudgetService } from '../../services/budget.service';
 import { ClinicStateService } from '../../services/clinic-state.service';
+import { CashierClosingDialogComponent } from './components/cashier-closing-dialog/cashier-closing-dialog.component';
 import {
   CashierPaymentFormComponent,
   CashierSubmitPayload,
 } from './components/cashier-payment-form/cashier-payment-form.component';
 import { CashierPaymentsTableComponent } from './components/cashier-payments-table/cashier-payments-table.component';
 import { CashierSummaryCardsComponent } from './components/cashier-summary-cards/cashier-summary-cards.component';
+import {
+  VoidPaymentDialogComponent,
+  VoidPaymentDialogContext,
+  VoidPaymentDialogResult,
+} from './components/void-payment-dialog/void-payment-dialog.component';
 
 type CashierMobileTab = 'form' | 'table';
 
@@ -44,6 +54,7 @@ type CashierMobileTab = 'form' | 'table';
       lucideX,
       lucideCreditCard,
       lucideReceipt,
+      lucideFileSpreadsheet,
     }),
   ],
   templateUrl: './cashier.component.html',
@@ -53,6 +64,7 @@ export class CashierComponent {
   readonly state = inject(ClinicStateService);
   readonly budgetService = inject(BudgetService);
   private readonly auth = inject(AuthService);
+  private readonly dialogService = inject(HlmDialogService);
 
   readonly mobileTab = signal<CashierMobileTab>('form');
   readonly successMessage = signal<string | null>(null);
@@ -76,7 +88,7 @@ export class CashierComponent {
       return true;
     } catch (err) {
       this.errorMessage.set(
-        err instanceof Error ? err.message : 'No se pudo registrar el cobro.',
+        toFriendlyNetworkError(err, 'No se pudo registrar el cobro.'),
       );
       return false;
     }
@@ -84,6 +96,34 @@ export class CashierComponent {
 
   onUpdateBcvRate(newRate: number): void {
     void this.state.updateManualBcvRate(newRate);
+  }
+
+  openClosingDialog(): void {
+    this.dialogService.open(CashierClosingDialogComponent, {
+      contentClass:
+        'w-[calc(100vw-1.5rem)] max-w-2xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6',
+    });
+  }
+
+  openVoidDialog(payment: PaymentRecord): void {
+    const patientName =
+      this.state.getPatientById(payment.patientId)?.fullName ?? 'Paciente';
+    const ref = this.dialogService.open<
+      VoidPaymentDialogResult,
+      VoidPaymentDialogContext
+    >(VoidPaymentDialogComponent, {
+      context: { payment, patientName },
+      contentClass: 'w-[calc(100vw-1.5rem)] max-w-md p-4 sm:p-6',
+    });
+
+    ref.closed$.subscribe((result) => {
+      if (result?.voided) {
+        this.errorMessage.set(null);
+        this.successMessage.set(
+          `Cobro anulado correctamente (${patientName} · $${payment.amountUsd.toFixed(2)}).`,
+        );
+      }
+    });
   }
 
   dismissFeedback(): void {

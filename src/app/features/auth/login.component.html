@@ -1,115 +1,336 @@
-<div class="bg-background flex min-h-screen items-center justify-center p-4">
-  <div class="flex w-full max-w-md flex-col gap-6">
-    <!-- Brand Header -->
-    <div class="flex flex-col items-center gap-2 text-center">
+<div class="bg-background grid min-h-dvh grid-cols-1 lg:grid-cols-12">
+  <!-- Panel izquierdo de marca (Desktop) -->
+  <aside
+    aria-label="Presentación de Somos Fisio"
+    class="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0F766E] via-teal-800 to-teal-950 p-10 text-white lg:col-span-6 lg:flex xl:col-span-7 xl:p-14"
+  >
+    <!-- Decoración ambiental sutil -->
+    <div
+      class="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-teal-400/15 blur-3xl"
+      aria-hidden="true"
+    ></div>
+    <div
+      class="pointer-events-none absolute -bottom-28 -left-20 size-96 rounded-full bg-emerald-300/10 blur-3xl"
+      aria-hidden="true"
+    ></div>
+
+    <!-- Identidad superior -->
+    <div class="relative z-10 flex items-center gap-3.5">
       <div
-        class="bg-primary text-primary-foreground flex size-12 items-center justify-center rounded-2xl shadow-sm"
+        class="flex size-12 items-center justify-center rounded-2xl border border-white/20 bg-white/10 shadow-md backdrop-blur-sm"
         aria-hidden="true"
       >
-        <ng-icon name="lucidePlus" size="24" />
+        <svg viewBox="0 0 36 36" class="size-7 text-white" fill="none">
+          <rect x="15" y="5" width="6" height="26" rx="3" fill="currentColor" opacity="0.95" />
+          <rect x="5" y="15" width="26" height="6" rx="3" fill="currentColor" opacity="0.95" />
+          <path
+            d="M7 22C11.5 22 13 13 18 13C23 13 24.5 22 29 22"
+            stroke="#5EEAD4"
+            stroke-width="2.4"
+            stroke-linecap="round"
+          />
+        </svg>
       </div>
-      <div class="flex flex-col gap-0.5">
-        <h1 class="text-foreground text-2xl font-bold tracking-tight">Somos Fisio</h1>
-        <p class="text-muted-foreground text-sm">Sistema de Gestión y Control Clínico</p>
+      <div>
+        <p class="text-lg font-bold tracking-tight text-white">Somos Fisio</p>
+        <p class="text-xs font-medium tracking-wide text-teal-200">
+          Sistema de Gestión y Control Clínico
+        </p>
       </div>
     </div>
 
-    <!-- Login Card -->
-    <section hlmCard aria-label="Iniciar sesión" class="py-6 sm:py-7">
-      <div hlmCardContent class="flex flex-col gap-5">
-        <form [formGroup]="loginForm" (ngSubmit)="submit()" class="flex flex-col gap-4">
-          <div hlmField>
-            <label hlmFieldLabel for="login-email">Correo electrónico *</label>
-            <input
-              hlmInput
-              id="login-email"
-              type="email"
-              formControlName="email"
-              autocomplete="email"
-              placeholder="nombre@somosfisio.com"
-              class="min-h-11 w-full"
-            />
-            @if ((loginForm.controls.email.touched || submitted()) && loginForm.controls.email.invalid) {
-              <hlm-field-error>Ingresa un correo electrónico válido.</hlm-field-error>
-            }
-          </div>
+    <!-- Mensaje principal y tarjetas de valor -->
+    <div class="relative z-10 my-auto flex max-w-lg flex-col gap-6 py-8">
+      <div class="flex flex-col gap-3">
+        <span
+          class="inline-flex w-fit items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-teal-100 backdrop-blur-xs"
+        >
+          <ng-icon name="lucideShieldCheck" size="14" aria-hidden="true" />
+          Plataforma clínica integral
+        </span>
+        <h2 class="text-3xl leading-tight font-extrabold tracking-tight text-white xl:text-4xl">
+          Control clínico ágil desde la recepción hasta cada camilla.
+        </h2>
+        <p class="text-sm leading-relaxed text-teal-100/90">
+          Coordina la agenda semanal, evoluciones en sala, historias médicas, presupuestos y caja multimoneda con tasa BCV sincronizada.
+        </p>
+      </div>
 
-          <div hlmField>
-            <label hlmFieldLabel for="login-password">Contraseña *</label>
-            <div class="relative">
-              <input
-                hlmInput
-                id="login-password"
-                [type]="showPassword() ? 'text' : 'password'"
-                formControlName="password"
-                autocomplete="current-password"
-                placeholder="••••••••"
-                class="min-h-11 w-full pe-12"
-              />
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div class="rounded-2xl border border-white/15 bg-white/10 p-3.5 backdrop-blur-xs">
+          <ng-icon name="lucideCalendar" size="18" class="text-teal-200" aria-hidden="true" />
+          <p class="mt-2 text-xs font-bold text-white">Agenda Inteligente</p>
+          <p class="mt-0.5 text-[11px] leading-snug text-teal-100/80">
+            Vistas por fisio y Mi Agenda en solo lectura.
+          </p>
+        </div>
+
+        <div class="rounded-2xl border border-white/15 bg-white/10 p-3.5 backdrop-blur-xs">
+          <ng-icon name="lucideActivity" size="18" class="text-teal-200" aria-hidden="true" />
+          <p class="mt-2 text-xs font-bold text-white">Estación 8 Camillas</p>
+          <p class="mt-0.5 text-[11px] leading-snug text-teal-100/80">
+            Equipos, técnicas +Plus y evolución móvil.
+          </p>
+        </div>
+
+        <div class="rounded-2xl border border-white/15 bg-white/10 p-3.5 backdrop-blur-xs">
+          <ng-icon name="lucideWallet" size="18" class="text-teal-200" aria-hidden="true" />
+          <p class="mt-2 text-xs font-bold text-white">Caja USD / Bs</p>
+          <p class="mt-0.5 text-[11px] leading-snug text-teal-100/80">
+            Pagos mixtos, presupuestos y tasa BCV.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pie discreto -->
+    <div class="relative z-10 flex items-center justify-between border-t border-white/15 pt-4 text-xs text-teal-200/80">
+      <span>FisioCare · Clínica de Rehabilitación</span>
+      <span>Acceso autorizado</span>
+    </div>
+  </aside>
+
+  <!-- Panel derecho: Formulario de acceso -->
+  <main class="flex items-center justify-center p-4 sm:p-8 lg:col-span-6 xl:col-span-5">
+    <div class="flex w-full max-w-md flex-col gap-6">
+      <!-- Identidad móvil (< lg) -->
+      <div class="flex flex-col items-center gap-2.5 text-center lg:hidden">
+        <div
+          class="bg-primary text-primary-foreground flex size-13 items-center justify-center rounded-2xl shadow-sm"
+          aria-hidden="true"
+        >
+          <svg viewBox="0 0 36 36" class="size-8 text-white" fill="none">
+            <rect x="15" y="5" width="6" height="26" rx="3" fill="currentColor" opacity="0.95" />
+            <rect x="5" y="15" width="26" height="6" rx="3" fill="currentColor" opacity="0.95" />
+            <path
+              d="M7 22C11.5 22 13 13 18 13C23 13 24.5 22 29 22"
+              stroke="#5EEAD4"
+              stroke-width="2.4"
+              stroke-linecap="round"
+            />
+          </svg>
+        </div>
+        <div class="flex flex-col gap-0.5">
+          <h1 class="text-foreground text-2xl font-bold tracking-tight">Somos Fisio</h1>
+          <p class="text-muted-foreground text-sm">Sistema de Gestión y Control Clínico</p>
+        </div>
+      </div>
+
+      <!-- Tarjeta principal -->
+      <section hlmCard aria-label="Acceso al sistema" class="py-6 sm:py-7">
+        <div hlmCardContent class="flex flex-col gap-5">
+          @if (mode() === 'login') {
+            <div class="flex flex-col gap-1">
+              <h2 class="text-foreground text-xl font-bold tracking-tight">Iniciar Sesión</h2>
+              <p class="text-muted-foreground text-xs sm:text-sm">
+                Ingresa tus credenciales clínicas para continuar.
+              </p>
+            </div>
+
+            <form [formGroup]="loginForm" (ngSubmit)="submit()" class="flex flex-col gap-4">
+              <div hlmField>
+                <label hlmFieldLabel for="login-email">Correo electrónico *</label>
+                <input
+                  hlmInput
+                  id="login-email"
+                  type="email"
+                  formControlName="email"
+                  autocomplete="email"
+                  placeholder="nombre@somosfisio.com"
+                  class="min-h-11 w-full"
+                />
+                @if ((loginForm.controls.email.touched || submitted()) && loginForm.controls.email.invalid) {
+                  <hlm-field-error>Ingresa un correo electrónico válido.</hlm-field-error>
+                }
+              </div>
+
+              <div hlmField>
+                <label hlmFieldLabel for="login-password">Contraseña *</label>
+                <div class="relative">
+                  <input
+                    hlmInput
+                    id="login-password"
+                    [type]="showPassword() ? 'text' : 'password'"
+                    formControlName="password"
+                    autocomplete="current-password"
+                    placeholder="••••••••"
+                    (keydown)="onPasswordKeyEvent($event)"
+                    (keyup)="onPasswordKeyEvent($event)"
+                    class="min-h-11 w-full pe-12"
+                  />
+                  <button
+                    hlmBtn
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    class="text-muted-foreground hover:text-foreground absolute inset-y-0 end-1.5 my-auto"
+                    [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                    (click)="showPassword.update((v) => !v)"
+                  >
+                    <ng-icon [name]="showPassword() ? 'lucideEyeOff' : 'lucideEye'" size="16" aria-hidden="true" />
+                  </button>
+                </div>
+
+                @if (capsLockOn()) {
+                  <p class="text-xs font-medium text-amber-700">
+                    Bloq Mayús está activado.
+                  </p>
+                }
+
+                @if ((loginForm.controls.password.touched || submitted()) && loginForm.controls.password.invalid) {
+                  <hlm-field-error>La contraseña debe tener al menos 6 caracteres.</hlm-field-error>
+                }
+              </div>
+
+              <!-- Recordar correo + Recuperar contraseña -->
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <label class="text-muted-foreground inline-flex min-h-9 cursor-pointer items-center gap-2 select-none">
+                  <input
+                    type="checkbox"
+                    [checked]="rememberEmail()"
+                    (change)="toggleRememberEmail($event)"
+                    class="accent-primary size-4 rounded border-border"
+                  />
+                  <span>Recordar mi correo</span>
+                </label>
+
+                <button
+                  type="button"
+                  (click)="openResetMode()"
+                  class="text-primary hover:underline min-h-9 font-semibold"
+                >
+                  ¿Olvidaste tu contraseña?
+                </button>
+              </div>
+
+              @if (errorMessage(); as error) {
+                <div
+                  role="alert"
+                  class="border-destructive/30 bg-destructive/10 text-destructive flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium"
+                >
+                  <ng-icon name="lucideAlertCircle" size="16" class="shrink-0" aria-hidden="true" />
+                  <span>{{ error }}</span>
+                </div>
+              }
+
+              <button
+                hlmBtn
+                type="submit"
+                class="min-h-11 w-full gap-2"
+                [disabled]="submitting()"
+              >
+                @if (submitting()) {
+                  <hlm-spinner />
+                  Verificando credenciales...
+                } @else {
+                  <ng-icon name="lucideLock" size="15" aria-hidden="true" />
+                  Iniciar Sesión
+                }
+              </button>
+            </form>
+
+            <!-- Botones rápidos de prueba cuando useSupabase === false -->
+            @if (!useSupabase) {
+              <div class="border-border flex flex-col gap-3 border-t pt-5">
+                <p class="text-muted-foreground text-center text-[11px] font-semibold uppercase tracking-wide">
+                  Accesos rápidos de prueba por rol
+                </p>
+
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  @for (opt of demoRoles; track opt.role) {
+                    <button
+                      type="button"
+                      (click)="loginWithDemoRole(opt.role)"
+                      class="border-border bg-muted/40 hover:border-primary hover:bg-primary/5 focus-visible:outline-primary flex min-h-11 flex-col gap-0.5 rounded-xl border px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                    >
+                      <span class="text-foreground text-xs font-bold">{{ opt.title }}</span>
+                      <span class="text-muted-foreground text-[11px]">{{ opt.subtitle }}</span>
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          } @else {
+            <!-- Modo Recuperar Contraseña -->
+            <div class="flex flex-col gap-1">
+              <div class="flex items-center gap-2">
+                <ng-icon name="lucideKeyRound" size="18" class="text-primary" aria-hidden="true" />
+                <h2 class="text-foreground text-xl font-bold tracking-tight">Recuperar Contraseña</h2>
+              </div>
+              <p class="text-muted-foreground text-xs sm:text-sm">
+                Te enviaremos un enlace a tu correo para definir una nueva contraseña.
+              </p>
+            </div>
+
+            <form [formGroup]="resetForm" (ngSubmit)="submitPasswordReset()" class="flex flex-col gap-4">
+              <div hlmField>
+                <label hlmFieldLabel for="reset-email">Correo electrónico registrado *</label>
+                <input
+                  hlmInput
+                  id="reset-email"
+                  type="email"
+                  formControlName="email"
+                  autocomplete="email"
+                  placeholder="nombre@somosfisio.com"
+                  class="min-h-11 w-full"
+                />
+                @if ((resetForm.controls.email.touched || submitted()) && resetForm.controls.email.invalid) {
+                  <hlm-field-error>Ingresa un correo electrónico válido.</hlm-field-error>
+                }
+              </div>
+
+              @if (errorMessage(); as error) {
+                <div
+                  role="alert"
+                  class="border-destructive/30 bg-destructive/10 text-destructive flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium"
+                >
+                  <ng-icon name="lucideAlertCircle" size="16" class="shrink-0" aria-hidden="true" />
+                  <span>{{ error }}</span>
+                </div>
+              }
+
+              @if (resetSentMessage(); as msg) {
+                <div
+                  role="status"
+                  class="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800"
+                >
+                  <ng-icon name="lucideCheckCircle2" size="16" class="shrink-0 text-emerald-600" aria-hidden="true" />
+                  <span>{{ msg }}</span>
+                </div>
+              }
+
+              <button
+                hlmBtn
+                type="submit"
+                class="min-h-11 w-full gap-2"
+                [disabled]="submitting()"
+              >
+                @if (submitting()) {
+                  <hlm-spinner />
+                  Enviando enlace...
+                } @else {
+                  Enviar enlace de recuperación
+                }
+              </button>
+
               <button
                 hlmBtn
                 type="button"
                 variant="ghost"
-                size="icon-sm"
-                class="text-muted-foreground hover:text-foreground absolute inset-y-0 end-1.5 my-auto"
-                [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
-                (click)="showPassword.update((v) => !v)"
+                class="min-h-10 w-full gap-1.5 text-xs"
+                (click)="backToLogin()"
               >
-                <ng-icon [name]="showPassword() ? 'lucideEyeOff' : 'lucideEye'" size="16" aria-hidden="true" />
+                <ng-icon name="lucideArrowLeft" size="14" aria-hidden="true" />
+                Volver a iniciar sesión
               </button>
-            </div>
-            @if ((loginForm.controls.password.touched || submitted()) && loginForm.controls.password.invalid) {
-              <hlm-field-error>La contraseña debe tener al menos 6 caracteres.</hlm-field-error>
-            }
-          </div>
-
-          @if (errorMessage(); as error) {
-            <div
-              role="alert"
-              class="border-destructive/30 bg-destructive/10 text-destructive flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium"
-            >
-              <ng-icon name="lucideAlertCircle" size="16" class="shrink-0" aria-hidden="true" />
-              <span>{{ error }}</span>
-            </div>
+            </form>
           }
+        </div>
+      </section>
 
-          <button
-            hlmBtn
-            type="submit"
-            class="min-h-11 w-full gap-2"
-            [disabled]="submitting()"
-          >
-            @if (submitting()) {
-              <hlm-spinner />
-              Verificando credenciales...
-            } @else {
-              Iniciar Sesión
-            }
-          </button>
-        </form>
-
-        <!-- Botones rápidos de prueba cuando useSupabase === false -->
-        @if (!useSupabase) {
-          <div class="border-border flex flex-col gap-3 border-t pt-5">
-            <p class="text-muted-foreground text-center text-[11px] font-semibold uppercase tracking-wide">
-              Accesos rápidos de prueba por rol
-            </p>
-
-            <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              @for (opt of demoRoles; track opt.role) {
-                <button
-                  type="button"
-                  (click)="loginWithDemoRole(opt.role)"
-                  class="border-border bg-muted/40 hover:border-primary hover:bg-primary/5 focus-visible:outline-primary flex min-h-11 flex-col gap-0.5 rounded-xl border px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
-                >
-                  <span class="text-foreground text-xs font-bold">{{ opt.title }}</span>
-                  <span class="text-muted-foreground text-[11px]">{{ opt.subtitle }}</span>
-                </button>
-              }
-            </div>
-          </div>
-        }
-      </div>
-    </section>
-  </div>
+      <p class="text-muted-foreground text-center text-[11px]">
+        Uso exclusivo para personal autorizado de Somos Fisio.
+      </p>
+    </div>
+  </main>
 </div>

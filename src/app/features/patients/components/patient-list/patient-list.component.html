@@ -1,0 +1,119 @@
+<section hlmCard aria-label="Lista de pacientes" class="py-4">
+  <div hlmCardContent class="flex flex-col gap-3 px-4">
+    <!-- Buscador -->
+    <div class="relative">
+      <label for="patient-search" class="sr-only">Buscar por nombre o cédula</label>
+      <ng-icon
+        name="lucideSearch"
+        size="16"
+        class="text-muted-foreground pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+        aria-hidden="true"
+      />
+      <input
+        hlmInput
+        id="patient-search"
+        type="search"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQueryChange.emit($event)"
+        placeholder="Buscar por nombre o cédula (V-...)"
+        class="min-h-11 w-full pl-9 sm:min-h-10"
+      />
+    </div>
+
+    <!-- Filtros rápidos -->
+    <div class="flex flex-wrap gap-1.5" role="group" aria-label="Filtros rápidos de pacientes">
+      @for (opt of filterOptions; track opt.id) {
+        @let active = quickFilter() === opt.id;
+        @let count = counts()[opt.countKey];
+        <button
+          type="button"
+          (click)="quickFilterChange.emit(opt.id)"
+          [attr.aria-pressed]="active"
+          [class]="
+            active
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'border-border bg-muted/40 text-muted-foreground hover:bg-accent hover:text-foreground'
+          "
+          class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors"
+        >
+          <span>{{ opt.label }}</span>
+          <span
+            [class]="
+              active
+                ? 'bg-primary-foreground/20 text-primary-foreground'
+                : 'bg-background text-foreground'
+            "
+            class="rounded-full px-1.5 py-0.2 text-[10px] font-bold"
+          >
+            {{ count }}
+          </span>
+        </button>
+      }
+    </div>
+
+    <!-- Lista de pacientes -->
+    <div class="flex flex-col gap-1.5 lg:max-h-[32rem] lg:overflow-y-auto lg:pr-1 [scrollbar-gutter:stable]">
+      @for (item of items(); track item.patient.id) {
+        @let isSelected = selectedPatientId() === item.patient.id;
+        <button
+          type="button"
+          (click)="selectPatient.emit(item.patient.id)"
+          [class]="
+            isSelected
+              ? 'border-primary bg-primary/5 ring-primary/20 ring-1'
+              : 'border-border bg-card hover:bg-accent/50'
+          "
+          class="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border p-3 text-left transition-colors"
+        >
+          <div class="min-w-0 flex-1">
+            <div class="flex items-start justify-between gap-2">
+              <p class="text-foreground truncate text-sm font-semibold">
+                {{ item.patient.fullName }}
+              </p>
+              @if (item.badge; as badge) {
+                <span
+                  [class]="badge.className"
+                  class="shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold"
+                >
+                  {{ badge.label }}
+                </span>
+              }
+            </div>
+            <p class="text-muted-foreground mt-0.5 truncate text-xs">
+              {{ item.patient.cedula }} · {{ item.patient.phone }}
+            </p>
+          </div>
+          <ng-icon
+            name="lucideChevronRight"
+            size="16"
+            class="text-muted-foreground shrink-0 lg:hidden"
+            aria-hidden="true"
+          />
+        </button>
+      } @empty {
+        <div class="border-border bg-muted/20 flex flex-col items-center gap-2 rounded-xl border border-dashed px-4 py-8 text-center">
+          <p class="text-muted-foreground text-xs">
+            @if (searchQuery().trim()) {
+              No se encontraron pacientes con "{{ searchQuery() }}".
+            } @else {
+              No hay pacientes en esta categoría.
+            }
+          </p>
+          @if (searchQuery().trim() || quickFilter() !== 'all') {
+            <button
+              hlmBtn
+              type="button"
+              variant="outline"
+              size="sm"
+              class="min-h-9 gap-1.5 text-xs"
+              (click)="clearFilters()"
+            >
+              <ng-icon name="lucideX" size="14" aria-hidden="true" />
+              <span>Limpiar filtros</span>
+            </button>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</section>

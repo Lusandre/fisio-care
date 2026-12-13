@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { environment } from '../../environments/environment';
 import { AuthService } from '../core/auth/auth.service';
+import { toFriendlyNetworkError } from '../core/network/network-status.service';
 import {
   STATION_REPOSITORY,
   SessionAlreadyFinalizedError,
@@ -378,6 +379,39 @@ export class PhysioStationService {
     const therapist = this.clinicState.getTherapistById(apt.therapistId);
     const now = Date.now();
 
+    if (environment.useSupabase && this.stationRepo && this.auth.user()) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        this.actionError.set(
+          'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+        );
+        return false;
+      }
+
+      try {
+        await this.stationRepo.assignStation(stationId, {
+          patientId: apt.patientId,
+          appointmentId: apt.id,
+          therapistId: apt.therapistId,
+        });
+        const statusRes = await this.clinicState.updateAppointmentStatus(apt.id, 'En sala');
+        if (!statusRes.ok) {
+          this.actionError.set(
+            statusRes.error ?? 'No se pudo actualizar el estado de la cita.',
+          );
+          await this.refreshStationsFromSupabase();
+          return false;
+        }
+      } catch (err) {
+        this.actionError.set(
+          toFriendlyNetworkError(err, 'No se pudo asignar la camilla en Supabase.'),
+        );
+        await this.refreshStationsFromSupabase();
+        return false;
+      }
+    } else {
+      await this.clinicState.updateAppointmentStatus(apt.id, 'En sala');
+    }
+
     this._stations.update((list) =>
       list.map((s) =>
         s.id === stationId
@@ -396,23 +430,6 @@ export class PhysioStationService {
 
     this.ensureDraft(apt.patientId);
     this.selectedStationId.set(stationId);
-    this.clinicState.updateAppointmentStatus(apt.id, 'En sala');
-
-    if (environment.useSupabase && this.stationRepo && this.auth.user()) {
-      try {
-        await this.stationRepo.assignStation(stationId, {
-          patientId: apt.patientId,
-          appointmentId: apt.id,
-          therapistId: apt.therapistId,
-        });
-      } catch (err) {
-        this.actionError.set(
-          err instanceof Error ? err.message : 'No se pudo asignar la camilla en Supabase.',
-        );
-        await this.refreshStationsFromSupabase();
-        return false;
-      }
-    }
 
     return true;
   }
@@ -440,6 +457,32 @@ export class PhysioStationService {
     if (!current || current.id === targetStationId) return;
     const target = this._stations().find((s) => s.id === targetStationId);
     if (!target || target.status !== 'Libre') return;
+
+    this.actionError.set(null);
+
+    if (environment.useSupabase && this.stationRepo && this.auth.user() && current.patientId && current.therapistId) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        this.actionError.set(
+          'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+        );
+        return;
+      }
+
+      try {
+        await this.stationRepo.releaseStation(current.id);
+        await this.stationRepo.assignStation(targetStationId, {
+          patientId: current.patientId,
+          appointmentId: current.appointmentId ?? undefined,
+          therapistId: current.therapistId,
+        });
+      } catch (err) {
+        this.actionError.set(
+          toFriendlyNetworkError(err, 'No se pudo mover el paciente de camilla.'),
+        );
+        await this.refreshStationsFromSupabase();
+        return;
+      }
+    }
 
     this._stations.update((list) =>
       list.map((s) => {
@@ -470,19 +513,6 @@ export class PhysioStationService {
     );
 
     this.selectedStationId.set(targetStationId);
-
-    if (environment.useSupabase && this.stationRepo && this.auth.user() && current.patientId && current.therapistId) {
-      try {
-        await this.stationRepo.releaseStation(current.id);
-        await this.stationRepo.assignStation(targetStationId, {
-          patientId: current.patientId,
-          appointmentId: current.appointmentId ?? undefined,
-          therapistId: current.therapistId,
-        });
-      } catch {
-        await this.refreshStationsFromSupabase();
-      }
-    }
   }
 
   setPainScale(patientId: string, painScale: number): void {
@@ -629,7 +659,7 @@ export class PhysioStationService {
       }
 
       this.actionError.set(
-        err instanceof Error ? err.message : 'No se pudo finalizar la sesión.',
+        toFriendlyNetworkError(err, 'No se pudo finalizar la sesión.'),
       );
       return false;
     } finally {

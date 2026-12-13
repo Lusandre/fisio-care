@@ -14,6 +14,17 @@
         </p>
       </div>
     </div>
+
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      class="min-h-11 gap-2 sm:min-h-9"
+      (click)="openClosingDialog()"
+    >
+      <ng-icon name="lucideFileSpreadsheet" size="16" aria-hidden="true" />
+      <span>Cierre de Caja</span>
+    </button>
   </header>
 
   <!-- Alertas de feedback -->
@@ -120,6 +131,7 @@
         [payments]="state.payments()"
         [budgets]="budgetService.budgets()"
         [paidByBudgetId]="state.paidByBudgetId()"
+        [patientBalances]="state.patientBalancesMap()"
         [paymentMethods]="state.paymentMethods"
         [bcvRate]="state.bcvRate()"
         [todayIso]="state.todayIso"
@@ -137,6 +149,8 @@
         [therapists]="state.therapists()"
         [paymentMethods]="state.paymentMethods"
         [todayIso]="state.todayIso"
+        [canVoid]="canEditBcv()"
+        (voidPayment)="openVoidDialog($event)"
       />
     </div>
   </div>

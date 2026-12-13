@@ -3,7 +3,10 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideBan,
   lucideCalendar,
+  lucideCalendarPlus,
   lucideCheckCircle2,
+  lucideChevronDown,
+  lucideChevronUp,
   lucideClock,
   lucideEye,
   lucideMessageCircle,
@@ -11,7 +14,9 @@ import {
   lucidePlay,
   lucideStethoscope,
   lucideUser,
+  lucideUserRound,
   lucideUserX,
+  lucideWallet,
 } from '@ng-icons/lucide';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
@@ -19,6 +24,7 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmDialogImports, HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmSeparator } from '@spartan-ng/helm/separator';
+import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { StatusBadgeComponent } from '../../../../components/status-badge/status-badge.component';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { Appointment, AppointmentStatus } from '../../../../models/clinic.models';
@@ -41,7 +47,10 @@ export interface AppointmentDetailDialogContext {
 
 export type AppointmentDetailDialogResult =
   | { action: 'edit'; appointment: Appointment }
+  | { action: 'scheduleFollowUp'; appointment: Appointment }
   | { action: 'startSession'; appointmentId: string }
+  | { action: 'viewPatient'; patientId: string }
+  | { action: 'openCashier'; patientId: string }
   | { action: 'close' };
 
 @Component({
@@ -52,18 +61,24 @@ export type AppointmentDetailDialogResult =
     HlmButton,
     HlmSelectImports,
     HlmSeparator,
+    HlmSpinner,
     StatusBadgeComponent,
     NgIcon,
   ],
   providers: [
     provideIcons({
       lucideCalendar,
+      lucideCalendarPlus,
       lucideClock,
       lucideUser,
+      lucideUserRound,
       lucideStethoscope,
       lucidePencil,
       lucideEye,
       lucideMessageCircle,
+      lucideChevronDown,
+      lucideChevronUp,
+      lucideWallet,
       lucidePlay,
       lucideCheckCircle2,
       lucideUserX,
@@ -89,9 +104,23 @@ export class AppointmentDetailDialogComponent {
     return role === 'admin' || role === 'recepcion';
   });
 
+  protected readonly canStartSession = computed(() => {
+    const role = this.auth.role();
+    return role === 'admin' || role === 'fisioterapeuta' || role === 'pasante';
+  });
+
+  protected readonly canAccessCashier = computed(() => {
+    const role = this.auth.role();
+    return role === 'admin' || role === 'recepcion';
+  });
+
   protected readonly allStatuses = ALL_APPOINTMENT_STATUSES;
   protected readonly pendingCriticalAction = signal<'Cancelada' | 'No asistió' | null>(null);
   protected readonly selectedTemplateId = signal<string | null>(null);
+  protected readonly whatsAppExpanded = signal(false);
+  protected readonly statusError = signal<string | null>(null);
+  protected readonly updatingStatus = signal(false);
+  protected readonly updatingTargetStatus = signal<AppointmentStatus | null>(null);
 
   protected readonly appointment = computed(
     () => this.state.appointments().find((a) => a.id === this.ctx.appointmentId) ?? null,
@@ -119,6 +148,23 @@ export class AppointmentDetailDialogComponent {
     const end = addMinutesToTime(apt.time, apt.durationMinutes ?? 60);
     return `${apt.time} – ${end}`;
   });
+
+  protected readonly formattedDate = computed(() => {
+    const iso = this.appointment()?.date ?? '';
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+    if (!match) return iso;
+    const dt = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    const weekdays = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'] as const;
+    return `${weekdays[dt.getDay()]} ${match[3]}/${match[2]}/${match[1]}`;
+  });
+
+  protected readonly patientBalance = computed(() =>
+    this.state.getPatientBalance(this.appointment()?.patientId),
+  );
+
+  protected readonly pendingOrPositiveExtras = computed(() =>
+    this.patientBalance().extras.filter((ex) => ex.balance !== 0),
+  );
 
   protected readonly isTerminalStatus = computed(() => {
     const status = this.appointment()?.status;
@@ -234,27 +280,44 @@ export class AppointmentDetailDialogComponent {
   ): void {
     const status = Array.isArray(value) ? value[0] : value;
     if (!status) return;
+    this.statusError.set(null);
     if (status === 'Cancelada' || status === 'No asistió') {
       this.pendingCriticalAction.set(status);
       return;
     }
     this.pendingCriticalAction.set(null);
-    this.applyStatus(status);
+    void this.applyStatus(status);
   }
 
   protected confirmCriticalAction(): void {
     const action = this.pendingCriticalAction();
-    if (!action) return;
-    this.pendingCriticalAction.set(null);
-    this.applyStatus(action);
+    if (!action || this.updatingStatus()) return;
+    void this.applyStatus(action);
   }
 
-  protected applyStatus(status: AppointmentStatus): void {
+  protected async applyStatus(status: AppointmentStatus): Promise<void> {
+    if (this.updatingStatus()) return;
     const apt = this.appointment();
     if (!apt) return;
-    this.pendingCriticalAction.set(null);
-    this.selectedTemplateId.set(null);
-    this.state.updateAppointmentStatus(apt.id, status);
+
+    this.updatingStatus.set(true);
+    this.updatingTargetStatus.set(status);
+    this.statusError.set(null);
+
+    try {
+      const result = await this.state.updateAppointmentStatus(apt.id, status);
+      if (!result.ok) {
+        this.statusError.set(
+          result.error ?? 'No se pudo actualizar el estado de la cita.',
+        );
+        return;
+      }
+      this.pendingCriticalAction.set(null);
+      this.selectedTemplateId.set(null);
+    } finally {
+      this.updatingStatus.set(false);
+      this.updatingTargetStatus.set(null);
+    }
   }
 
   protected editAppointment(): void {
@@ -263,9 +326,31 @@ export class AppointmentDetailDialogComponent {
     this.dialogRef.close({ action: 'edit', appointment: apt });
   }
 
+  protected scheduleFollowUp(): void {
+    const apt = this.appointment();
+    if (!apt) return;
+    this.dialogRef.close({ action: 'scheduleFollowUp', appointment: apt });
+  }
+
   protected startSession(): void {
     const apt = this.appointment();
     if (!apt) return;
     this.dialogRef.close({ action: 'startSession', appointmentId: apt.id });
+  }
+
+  protected viewPatient(): void {
+    const apt = this.appointment();
+    if (!apt) return;
+    this.dialogRef.close({ action: 'viewPatient', patientId: apt.patientId });
+  }
+
+  protected openCashier(): void {
+    const apt = this.appointment();
+    if (!apt) return;
+    this.dialogRef.close({ action: 'openCashier', patientId: apt.patientId });
+  }
+
+  protected toggleWhatsAppOptions(): void {
+    this.whatsAppExpanded.update((open) => !open);
   }
 }

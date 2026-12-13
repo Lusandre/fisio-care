@@ -35,6 +35,7 @@ import {
   CreatePaymentDto,
   RescheduleAppointmentDto,
   UpdateAppointmentDto,
+  UpdatePatientBasicInfoDto,
 } from '../clinic.repository';
 import { SupabaseClientService } from './supabase-client.service';
 
@@ -152,6 +153,10 @@ export class SupabaseClinicRepository implements ClinicRepository {
       amountBs: Number(pay.amount_bs),
       exchangeRate: Number(pay.exchange_rate),
       reference: (pay.reference as string | null) ?? undefined,
+      status: pay.status === 'voided' ? 'voided' : 'active',
+      voidedAt: (pay.voided_at as string | null) ?? undefined,
+      voidedBy: (pay.voided_by as string | null) ?? undefined,
+      voidReason: (pay.void_reason as string | null) ?? undefined,
     }));
 
     const latestRow = ratesRes.data?.[0];
@@ -280,6 +285,34 @@ export class SupabaseClinicRepository implements ClinicRepository {
 
     if (error || !data) {
       throw new Error(error?.message ?? 'No se pudo completar la ficha del paciente.');
+    }
+
+    return this.mapPatientRow(data);
+  }
+
+  async updatePatientBasicInfo(
+    patientId: string,
+    dto: UpdatePatientBasicInfoDto,
+  ): Promise<Patient> {
+    const patch: Record<string, unknown> = {
+      full_name: dto.fullName.trim(),
+      phone: dto.phone.trim(),
+      email: dto.email?.trim() || null,
+    };
+
+    if (dto.representativeName !== undefined) {
+      patch['representative_name'] = dto.representativeName?.trim() || null;
+    }
+
+    const { data, error } = await this.supabase
+      .from('patients')
+      .update(patch)
+      .eq('id', patientId)
+      .select()
+      .single();
+
+    if (error || !data) {
+      throw new Error(error?.message ?? 'No se pudieron actualizar los datos del paciente.');
     }
 
     return this.mapPatientRow(data);
@@ -512,6 +545,45 @@ export class SupabaseClinicRepository implements ClinicRepository {
       amountBs: dto.amountBs,
       exchangeRate: dto.exchangeRate,
       reference: dto.reference,
+      status: 'active',
+    };
+  }
+
+  async voidPayment(paymentId: string, reason: string): Promise<PaymentRecord> {
+    const { data, error } = await this.supabase.rpc('void_payment_atomic', {
+      p_payment_id: paymentId,
+      p_reason: reason.trim(),
+    });
+
+    if (error || !data) {
+      throw new Error(error?.message ?? 'No se pudo anular el cobro.');
+    }
+
+    const pay = data as Record<string, unknown>;
+    return {
+      id: String(pay['id']),
+      date: String(pay['payment_date']),
+      time: String(pay['payment_time']),
+      patientId: String(pay['patient_id']),
+      therapistId: (pay['therapist_id'] as string | null) ?? null,
+      budgetId: (pay['budget_id'] as string | null) ?? null,
+      concept: String(pay['concept']),
+      conceptType: pay['concept_type'] as PaymentConceptType,
+      sessionsCount: Number(pay['sessions_count'] ?? 0),
+      lineItems: (pay['line_items'] as PaymentLineItem[]) ?? [],
+      paymentSplits: (pay['payment_splits'] as PaymentSplitItem[]) ?? [],
+      appointmentId: (pay['appointment_id'] as string | null) ?? undefined,
+      methodId: `pm-${String(pay['method_name']).toLowerCase().replace(/\s+/g, '-')}`,
+      methodName: String(pay['method_name']),
+      currency: pay['currency'] as CurrencyCode,
+      amountUsd: Number(pay['amount_usd']),
+      amountBs: Number(pay['amount_bs']),
+      exchangeRate: Number(pay['exchange_rate']),
+      reference: (pay['reference'] as string | null) ?? undefined,
+      status: 'voided',
+      voidedAt: (pay['voided_at'] as string | null) ?? new Date().toISOString(),
+      voidedBy: (pay['voided_by'] as string | null) ?? undefined,
+      voidReason: (pay['void_reason'] as string | null) ?? reason.trim(),
     };
   }
 

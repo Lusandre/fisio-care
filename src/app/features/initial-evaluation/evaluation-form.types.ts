@@ -24,8 +24,13 @@ export type Step1FormGroup = FormGroup<{
 
 export type Step2FormGroup = FormGroup<{
   medicalDiagnosis: FormControl<string>;
+  referencedHistoryNumber: FormControl<string>;
   personalHistoryTags: FormControl<string[]>;
   personalHistoryNotes: FormControl<string>;
+  familyHistoryTags: FormControl<string[]>;
+  familyHistoryNotes: FormControl<string>;
+  previousTreatmentsTags: FormControl<string[]>;
+  previousTreatmentsNotes: FormControl<string>;
   pharmacologicalTags: FormControl<string[]>;
   pharmacologicalNotes: FormControl<string>;
   anamnesis: FormControl<string>;

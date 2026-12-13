@@ -91,10 +91,21 @@ export class AuthService {
   constructor() {
     if (environment.useSupabase) {
       this.readyPromise = this.initSession();
-      this.supabase.auth.onAuthStateChange((_event, session) => {
-        this._user.set(session?.user ?? null);
-        if (session?.user) {
-          void this.loadProfile(session.user.id);
+      this.supabase.auth.onAuthStateChange((event, session) => {
+        const nextUser = session?.user ?? null;
+        const currentUserId = this._user()?.id ?? null;
+
+        if (event === 'TOKEN_REFRESHED' && nextUser?.id === currentUserId) {
+          return;
+        }
+
+        if (nextUser && nextUser.id === currentUserId && this._profile() !== null) {
+          return;
+        }
+
+        this._user.set(nextUser);
+        if (nextUser) {
+          void this.loadProfile(nextUser.id);
         } else {
           this._profile.set(null);
         }
@@ -183,18 +194,39 @@ export class AuthService {
       return { error: null };
     }
 
-    const { data, error } = await this.supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    if (error) {
-      return { error: error.message };
+    try {
+      const { data, error } = await this.supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+      if (error) {
+        return { error: error.message };
+      }
+      if (data.user) {
+        await this.loadProfile(data.user.id);
+      }
+      this._user.set(data.user);
+      return { error: null };
+    } catch {
+      return { error: 'NETWORK_ERROR' };
     }
-    if (data.user) {
-      await this.loadProfile(data.user.id);
+  }
+
+  async requestPasswordReset(email: string): Promise<{ error: string | null }> {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!environment.useSupabase) {
+      return { error: null };
     }
-    this._user.set(data.user);
-    return { error: null };
+    try {
+      const redirectTo =
+        typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined;
+      const { error } = await this.supabase.auth.resetPasswordForEmail(cleanEmail, {
+        redirectTo,
+      });
+      return { error: error ? error.message : null };
+    } catch {
+      return { error: 'NETWORK_ERROR' };
+    }
   }
 
   signInDemoRole(role: StaffRole): void {

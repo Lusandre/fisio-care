@@ -213,6 +213,10 @@ export interface PaymentRecord {
   amountBs: number;
   exchangeRate: number;
   reference?: string;
+  status?: 'active' | 'voided';
+  voidedAt?: string;
+  voidedBy?: string;
+  voidReason?: string;
 }
 
 export type ExchangeRateSource = 'dolarapi' | 'manual';
@@ -223,6 +227,45 @@ export interface ExchangeRateRecord {
   rate: number;
   source: ExchangeRateSource;
   recordedAt: string;
+}
+
+export interface PatientExtraBalance {
+  key: string;
+  label: string;
+  paid: number;
+  used: number;
+  balance: number; // paid - used (>0 a favor, <0 pendiente)
+}
+
+export interface PatientTreatmentBalance {
+  sessionsPaid: number;
+  sessionsUsed: number;
+  sessionsBalance: number; // paid - used
+  extras: PatientExtraBalance[];
+  hasPositiveBalance: boolean;
+}
+
+export function normalizeExtraTreatment(raw: string): { key: string; label: string } {
+  const clean = raw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+
+  if (clean.includes('onda') && clean.includes('choque')) {
+    return { key: 'ondas-choque', label: 'Ondas de Choque' };
+  }
+  if (clean.includes('tecar') || clean.includes('radiofrecuencia')) {
+    return { key: 'tecarterapia', label: 'Tecarterapia' };
+  }
+  if (clean.includes('laser')) {
+    return { key: 'laser-alta', label: 'Láser Alta Potencia' };
+  }
+  if (clean.includes('puncion')) {
+    return { key: 'puncion-seca', label: 'Punción Seca' };
+  }
+  const fallbackKey = clean.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'extra';
+  return { key: fallbackKey, label: raw.trim() || 'Tratamiento adicional' };
 }
 
 export interface ClinicPersistedState {
