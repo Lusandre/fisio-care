@@ -1,22 +1,33 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideBan,
   lucideCalendar,
   lucideCalendarPlus,
+  lucideCheck,
   lucideCheckCircle2,
   lucideChevronDown,
   lucideChevronUp,
   lucideClock,
+  lucideCopy,
   lucideEye,
   lucideMessageCircle,
   lucidePencil,
   lucidePlay,
+  lucideSlidersHorizontal,
   lucideStethoscope,
   lucideUser,
   lucideUserRound,
   lucideUserX,
   lucideWallet,
+  lucideX,
 } from '@ng-icons/lucide';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
@@ -69,7 +80,9 @@ export type AppointmentDetailDialogResult =
     provideIcons({
       lucideCalendar,
       lucideCalendarPlus,
+      lucideCheck,
       lucideClock,
+      lucideCopy,
       lucideUser,
       lucideUserRound,
       lucideStethoscope,
@@ -81,8 +94,10 @@ export type AppointmentDetailDialogResult =
       lucideWallet,
       lucidePlay,
       lucideCheckCircle2,
+      lucideSlidersHorizontal,
       lucideUserX,
       lucideBan,
+      lucideX,
     }),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -98,6 +113,17 @@ export class AppointmentDetailDialogComponent {
   private readonly dialogService = inject(HlmDialogService);
   private readonly dialogRef = inject<BrnDialogRef<AppointmentDetailDialogResult>>(BrnDialogRef);
   private readonly ctx = injectBrnDialogContext<AppointmentDetailDialogContext>();
+  private readonly destroyRef = inject(DestroyRef);
+
+  private copyResetTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.copyResetTimer) {
+        clearTimeout(this.copyResetTimer);
+      }
+    });
+  }
 
   protected readonly canEditSchedule = computed(() => {
     const role = this.auth.role();
@@ -116,6 +142,9 @@ export class AppointmentDetailDialogComponent {
 
   protected readonly allStatuses = ALL_APPOINTMENT_STATUSES;
   protected readonly pendingCriticalAction = signal<'Cancelada' | 'No asistió' | null>(null);
+  protected readonly manualStatusOpen = signal(false);
+  protected readonly extrasExpanded = signal(false);
+  protected readonly copiedField = signal<'cedula' | 'phone' | null>(null);
   protected readonly selectedTemplateId = signal<string | null>(null);
   protected readonly whatsAppExpanded = signal(false);
   protected readonly statusError = signal<string | null>(null);
@@ -129,6 +158,16 @@ export class AppointmentDetailDialogComponent {
   protected readonly patient = computed(() => {
     const apt = this.appointment();
     return apt ? (this.state.getPatientById(apt.patientId) ?? null) : null;
+  });
+
+  protected readonly patientSubtitle = computed(() => {
+    const pat = this.patient();
+    return [pat?.cedula?.trim(), pat?.phone?.trim()].filter(Boolean).join(' · ');
+  });
+
+  protected readonly appointmentTypeMeta = computed(() => {
+    const apt = this.appointment();
+    return [apt?.type?.trim(), apt?.therapyType?.trim()].filter(Boolean).join(' · ');
   });
 
   protected readonly therapist = computed(() => {
@@ -166,9 +205,46 @@ export class AppointmentDetailDialogComponent {
     this.patientBalance().extras.filter((ex) => ex.balance !== 0),
   );
 
+  protected readonly visibleExtras = computed(() => {
+    const all = this.pendingOrPositiveExtras();
+    return this.extrasExpanded() ? all : all.slice(0, 2);
+  });
+
+  protected readonly hiddenExtrasCount = computed(() =>
+    Math.max(0, this.pendingOrPositiveExtras().length - this.visibleExtras().length),
+  );
+
+  protected readonly hasPendingDebt = computed(() => {
+    const bal = this.patientBalance();
+    return bal.sessionsBalance < 0 || bal.extras.some((ex) => ex.balance < 0);
+  });
+
   protected readonly isTerminalStatus = computed(() => {
     const status = this.appointment()?.status;
     return status === 'Completada' || status === 'Cancelada' || status === 'No asistió';
+  });
+
+  protected readonly hasPrimaryActionBlock = computed(() => {
+    const status = this.appointment()?.status;
+    if (!status) return false;
+    if (status === 'Pendiente') return this.canEditSchedule() || this.canStartSession();
+    if (status === 'Confirmada') return this.canStartSession();
+    if (status === 'En sala') return this.canStartSession() || this.canEditSchedule();
+    return true;
+  });
+
+  protected readonly secondaryActionsGridClass = computed(() => {
+    const count =
+      1 + (this.canAccessCashier() ? 1 : 0) + (this.canEditSchedule() ? 1 : 0);
+    if (count === 3) return 'grid grid-cols-2 gap-2 sm:grid-cols-3';
+    if (count === 2) return 'grid grid-cols-2 gap-2';
+    return 'grid grid-cols-1 gap-2';
+  });
+
+  protected readonly thirdActionColSpanClass = computed(() => {
+    const count =
+      1 + (this.canAccessCashier() ? 1 : 0) + (this.canEditSchedule() ? 1 : 0);
+    return count === 3 ? 'col-span-2 sm:col-span-1' : '';
   });
 
   protected readonly availableTemplates = this.messageTemplates.activeTemplates;
@@ -247,6 +323,20 @@ export class AppointmentDetailDialogComponent {
     return this.state.buildWhatsAppUrl(pat.phone, msg);
   });
 
+  protected copyField(field: 'cedula' | 'phone', value: string | undefined): void {
+    const clean = value?.trim();
+    if (!clean || typeof navigator === 'undefined' || !navigator.clipboard) return;
+    void navigator.clipboard.writeText(clean).then(() => {
+      this.copiedField.set(field);
+      if (this.copyResetTimer) {
+        clearTimeout(this.copyResetTimer);
+      }
+      this.copyResetTimer = setTimeout(() => {
+        this.copiedField.set(null);
+      }, 1500);
+    });
+  }
+
   protected onTemplateSelect(value: string | string[] | null | undefined): void {
     const id = Array.isArray(value) ? value[0] : value;
     if (id) {
@@ -275,12 +365,17 @@ export class AppointmentDetailDialogComponent {
     });
   }
 
+  protected toggleManualStatus(): void {
+    this.manualStatusOpen.update((open) => !open);
+  }
+
   protected onManualStatusSelect(
     value: AppointmentStatus | AppointmentStatus[] | null | undefined,
   ): void {
     const status = Array.isArray(value) ? value[0] : value;
     if (!status) return;
     this.statusError.set(null);
+    this.manualStatusOpen.set(false);
     if (status === 'Cancelada' || status === 'No asistió') {
       this.pendingCriticalAction.set(status);
       return;
@@ -313,6 +408,7 @@ export class AppointmentDetailDialogComponent {
         return;
       }
       this.pendingCriticalAction.set(null);
+      this.manualStatusOpen.set(false);
       this.selectedTemplateId.set(null);
     } finally {
       this.updatingStatus.set(false);

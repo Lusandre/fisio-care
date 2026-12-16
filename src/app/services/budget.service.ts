@@ -7,6 +7,7 @@ import {
   BudgetDocument,
   BudgetItem,
   CreateBudgetDto,
+  resolveBudgetImportantNote,
 } from '../models/budget.models';
 
 const BUDGETS_STORAGE_KEY = 'fisio_budgets_v1';
@@ -239,42 +240,58 @@ export class BudgetService {
 
   buildPlainText(
     doc: Omit<BudgetDocument, 'id' | 'budgetCode' | 'createdAt'>,
+    bcvRate = 0,
   ): string {
     const city = doc.city.trim().toUpperCase() || 'PUERTO LA CRUZ';
     const dateStr = formatSpanishDateLong(doc.issuedDate);
     const docText = doc.patientDocument.trim() || 'S/C';
-    const ageText = doc.patientAge > 0 ? `de ${doc.patientAge} años de edad, ` : '';
+    const ageText = doc.patientAge > 0 ? `${doc.patientAge} años` : '—';
     const diagText = doc.medicalDiagnosis.trim() || 'Evaluación fisioterapéutica';
+    const rate = Math.max(0, Number(bcvRate) || 0);
+    const totalBs = doc.totalUsd * rate;
 
     const lines: string[] = [
-      `${city}, ${dateStr}`,
-      'PRESUPUESTO',
-      `Se trata de paciente ${doc.patientGender} ${doc.patientName.trim()} ${ageText}C.I: ${docText} quien cursa con diagnóstico médico: ${diagText}`,
-      'PLAN DE REHABILITACIÓN FÍSICA:',
+      'FISIOTERAPIA Y REHABILITACIÓN — PRESUPUESTO DE REHABILITACIÓN',
+      `Lcda. Yudleydis José León Quintero | RIF: V-17.406.808-5 | ${doc.therapistCredentials.trim()}`,
+      `Lugar y Fecha: ${city}, ${dateStr}`,
+      `Tasa Ref. BCV: ${rate.toFixed(2)} Bs./USD`,
+      '',
+      '1. DATOS DEL PACIENTE',
+      `Paciente: ${doc.patientName.trim()} | C.I.: ${docText} | Edad: ${ageText} | Validez: ${doc.validityDays} días hábiles`,
+      'Diagnóstico Médico:',
+      diagText,
+      '',
+      '2. PLAN DE REHABILITACIÓN FÍSICA Y COSTOS',
     ];
 
-    doc.items.forEach((item, idx) => {
-      const { label, subtotal } = formatStepText(idx, item);
-      lines.push(`${label} .......... ${subtotal.toFixed(0)}$`);
+    doc.items.forEach((item) => {
+      const qty = Math.max(1, Math.floor(item.quantity));
+      const unit = Math.max(0, Number(item.unitPriceUsd));
+      const subUsd = qty * unit;
+      const subBs = subUsd * rate;
+      lines.push(
+        `• ${qty} x ${item.description.trim()} — P. Unit.: $${unit.toFixed(2)} | Subtotal: $${subUsd.toFixed(2)} (Bs. ${subBs.toFixed(2)})`,
+      );
     });
 
-    lines.push(`TOTAL .......... ${doc.totalUsd.toFixed(0)}$`);
-    lines.push('NOTA: Toda terapia debe ser cancelada antes de realizarse, SIN EXCEPCIÓN.');
-    if (doc.paymentBeneficiary.trim()) {
-      lines.push(`Favor emitir pago a nombre de ${doc.paymentBeneficiary.trim()}`);
-    }
     lines.push(
-      `El pago debe ser realizado por el monto expresado en EFECTIVO o al CAMBIO del día que se realizará la transferencia. Este presupuesto tiene una vigencia por ${doc.validityDays} Días.`,
+      `MONTO TOTAL A CANCELAR: $${doc.totalUsd.toFixed(2)} | Bs. ${totalBs.toFixed(2)}`,
+      '',
+      '3. CONDICIONES DE PAGO Y DATOS BANCARIOS',
+      'Banco: Banesco (Cuenta Corriente) | Cuenta N°: 0134-0062-81-0621047660',
+      'Titular: Yudleydis José León Quintero | C.I. / RIF: V-17.406.808-5',
     );
     if (doc.zelleEmail.trim()) {
-      lines.push(`Cuenta Zelle: ${doc.zelleEmail.trim()}`);
+      lines.push(`Zelle: ${doc.zelleEmail.trim()}`);
     }
-    if (doc.extraNote.trim()) {
-      lines.push(doc.extraNote.trim());
+    lines.push(
+      `Modalidad: Cancelación previa al tratamiento. | Validez: ${doc.validityDays} días hábiles desde su emisión.`,
+    );
+    const importantNote = resolveBudgetImportantNote(doc.extraNote);
+    if (importantNote) {
+      lines.push(`Nota importante: ${importantNote}`);
     }
-    lines.push(doc.therapistName.trim());
-    lines.push(doc.therapistTitle.trim());
-    lines.push(doc.therapistCredentials.trim());
+    lines.push('', `${doc.therapistName.trim()} — ${doc.therapistTitle.trim()} | ${doc.therapistCredentials.trim()}`);
 
     return lines.join('\n');
   }

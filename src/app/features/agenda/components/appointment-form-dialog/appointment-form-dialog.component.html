@@ -435,7 +435,7 @@
           <hlm-select-value placeholder="Tipo de terapia" />
         </hlm-select-trigger>
         <hlm-select-content *hlmSelectPortal>
-          @for (th of therapyTypes; track th) {
+          @for (th of availableTherapyTypes(); track th) {
             <hlm-select-item [value]="th">{{ th }}</hlm-select-item>
           }
         </hlm-select-content>

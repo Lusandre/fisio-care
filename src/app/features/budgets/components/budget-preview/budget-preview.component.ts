@@ -1,11 +1,16 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { BudgetGender, BudgetItem } from '../../../../models/budget.models';
-import { formatSpanishDateLong, formatStepText } from '../../../../services/budget.service';
+import {
+  BudgetGender,
+  BudgetItem,
+  resolveBudgetImportantNote,
+} from '../../../../models/budget.models';
+import { formatSpanishDateLong } from '../../../../services/budget.service';
 
 export interface BudgetPreviewData {
   city: string;
   issuedDate: string;
+  bcvRate: number;
   patientName: string;
   patientDocument: string;
   patientGender: BudgetGender;
@@ -23,6 +28,14 @@ export interface BudgetPreviewData {
   therapistCredentials: string;
 }
 
+export interface BudgetPreviewRow {
+  quantity: number;
+  description: string;
+  unitPriceUsd: number;
+  subtotalUsd: number;
+  subtotalBs: number;
+}
+
 @Component({
   selector: 'app-budget-preview',
   imports: [DecimalPipe],
@@ -36,7 +49,28 @@ export class BudgetPreviewComponent {
     formatSpanishDateLong(this.data().issuedDate),
   );
 
-  readonly formattedSteps = computed(() =>
-    this.data().items.map((item, idx) => formatStepText(idx, item)),
+  readonly tableRows = computed<BudgetPreviewRow[]>(() => {
+    const rate = Math.max(0, Number(this.data().bcvRate) || 0);
+    return this.data().items.map((item) => {
+      const quantity = Math.max(1, Math.floor(item.quantity));
+      const unitPriceUsd = Math.max(0, Number(item.unitPriceUsd));
+      const subtotalUsd = quantity * unitPriceUsd;
+      return {
+        quantity,
+        description: item.description.trim() || 'Sesión de fisioterapia',
+        unitPriceUsd,
+        subtotalUsd,
+        subtotalBs: subtotalUsd * rate,
+      };
+    });
+  });
+
+  readonly totalBs = computed(() => {
+    const rate = Math.max(0, Number(this.data().bcvRate) || 0);
+    return this.data().totalUsd * rate;
+  });
+
+  readonly importantNote = computed(() =>
+    resolveBudgetImportantNote(this.data().extraNote),
   );
 }

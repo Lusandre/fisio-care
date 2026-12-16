@@ -57,14 +57,27 @@ export const DEFAULT_BUDGET_SETTINGS = {
   city: 'PUERTO LA CRUZ',
   validityDays: 5,
   paymentBeneficiary:
-    'Yudleydis León V- 17.406.808, Cuenta corriente 0134-0062-81-0621047660 BANESCO, fisioterapiaceltaleon@gmail.com.',
-  zelleEmail: 'Fisioterapiaceltaleon@gmail.com',
+    'Yudleydis José León Quintero · C.I./RIF: V-17.406.808-5 · Banco: Banesco (Cuenta Corriente) 0134-0062-81-0621047660',
+  zelleEmail: 'fisioterapiaceltaleon@gmail.com',
   extraNote:
-    'NOTA: LAS ONDAS DE CHOQUE Y LA RADIOFRECUENCIA SELECTIVA ES UN MONTO APARTE DE LA TERAPIA CONVENCIONAL.',
-  therapistName: 'Lcda. Ft. Yudleydis León',
-  therapistTitle: 'FISIOTERAPEUTA',
-  therapistCredentials: 'MPPS: 2446 EVCF: 2661',
+    'Los montos en bolívares están calculados a la tasa oficial del Banco Central de Venezuela (BCV) indicada en el encabezado. En caso de realizar el pago en una fecha posterior (dentro del lapso de validez), el monto en bolívares deberá ajustarse a la tasa oficial BCV vigente el día en que se haga efectiva la transferencia.',
+  therapistName: 'Lcda. Yudleydis J. León Q.',
+  therapistTitle: 'Fisioterapeuta',
+  therapistCredentials: 'MPPS: 2446 | FVCF: 2661',
 } as const;
+
+export function resolveBudgetImportantNote(extraNote: string): string {
+  const clean = (extraNote ?? '').trim();
+  if (!clean) return DEFAULT_BUDGET_SETTINGS.extraNote;
+  const upper = clean.toUpperCase();
+  if (
+    upper.includes('ONDAS DE CHOQUE') &&
+    upper.includes('RADIOFRECUENCIA SELECTIVA')
+  ) {
+    return DEFAULT_BUDGET_SETTINGS.extraNote;
+  }
+  return clean;
+}
 
 export const BUDGET_ITEM_PRESETS: readonly {
   label: string;

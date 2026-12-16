@@ -122,14 +122,14 @@ const NAV_ITEMS: NavItem[] = [
     section: 'gestion',
     allowedRoles: ['admin', 'recepcion'],
   },
-  {
-    label: 'Centro de Ayuda',
-    route: '/ayuda',
-    description: 'Manual y guías de uso',
-    icon: 'lucideHelpCircle',
-    section: 'gestion',
-    allowedRoles: ['admin', 'recepcion', 'fisioterapeuta', 'pasante'],
-  },
+  // {
+  //   label: 'Centro de Ayuda',
+  //   route: '/ayuda',
+  //   description: 'Manual y guías de uso',
+  //   icon: 'lucideHelpCircle',
+  //   section: 'gestion',
+  //   allowedRoles: ['admin', 'recepcion', 'fisioterapeuta', 'pasante'],
+  // },
 ];
 
 @Component({

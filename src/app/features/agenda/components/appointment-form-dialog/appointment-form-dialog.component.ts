@@ -63,12 +63,17 @@ const APPOINTMENT_TYPES: readonly { value: AppointmentType; label: string }[] = 
   { value: 'Sesión de terapia', label: 'Sesión de fisioterapia' },
 ];
 
-const THERAPY_TYPES: readonly TherapyType[] = [
-  'Traumatológica',
-  'Deportiva',
-  'Neurológica',
-  'Electroterapia',
-  'Terapia Manual',
+const FIRST_EVALUATION_THERAPY_TYPES: readonly TherapyType[] = [
+  'Fisioterapia',
+  'Fisiatría',
+];
+
+const SESSION_THERAPY_TYPES: readonly TherapyType[] = [
+  'Fisioterapia',
+  'Láser',
+  'Ondas de choque',
+  'Tecarterapia',
+  'Descarga muscular',
 ];
 
 function normalizeSearch(value: string): string {
@@ -119,7 +124,6 @@ export class AppointmentFormDialogComponent {
   protected readonly timeSlots = TIME_SLOTS_30MIN;
   protected readonly durationOptions = DURATION_OPTIONS;
   protected readonly appointmentTypes = APPOINTMENT_TYPES;
-  protected readonly therapyTypes = THERAPY_TYPES;
 
   protected readonly isEditMode = this.ctx.mode === 'edit' && Boolean(this.ctx.appointment);
   protected readonly quickPatientMode = signal(false);
@@ -164,8 +168,13 @@ export class AppointmentFormDialogComponent {
     this.ctx.appointment?.type ??
       this.resolveDefaultAppointmentType(this.selectedPatientId(), false),
   );
+  protected readonly availableTherapyTypes = computed<readonly TherapyType[]>(() =>
+    this.appointmentType() === 'Primera valoración'
+      ? FIRST_EVALUATION_THERAPY_TYPES
+      : SESSION_THERAPY_TYPES,
+  );
   protected readonly therapyType = signal<TherapyType>(
-    this.ctx.appointment?.therapyType ?? 'Traumatológica',
+    this.ctx.appointment?.therapyType ?? 'Fisioterapia',
   );
   protected readonly notes = signal(this.ctx.appointment?.notes ?? '');
   protected readonly formError = signal<string | null>(null);
@@ -295,7 +304,7 @@ export class AppointmentFormDialogComponent {
     this.quickPatientMode.set(true);
     this.formError.set(null);
     if (!this.isEditMode) {
-      this.appointmentType.set('Primera valoración');
+      this.setAppointmentTypeWithDefaultTherapy('Primera valoración');
     }
   }
 
@@ -303,7 +312,7 @@ export class AppointmentFormDialogComponent {
     this.quickPatientMode.set(false);
     this.formError.set(null);
     if (!this.isEditMode) {
-      this.appointmentType.set(
+      this.setAppointmentTypeWithDefaultTherapy(
         this.resolveDefaultAppointmentType(this.selectedPatientId(), false),
       );
     }
@@ -315,7 +324,9 @@ export class AppointmentFormDialogComponent {
     this.patientSearchQuery.set('');
     this.formError.set(null);
     if (!this.isEditMode) {
-      this.appointmentType.set(this.resolveDefaultAppointmentType(patient.id, false));
+      this.setAppointmentTypeWithDefaultTherapy(
+        this.resolveDefaultAppointmentType(patient.id, false),
+      );
     }
   }
 
@@ -367,7 +378,20 @@ export class AppointmentFormDialogComponent {
     value: AppointmentType | AppointmentType[] | null | undefined,
   ): void {
     const resolved = Array.isArray(value) ? value[0] : value;
-    if (resolved) this.appointmentType.set(resolved);
+    if (resolved) {
+      this.setAppointmentTypeWithDefaultTherapy(resolved);
+    }
+  }
+
+  private setAppointmentTypeWithDefaultTherapy(type: AppointmentType): void {
+    this.appointmentType.set(type);
+    const allowed =
+      type === 'Primera valoración'
+        ? FIRST_EVALUATION_THERAPY_TYPES
+        : SESSION_THERAPY_TYPES;
+    if (!allowed.includes(this.therapyType())) {
+      this.therapyType.set(allowed[0]);
+    }
   }
 
   protected onTherapyTypeChange(value: TherapyType | TherapyType[] | null | undefined): void {

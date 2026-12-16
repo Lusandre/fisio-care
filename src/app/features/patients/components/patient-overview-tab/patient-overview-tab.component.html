@@ -64,129 +64,154 @@
     </div>
   </div>
 
-  <!-- Auditoría rápida de tratamiento -->
+  <!-- Estado de cuenta: solo conceptos cobrables (Sesiones + Tratamientos +Plus) -->
   <section hlmCard class="py-4 shadow-none">
     <div hlmCardContent class="flex flex-col gap-4 px-4 sm:px-5">
       <div class="border-border flex flex-wrap items-center justify-between gap-2 border-b pb-3">
         <div class="flex flex-col gap-0.5">
           <h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-            Auditoría Rápida de Tratamiento
+            Saldos de Sesiones y Tratamientos +Plus
           </h3>
           @if (treatmentStartDateFormatted(); as startDate) {
             <p class="text-muted-foreground text-xs">
-              Primera sesión registrada:
-              <span class="text-foreground font-medium">{{ startDate }}</span>
+              Inicio: <span class="text-foreground font-medium">{{ startDate }}</span>
+              @if (treatmentWeeks() > 0) {
+                <span>
+                  · {{ treatmentWeeks() }} {{ treatmentWeeks() === 1 ? 'semana' : 'semanas' }} en tratamiento
+                </span>
+              }
             </p>
           }
         </div>
-        @if (totalPlusTreatments() > 0) {
-          <span
-            hlmBadge
-            variant="outline"
-            class="border-amber-200 bg-amber-50 text-amber-800"
-          >
-            {{ totalPlusTreatments() }} Plus aplicados
+
+        @if (hasAnyDebt()) {
+          <span hlmBadge variant="outline" class="border-amber-200 bg-amber-50 text-amber-800">
+            Con saldo pendiente
           </span>
+        } @else if (hasAnyCredit()) {
+          <span hlmBadge variant="outline" class="border-emerald-200 bg-emerald-50 text-emerald-800">
+            Con saldo a favor
+          </span>
+        } @else {
+          <span hlmBadge variant="secondary">Al día</span>
         }
       </div>
 
-      <!-- Métricas principales -->
-      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <div class="bg-muted/40 rounded-xl px-3.5 py-2.5">
-          <p class="text-muted-foreground text-[11px] font-medium">Sesiones realizadas</p>
-          <p class="text-foreground mt-0.5 text-lg font-bold">
-            {{ totalSessionsCompleted() }}
-          </p>
-        </div>
-
-        <div class="bg-muted/40 rounded-xl px-3.5 py-2.5">
-          <p class="text-muted-foreground text-[11px] font-medium">Semanas de tratamiento</p>
-          <p class="text-primary mt-0.5 text-lg font-bold">
-            @if (treatmentWeeks() === 0) {
-              0
-            } @else if (treatmentWeeks() === 1) {
-              1 semana
-            } @else {
-              {{ treatmentWeeks() }} semanas
-            }
-          </p>
-        </div>
-
-        <div class="bg-muted/40 col-span-2 rounded-xl px-3.5 py-2.5 sm:col-span-1">
-          @let bal = balance();
-          <p class="text-muted-foreground text-[11px] font-medium">Saldo de sesiones</p>
-          @if (bal.sessionsBalance > 0) {
-            <p class="mt-0.5 text-sm font-bold text-emerald-700">
-              +{{ bal.sessionsBalance }} a favor
-            </p>
-          } @else if (bal.sessionsBalance < 0) {
-            <p class="mt-0.5 text-sm font-bold text-amber-700">
-              {{ -bal.sessionsBalance }} pendiente(s)
-            </p>
-          } @else {
-            <p class="text-foreground mt-0.5 text-sm font-semibold">Al día</p>
-          }
-        </div>
-      </div>
-
-      <!-- Saldo a favor / pendiente de tratamientos +Plus -->
-      @if (balance().extras.length > 0) {
-        <div class="border-border bg-muted/30 flex flex-wrap items-center gap-1.5 rounded-xl border px-3 py-2 text-xs">
-          <span class="text-muted-foreground font-semibold">Saldo +Plus:</span>
-          @for (ex of balance().extras; track ex.key) {
-            @if (ex.balance > 0) {
-              <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-800">
-                {{ ex.label }}: +{{ ex.balance }} a favor
-              </span>
-            } @else if (ex.balance < 0) {
-              <span class="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 font-semibold text-amber-800">
-                {{ ex.label }}: {{ -ex.balance }} pend.
-              </span>
-            } @else {
-              <span class="border-border bg-card text-muted-foreground rounded-full border px-2 py-0.5 font-medium">
-                {{ ex.label }}: al día ({{ ex.paid }})
-              </span>
-            }
-          }
-        </div>
-      }
-
-      <!-- Desglose por equipo / técnica -->
-      <div class="flex flex-col gap-2">
-        <p class="text-foreground text-xs font-semibold">
-          Sesiones por equipo o técnica aplicada
-        </p>
-
-        @if (appliedTherapiesAudit().length > 0) {
-          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            @for (item of appliedTherapiesAudit(); track item.name + item.hasAdditionalCharge) {
-              <div
-                class="flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
-                [class.border-amber-200]="item.hasAdditionalCharge"
-                [class.bg-amber-50/50]="item.hasAdditionalCharge"
-                [class.border-border]="!item.hasAdditionalCharge"
-                [class.bg-muted/30]="!item.hasAdditionalCharge"
-              >
-                <div class="flex min-w-0 items-center gap-1.5">
-                  <span class="text-foreground truncate font-medium">{{ item.name }}</span>
-                  @if (item.hasAdditionalCharge) {
-                    <span class="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                      +Plus
+      <!-- Escritorio: tabla clara Pagadas vs Aplicadas vs Saldo -->
+      <div hlmTableContainer class="border-border hidden rounded-xl border sm:block">
+        <table hlmTable>
+          <thead hlmTHead>
+            <tr hlmTr>
+              <th hlmTh>Concepto cobrable</th>
+              <th hlmTh class="text-center">Pagadas</th>
+              <th hlmTh class="text-center">Aplicadas</th>
+              <th hlmTh class="text-right">Saldo</th>
+            </tr>
+          </thead>
+          <tbody hlmTBody>
+            @for (row of billableRows(); track row.key) {
+              <tr hlmTr>
+                <td hlmTd class="text-xs font-medium text-foreground">
+                  <div class="flex items-center gap-1.5">
+                    <span>{{ row.label }}</span>
+                    @if (row.isPlus) {
+                      <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                        +Plus
+                      </span>
+                    }
+                  </div>
+                </td>
+                <td hlmTd class="text-center text-xs font-semibold text-foreground tabular-nums">
+                  {{ row.paid }}
+                </td>
+                <td hlmTd class="text-center text-xs font-semibold text-foreground tabular-nums">
+                  {{ row.used }}
+                </td>
+                <td hlmTd class="text-right">
+                  @if (row.balance > 0) {
+                    <span
+                      hlmBadge
+                      variant="outline"
+                      class="border-emerald-200 bg-emerald-50 text-[11px] font-semibold text-emerald-800 tabular-nums"
+                    >
+                      A favor: +{{ row.balance }}
+                    </span>
+                  } @else if (row.balance < 0) {
+                    <span
+                      hlmBadge
+                      variant="outline"
+                      class="border-amber-200 bg-amber-50 text-[11px] font-semibold text-amber-800 tabular-nums"
+                    >
+                      Debe {{ -row.balance }}
+                    </span>
+                  } @else {
+                    <span hlmBadge variant="secondary" class="text-[11px]">
+                      Al día
                     </span>
                   }
-                </div>
-                <span class="bg-card text-foreground shrink-0 rounded-md px-2 py-0.5 font-bold shadow-2xs">
-                  {{ item.count }} {{ item.count === 1 ? 'sesión' : 'sesiones' }}
-                </span>
-              </div>
+                </td>
+              </tr>
             }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Móvil: tarjetas compactas por concepto cobrable -->
+      <div class="flex flex-col gap-2.5 sm:hidden">
+        @for (row of billableRows(); track row.key) {
+          <div class="border-border bg-muted/25 flex flex-col gap-2 rounded-xl border p-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex min-w-0 items-center gap-1.5">
+                <span class="text-foreground truncate text-xs font-semibold">{{ row.label }}</span>
+                @if (row.isPlus) {
+                  <span class="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                    +Plus
+                  </span>
+                }
+              </div>
+
+              @if (row.balance > 0) {
+                <span
+                  hlmBadge
+                  variant="outline"
+                  class="shrink-0 border-emerald-200 bg-emerald-50 text-[11px] font-semibold text-emerald-800 tabular-nums"
+                >
+                  A favor: +{{ row.balance }}
+                </span>
+              } @else if (row.balance < 0) {
+                <span
+                  hlmBadge
+                  variant="outline"
+                  class="shrink-0 border-amber-200 bg-amber-50 text-[11px] font-semibold text-amber-800 tabular-nums"
+                >
+                  Debe {{ -row.balance }}
+                </span>
+              } @else {
+                <span hlmBadge variant="secondary" class="shrink-0 text-[11px]">
+                  Al día
+                </span>
+              }
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="bg-card border-border flex items-center justify-between rounded-lg border px-2.5 py-1.5">
+                <span class="text-muted-foreground">Pagadas</span>
+                <span class="text-foreground font-bold tabular-nums">{{ row.paid }}</span>
+              </div>
+              <div class="bg-card border-border flex items-center justify-between rounded-lg border px-2.5 py-1.5">
+                <span class="text-muted-foreground">Aplicadas</span>
+                <span class="text-foreground font-bold tabular-nums">{{ row.used }}</span>
+              </div>
+            </div>
           </div>
-        } @else {
-          <p class="text-muted-foreground text-xs">
-            Aún no hay equipos ni técnicas registradas en las evoluciones de este paciente.
-          </p>
         }
       </div>
+
+      @if (balance().extras.length === 0) {
+        <p class="text-muted-foreground text-xs">
+          Sin tratamientos adicionales (+Plus) pagados o aplicados. Los equipos y técnicas estándar aplicados en cada sesión están en el tab <strong>Historial de Evolución</strong>.
+        </p>
+      }
     </div>
   </section>
 </div>

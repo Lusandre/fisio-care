@@ -38,9 +38,15 @@ export class App {
     () => !this.auth.loading() && this.settledUrl() !== null,
   );
 
+  protected readonly showLoginLoadingSkeleton = computed(
+    () => !this.isShellReady() && this.isInitialLoginRoute,
+  );
+
   protected readonly showAppShell = computed(() => {
     const url = this.settledUrl();
-    if (!this.isShellReady() || !url) return false;
+    if (!this.isShellReady() || !url) {
+      return !this.isInitialLoginRoute;
+    }
     return !url.startsWith('/login');
   });
 }

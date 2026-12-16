@@ -12,6 +12,12 @@ export type AppointmentType =
   | 'Reevaluación';
 
 export type TherapyType =
+  | 'Fisioterapia'
+  | 'Fisiatría'
+  | 'Láser'
+  | 'Ondas de choque'
+  | 'Tecarterapia'
+  | 'Descarga muscular'
   | 'Traumatológica'
   | 'Deportiva'
   | 'Neurológica'

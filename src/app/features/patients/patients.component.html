@@ -231,11 +231,8 @@
                 <app-patient-overview-tab
                   [patient]="patient"
                   [balance]="selectedPatientBalance()"
-                  [totalSessionsCompleted]="totalSessionsCompleted()"
                   [treatmentStartDateFormatted]="treatmentStartDateFormatted()"
                   [treatmentWeeks]="treatmentWeeks()"
-                  [totalPlusTreatments]="totalPlusTreatments()"
-                  [appliedTherapiesAudit]="appliedTherapiesAudit()"
                 />
               }
               @case ('historias') {

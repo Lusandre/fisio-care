@@ -58,7 +58,40 @@
 
   <!-- Navigation (agrupada por secciones y filtrada por rol) -->
   <nav class="flex-1 space-y-4 overflow-y-auto p-3" [class.lg:px-2]="collapsed()" aria-label="Menú principal">
-    @for (section of visibleSections(); track section.id) {
+    @if (auth.loading() && visibleSections().length === 0) {
+      <div class="flex flex-col gap-5" aria-hidden="true">
+        <div class="flex flex-col gap-1.5">
+          @if (!collapsed()) {
+            <div class="bg-muted motion-safe:animate-pulse mx-3 mb-1 h-2.5 w-16 rounded"></div>
+          }
+          @for (item of [1, 2, 3]; track item) {
+            <div class="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2" [class.lg:justify-center]="collapsed()" [class.lg:px-2]="collapsed()">
+              <div class="bg-muted motion-safe:animate-pulse size-5 shrink-0 rounded-md"></div>
+              <div class="flex flex-1 flex-col gap-1" [class.lg:hidden]="collapsed()">
+                <div class="bg-muted motion-safe:animate-pulse h-3.5 w-28 rounded"></div>
+                <div class="bg-muted motion-safe:animate-pulse h-2.5 w-20 rounded"></div>
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          @if (!collapsed()) {
+            <div class="bg-muted motion-safe:animate-pulse mx-3 mb-1 h-2.5 w-16 rounded"></div>
+          }
+          @for (item of [1, 2, 3]; track item) {
+            <div class="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2" [class.lg:justify-center]="collapsed()" [class.lg:px-2]="collapsed()">
+              <div class="bg-muted motion-safe:animate-pulse size-5 shrink-0 rounded-md"></div>
+              <div class="flex flex-1 flex-col gap-1" [class.lg:hidden]="collapsed()">
+                <div class="bg-muted motion-safe:animate-pulse h-3.5 w-24 rounded"></div>
+                <div class="bg-muted motion-safe:animate-pulse h-2.5 w-16 rounded"></div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    } @else {
+      @for (section of visibleSections(); track section.id) {
       <div class="space-y-1">
         <p
           class="px-3 pb-1 text-[11px] font-semibold tracking-wider text-slate-400 uppercase"
@@ -148,6 +181,7 @@
           </a>
         }
       </div>
+      }
     }
   </nav>
 

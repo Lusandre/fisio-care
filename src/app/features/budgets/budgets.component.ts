@@ -93,6 +93,7 @@ export class BudgetsComponent implements OnInit {
     return {
       city: d.city,
       issuedDate: d.issuedDate,
+      bcvRate: this.clinicState.bcvRate(),
       patientName: d.patientName,
       patientDocument: d.patientDocument,
       patientGender: d.patientGender,
@@ -224,7 +225,10 @@ export class BudgetsComponent implements OnInit {
 
   async onCopyText(doc?: BudgetDocument): Promise<void> {
     const source = doc ?? this.draft();
-    const text = this.budgetService.buildPlainText(source);
+    const text = this.budgetService.buildPlainText(
+      source,
+      this.clinicState.bcvRate(),
+    );
     try {
       await navigator.clipboard.writeText(text);
       if (doc) {

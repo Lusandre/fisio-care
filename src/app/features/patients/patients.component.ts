@@ -51,10 +51,7 @@ import {
   PatientListItem,
   PatientQuickFilter,
 } from './components/patient-list/patient-list.component';
-import {
-  AppliedTherapyAuditItem,
-  PatientOverviewTabComponent,
-} from './components/patient-overview-tab/patient-overview-tab.component';
+import { PatientOverviewTabComponent } from './components/patient-overview-tab/patient-overview-tab.component';
 
 type PatientTab = 'datos' | 'historias' | 'evolucion';
 type ViewMode = 'detail' | 'create' | 'edit';
@@ -241,37 +238,6 @@ export class PatientsComponent {
     const diffDays = Math.max(0, Math.floor((todayMs - startMs) / 86400000));
     return Math.max(1, Math.ceil((diffDays + 1) / 7));
   });
-
-  protected readonly appliedTherapiesAudit = computed<AppliedTherapyAuditItem[]>(() => {
-    const map = new Map<string, AppliedTherapyAuditItem>();
-    for (const ev of this.patientEvolutions()) {
-      for (const therapy of ev.appliedTherapies ?? []) {
-        const key = `${therapy.name}__${therapy.hasAdditionalCharge ? '1' : '0'}`;
-        const existing = map.get(key);
-        if (existing) {
-          existing.count++;
-        } else {
-          map.set(key, {
-            name: therapy.name,
-            count: 1,
-            hasAdditionalCharge: Boolean(therapy.hasAdditionalCharge),
-          });
-        }
-      }
-    }
-    return Array.from(map.values()).sort((a, b) => {
-      if (a.hasAdditionalCharge !== b.hasAdditionalCharge) {
-        return a.hasAdditionalCharge ? -1 : 1;
-      }
-      return b.count - a.count || a.name.localeCompare(b.name);
-    });
-  });
-
-  protected readonly totalPlusTreatments = computed(() =>
-    this.appliedTherapiesAudit()
-      .filter((item) => item.hasAdditionalCharge)
-      .reduce((sum, item) => sum + item.count, 0),
-  );
 
   private hasPendingBalance(patientId: string): boolean {
     const bal = this.state.getPatientBalance(patientId);

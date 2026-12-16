@@ -179,6 +179,11 @@
   border-bottom-color: transparent;
 }
 
+@page {
+  size: A4 portrait;
+  margin: 14mm 15mm;
+}
+
 @media print {
   .print-hidden {
     display: none !important;
@@ -186,5 +191,7 @@
 
   body {
     background: #ffffff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
