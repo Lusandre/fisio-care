@@ -26,3 +26,9 @@
 - **Tasa BCV:** todos los cobros congelan los USD, la tasa BCV y el equivalente en Bolívares al momento del registro.
 
 ![Caja Multimoneda Desktop](./assets/05-caja-desktop.png)
+
+
+## Configuración de Sesiones y Precios (`/configuracion/sesiones`)
+- Desde **Configuración > Sesiones y Precios**, Administración y Recepción pueden consultar y actualizar la tarifa base en USD de la **Sesión de Fisioterapia** y de los tratamientos adicionales (**Ondas de Choque**, **Tecarterapia**, **Láser de Alta Potencia**, **Punción Seca**).
+- Cada tarjeta muestra en tiempo real su equivalente en Bolívares según la **Tasa BCV** vigente y permite actualizar el precio directamente o editar los detalles del servicio.
+- También es posible crear nuevas sesiones o servicios personalizados mediante el botón **Nueva sesión / servicio**, así como activar o desactivar tarifas sin perder su historial. Los valores configurados se aplican por defecto en **Caja Multimoneda** y **Presupuestos**.

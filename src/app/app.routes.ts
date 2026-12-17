@@ -107,6 +107,15 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'sesiones',
+        title: 'Sesiones y Precios | Configuración | FisioCare',
+        canActivate: [roleGuard(['admin', 'recepcion'])],
+        loadComponent: () =>
+          import('./features/settings/components/service-prices-settings/service-prices-settings.component').then(
+            (m) => m.ServicePricesSettingsComponent,
+          ),
+      },
+      {
         path: 'catalogos',
         title: 'Catálogos Clínicos | Configuración | FisioCare',
         canActivate: [roleGuard(['admin'])],

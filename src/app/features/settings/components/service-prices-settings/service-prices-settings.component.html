@@ -1,0 +1,303 @@
+<div class="flex flex-col gap-5">
+  <!-- Encabezado de subsección + acción crear -->
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex flex-col gap-0.5">
+      <h2 class="text-foreground text-lg font-semibold tracking-tight">
+        Sesiones y Precios
+      </h2>
+      <p class="text-muted-foreground text-sm">
+        Define y actualiza el valor base en USD de cada sesión y tratamiento adicional. Estos precios se aplican por defecto en Caja y Presupuestos.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <span
+        hlmBadge
+        variant="outline"
+        class="min-h-11 gap-1.5 px-3 text-xs font-medium sm:min-h-9"
+      >
+        <ng-icon name="lucideDollarSign" size="14" aria-hidden="true" />
+        Tasa BCV: Bs {{ bcvRate() | number: '1.2-2' }}
+      </span>
+
+      <button
+        hlmBtn
+        type="button"
+        size="sm"
+        class="min-h-11 shrink-0 gap-1.5 sm:min-h-9"
+        (click)="openCreateDialog()"
+      >
+        <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
+        Nueva sesión / servicio
+      </button>
+    </div>
+  </div>
+
+  <!-- Filtros por categoría -->
+  <div
+    role="tablist"
+    aria-label="Filtrar sesiones y servicios por categoría"
+    class="flex flex-wrap items-center gap-2"
+  >
+    <button
+      hlmBtn
+      type="button"
+      role="tab"
+      [attr.aria-selected]="categoryFilter() === 'all'"
+      [variant]="categoryFilter() === 'all' ? 'default' : 'outline'"
+      size="sm"
+      class="min-h-11 gap-2 sm:min-h-9"
+      (click)="setFilter('all')"
+    >
+      <span>Todos</span>
+      <span
+        hlmBadge
+        [variant]="categoryFilter() === 'all' ? 'secondary' : 'outline'"
+        class="px-1.5 py-0 text-[10px]"
+      >
+        {{ servicePriceService.services().length }}
+      </span>
+    </button>
+
+    <button
+      hlmBtn
+      type="button"
+      role="tab"
+      [attr.aria-selected]="categoryFilter() === 'sesion'"
+      [variant]="categoryFilter() === 'sesion' ? 'default' : 'outline'"
+      size="sm"
+      class="min-h-11 gap-2 sm:min-h-9"
+      (click)="setFilter('sesion')"
+    >
+      <ng-icon name="lucideDollarSign" size="15" aria-hidden="true" />
+      <span>Sesiones</span>
+      <span
+        hlmBadge
+        [variant]="categoryFilter() === 'sesion' ? 'secondary' : 'outline'"
+        class="px-1.5 py-0 text-[10px]"
+      >
+        {{ servicePriceService.sessionServices().length }}
+      </span>
+    </button>
+
+    <button
+      hlmBtn
+      type="button"
+      role="tab"
+      [attr.aria-selected]="categoryFilter() === 'adicional'"
+      [variant]="categoryFilter() === 'adicional' ? 'default' : 'outline'"
+      size="sm"
+      class="min-h-11 gap-2 sm:min-h-9"
+      (click)="setFilter('adicional')"
+    >
+      <ng-icon name="lucideSparkles" size="15" aria-hidden="true" />
+      <span>Adicionales / Alta Tecnología</span>
+      <span
+        hlmBadge
+        [variant]="categoryFilter() === 'adicional' ? 'secondary' : 'outline'"
+        class="px-1.5 py-0 text-[10px]"
+      >
+        {{ servicePriceService.extraServices().length }}
+      </span>
+    </button>
+  </div>
+
+  <!-- Alertas de estado -->
+  @if (feedbackMessage(); as msg) {
+    <div
+      role="status"
+      class="border-primary/30 bg-primary/10 text-primary flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-sm font-medium"
+    >
+      <ng-icon name="lucideCheckCircle2" size="18" class="shrink-0" aria-hidden="true" />
+      <span>{{ msg }}</span>
+    </div>
+  }
+
+  @if (servicePriceService.errorMessage(); as err) {
+    <div
+      role="alert"
+      class="border-destructive/30 bg-destructive/10 text-destructive flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-sm font-medium"
+    >
+      <ng-icon name="lucideAlertCircle" size="18" class="shrink-0" aria-hidden="true" />
+      <span>{{ err }}</span>
+    </div>
+  }
+
+  @if (servicePriceService.usingLocalFallback()) {
+    <p class="text-muted-foreground text-xs">
+      Mostrando tarifas en caché local. Los cambios se sincronizarán al restablecer la conexión con el servidor.
+    </p>
+  }
+
+  <!-- Lista de sesiones y precios -->
+  @if (servicePriceService.loading() && servicePriceService.services().length === 0) {
+    <div class="text-muted-foreground flex items-center gap-2 py-8 text-sm">
+      <hlm-spinner />
+      Cargando tarifas de sesiones...
+    </div>
+  } @else {
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      @for (svc of filteredServices(); track svc.id) {
+        <section hlmCard class="flex flex-col justify-between gap-4 p-4 sm:p-5">
+          <div class="flex flex-col gap-3">
+            <!-- Cabecera de tarjeta -->
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex min-w-0 flex-col gap-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="text-foreground text-base font-semibold leading-snug">
+                    {{ svc.name }}
+                  </h3>
+                  <span
+                    hlmBadge
+                    [variant]="svc.category === 'sesion' ? 'default' : 'secondary'"
+                    class="text-[11px]"
+                  >
+                    {{ svc.category === 'sesion' ? 'Sesión' : 'Adicional' }}
+                  </span>
+                  @if (svc.isSystem) {
+                    <span hlmBadge variant="outline" class="text-[11px]">Base</span>
+                  }
+                </div>
+
+                @if (svc.description) {
+                  <p class="text-muted-foreground text-xs leading-relaxed">
+                    {{ svc.description }}
+                  </p>
+                }
+              </div>
+
+              <div class="flex shrink-0 items-center gap-2">
+                <hlm-switch
+                  [checked]="svc.isActive"
+                  [disabled]="servicePriceService.savingId() === svc.id"
+                  (checkedChange)="toggleActive(svc, $event)"
+                  [attr.aria-label]="'Activar o desactivar ' + svc.name"
+                />
+              </div>
+            </div>
+
+            <!-- Editor rápido de precio -->
+            <div class="border-border bg-muted/30 flex flex-col gap-3 rounded-lg border p-3">
+              <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                <div hlmField class="flex-1">
+                  <label hlmFieldLabel [for]="'price-' + svc.id" class="text-xs">
+                    Valor unitario (USD)
+                  </label>
+                  <div class="flex items-center gap-2">
+                    <span class="text-muted-foreground text-sm font-semibold">$</span>
+                    <input
+                      hlmInput
+                      [id]="'price-' + svc.id"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      [value]="getDraftPriceString(svc)"
+                      (input)="onPriceInput(svc, $any($event.target).value)"
+                      class="min-h-11 w-full max-w-36 font-semibold sm:min-h-9"
+                    />
+                  </div>
+                  @if (priceErrors()[svc.id]; as pErr) {
+                    <hlm-field-error>{{ pErr }}</hlm-field-error>
+                  }
+                </div>
+
+                <div class="flex flex-col items-start gap-0.5 sm:items-end">
+                  <span class="text-muted-foreground text-[11px]">Equivalente en Bs</span>
+                  <span class="text-foreground text-sm font-semibold tabular-nums">
+                    Bs {{ getDraftPriceNumber(svc) * bcvRate() | number: '1.2-2' }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <button
+                    hlmBtn
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    class="min-h-11 gap-1.5 sm:min-h-9"
+                    [disabled]="servicePriceService.savingId() === svc.id"
+                    (click)="openEditDialog(svc)"
+                  >
+                    <ng-icon name="lucidePencil" size="14" aria-hidden="true" />
+                    Editar detalles
+                  </button>
+
+                  @if (!svc.isSystem) {
+                    @if (confirmDeleteId() === svc.id) {
+                      <div class="flex items-center gap-1.5">
+                        <button
+                          hlmBtn
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          class="min-h-11 sm:min-h-9"
+                          [disabled]="servicePriceService.savingId() === svc.id"
+                          (click)="confirmDelete(svc)"
+                        >
+                          @if (servicePriceService.savingId() === svc.id) {
+                            <hlm-spinner />
+                            Eliminando...
+                          } @else {
+                            Confirmar
+                          }
+                        </button>
+                        <button
+                          hlmBtn
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          class="min-h-11 sm:min-h-9"
+                          [disabled]="servicePriceService.savingId() === svc.id"
+                          (click)="cancelDelete()"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    } @else {
+                      <button
+                        hlmBtn
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        class="text-destructive hover:text-destructive min-h-11 gap-1.5 sm:min-h-9"
+                        [disabled]="servicePriceService.savingId() === svc.id"
+                        (click)="requestDelete(svc.id)"
+                      >
+                        <ng-icon name="lucideTrash2" size="14" aria-hidden="true" />
+                        Eliminar
+                      </button>
+                    }
+                  }
+                </div>
+
+                <button
+                  hlmBtn
+                  type="button"
+                  size="sm"
+                  class="min-h-11 gap-1.5 sm:min-h-9"
+                  [variant]="isPriceDirty(svc) ? 'default' : 'secondary'"
+                  [disabled]="servicePriceService.savingId() === svc.id"
+                  (click)="saveInlinePrice(svc)"
+                >
+                  @if (servicePriceService.savingId() === svc.id) {
+                    <hlm-spinner />
+                    Guardando...
+                  } @else {
+                    <ng-icon name="lucideSave" size="14" aria-hidden="true" />
+                    Actualizar precio
+                  }
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      } @empty {
+        <div class="border-border bg-card text-muted-foreground col-span-full rounded-xl border p-8 text-center text-sm">
+          No hay sesiones o servicios registrados en esta categoría.
+        </div>
+      }
+    </div>
+  }
+</div>

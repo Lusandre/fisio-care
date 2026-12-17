@@ -225,7 +225,7 @@
       </div>
 
       <div class="flex flex-wrap gap-1.5">
-        @for (preset of extraPresets; track preset.label) {
+        @for (preset of extraPresets(); track preset.label) {
           <button
             hlmBtn
             type="button"

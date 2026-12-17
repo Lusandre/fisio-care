@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideListChecks, lucideMessageSquareText, lucideSettings } from '@ng-icons/lucide';
+import { lucideDollarSign, lucideListChecks, lucideMessageSquareText, lucideSettings } from '@ng-icons/lucide';
 import { AuthService, StaffRole } from '../../core/auth/auth.service';
 
 interface SettingsTabItem {
   label: string;
   description: string;
   route: string;
-  icon: 'lucideMessageSquareText' | 'lucideListChecks';
+  icon: 'lucideMessageSquareText' | 'lucideListChecks' | 'lucideDollarSign';
   allowedRoles: readonly StaffRole[];
 }
 
@@ -18,6 +18,13 @@ const SETTINGS_TABS: readonly SettingsTabItem[] = [
     description: 'Confirmaciones y respuestas rápidas',
     route: '/configuracion/mensajes',
     icon: 'lucideMessageSquareText',
+    allowedRoles: ['admin', 'recepcion'],
+  },
+  {
+    label: 'Sesiones y Precios',
+    description: 'Tarifas en USD y servicios',
+    route: '/configuracion/sesiones',
+    icon: 'lucideDollarSign',
     allowedRoles: ['admin', 'recepcion'],
   },
   {
@@ -36,6 +43,7 @@ const SETTINGS_TABS: readonly SettingsTabItem[] = [
     provideIcons({
       lucideSettings,
       lucideMessageSquareText,
+      lucideDollarSign,
       lucideListChecks,
     }),
   ],

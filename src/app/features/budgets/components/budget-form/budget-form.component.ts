@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
   output,
   signal,
@@ -29,12 +30,12 @@ import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { HlmTextarea } from '@spartan-ng/helm/textarea';
 import {
-  BUDGET_ITEM_PRESETS,
   BudgetGender,
   BudgetItem,
   CreateBudgetDto,
 } from '../../../../models/budget.models';
 import { Patient } from '../../../../models/clinic.models';
+import { ServicePriceService } from '../../../../services/service-price.service';
 import { InitialEvaluationRecord } from '../../../initial-evaluation/initial-evaluation.models';
 
 @Component({
@@ -69,6 +70,8 @@ import { InitialEvaluationRecord } from '../../../initial-evaluation/initial-eva
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BudgetFormComponent {
+  private readonly servicePriceService = inject(ServicePriceService);
+
   readonly draft = input.required<CreateBudgetDto>();
   readonly patients = input.required<Patient[]>();
   readonly histories = input.required<InitialEvaluationRecord[]>();
@@ -85,7 +88,14 @@ export class BudgetFormComponent {
   readonly resetForm = output<void>();
 
   readonly showSettings = signal(false);
-  readonly presets = BUDGET_ITEM_PRESETS;
+  readonly presets = computed(() =>
+    this.servicePriceService.activeServices().map((svc) => ({
+      label: svc.name,
+      description: svc.description || svc.name,
+      defaultPriceUsd: svc.priceUsd,
+      isSeparateFromConventional: svc.isSeparateFromConventional,
+    })),
+  );
 
   readonly totalBs = computed(() => this.draft().totalUsd * this.bcvRate());
 
@@ -146,7 +156,12 @@ export class BudgetFormComponent {
     this.draftChange.emit(next);
   }
 
-  addPresetItem(preset: (typeof BUDGET_ITEM_PRESETS)[number]): void {
+  addPresetItem(preset: {
+    label: string;
+    description: string;
+    defaultPriceUsd: number;
+    isSeparateFromConventional: boolean;
+  }): void {
     const item: BudgetItem = {
       id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       description: preset.description,
@@ -162,7 +177,7 @@ export class BudgetFormComponent {
       id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       description: 'Sesión terapéutica',
       quantity: 1,
-      unitPriceUsd: 30,
+      unitPriceUsd: this.servicePriceService.defaultSessionPriceUsd(),
       isSeparateFromConventional: false,
     };
     this.patchDraft({ items: [...this.draft().items, item] });

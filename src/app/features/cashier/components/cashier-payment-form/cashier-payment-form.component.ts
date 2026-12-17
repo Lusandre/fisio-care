@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   effect,
+  inject,
   input,
   linkedSignal,
   output,
@@ -27,6 +28,7 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { BudgetDocument } from '../../../../models/budget.models';
+import { ServicePriceService } from '../../../../services/service-price.service';
 import {
   Appointment,
   CurrencyCode,
@@ -128,6 +130,8 @@ const EXTRA_PRICE_BY_OPTION_ID: Record<string, number> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CashierPaymentFormComponent {
+  private readonly servicePriceService = inject(ServicePriceService);
+
   readonly patients = input.required<Patient[]>();
   readonly therapists = input.required<Therapist[]>();
   readonly appointments = input.required<Appointment[]>();
@@ -143,7 +147,13 @@ export class CashierPaymentFormComponent {
 
   readonly paymentRecorded = output<string>();
 
-  readonly extraPresets = EXTRA_TREATMENT_PRESETS;
+  readonly extraPresets = computed(() =>
+    this.servicePriceService.activeExtraServices().map((svc) => ({
+      label: `${svc.name} ($${svc.priceUsd})`,
+      description: svc.description || svc.name,
+      priceUsd: svc.priceUsd,
+    })),
+  );
   readonly quickSessionCounts = [0, 1, 3, 5, 10];
 
   readonly selectedPatientId = linkedSignal<string>(() => this.patients()[0]?.id ?? '');
@@ -159,7 +169,9 @@ export class CashierPaymentFormComponent {
 
   readonly chargeMode = signal<CashierChargeMode>('sessions');
   readonly sessionsCount = signal<number>(1);
-  readonly sessionUnitPriceUsd = signal<number>(30);
+  readonly sessionUnitPriceUsd = linkedSignal<number>(() =>
+    this.servicePriceService.defaultSessionPriceUsd(),
+  );
   readonly extraItems = signal<ExtraChargeDraft[]>([]);
 
   readonly patientBudgets = computed(() => {
@@ -378,7 +390,10 @@ export class CashierPaymentFormComponent {
             id: `auto-extra-${evolution.id}-${idx}`,
             description: t.name,
             quantity: 1,
-            unitPriceUsd: EXTRA_PRICE_BY_OPTION_ID[t.optionId] ?? 40,
+            unitPriceUsd: this.servicePriceService.getPriceByKey(
+              t.optionId,
+              EXTRA_PRICE_BY_OPTION_ID[t.optionId] ?? 40,
+            ),
           });
         }
       });

@@ -190,7 +190,7 @@
 
     <!-- Accesos rápidos -->
     <div class="flex flex-wrap gap-1.5">
-      @for (preset of presets; track preset.label) {
+      @for (preset of presets(); track preset.label) {
         <button
           hlmBtn
           type="button"
