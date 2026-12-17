@@ -751,6 +751,22 @@ export class ClinicStateService {
     }));
   }
 
+  private normalizeCedula(raw: string): string {
+    const clean = (raw ?? '').trim().toUpperCase();
+    const match = /^(V-|E-)?(.*)$/.exec(clean);
+    const prefix = match?.[1] ?? '';
+    const digits = (match?.[2] ?? clean).replace(/\D/g, '');
+    return digits ? `${prefix}${digits}` : clean;
+  }
+
+  private normalizePhone(raw: string): string {
+    const digits = (raw ?? '').replace(/\D/g, '');
+    if (!digits) return '';
+    if (digits.startsWith('58') && digits.length >= 12) return digits.slice(2);
+    if (digits.startsWith('0') && digits.length >= 10) return digits.slice(1);
+    return digits;
+  }
+
   upsertPatientFromHistory(payload: {
     fullName: string;
     cedula: string;
@@ -760,9 +776,12 @@ export class ClinicStateService {
     mainSymptom: string;
     affectedZoneLabels: string[];
   }): Patient {
-    const normalizedCedula = payload.cedula.trim().toUpperCase();
+    const normalizedCedula = this.normalizeCedula(payload.cedula);
+    const normalizedPhone = this.normalizePhone(payload.phone);
     const existing = this.patients().find(
-      (p) => p.cedula.trim().toUpperCase() === normalizedCedula,
+      (p) =>
+        (normalizedCedula && this.normalizeCedula(p.cedula) === normalizedCedula) ||
+        (normalizedPhone.length >= 7 && this.normalizePhone(p.phone) === normalizedPhone),
     );
 
     const mappedZones = payload.affectedZoneLabels.slice(0, 4).map((label) => ({
@@ -783,8 +802,9 @@ export class ClinicStateService {
         email: payload.email?.trim() || existing.email,
         clinicalAssessment: {
           ...existing.clinicalAssessment,
-          medicalDiagnosis: payload.medicalDiagnosis.trim(),
-          mainSymptom: payload.mainSymptom.trim(),
+          medicalDiagnosis:
+            payload.medicalDiagnosis.trim() || existing.clinicalAssessment.medicalDiagnosis,
+          mainSymptom: payload.mainSymptom.trim() || existing.clinicalAssessment.mainSymptom,
           affectedZones:
             mappedZones.length > 0
               ? mappedZones

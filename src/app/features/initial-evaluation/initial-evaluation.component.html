@@ -9,24 +9,15 @@
           Nueva Historia Clínica
         }
       </h1>
-      <p class="text-muted-foreground text-sm">Evaluación inicial fisioterapéutica en 5 pasos</p>
-      @if (lastDraftSavedAt(); as savedTime) {
+      <p class="text-muted-foreground text-sm">
+        Evaluación inicial fisioterapéutica en 5 pasos · cada paso se guarda automáticamente en la base de datos al avanzar
+      </p>
+      @if (lastSavedAt(); as savedTime) {
         <div class="flex flex-wrap items-center gap-2 pt-0.5 text-xs">
-          <span hlmBadge variant="secondary" class="gap-1.5">
-            <span class="bg-primary size-1.5 rounded-full" aria-hidden="true"></span>
-            @if (draftRestored()) {
-              Borrador restaurado ({{ savedTime }})
-            } @else {
-              Borrador autoguardado · {{ savedTime }}
-            }
+          <span hlmBadge variant="secondary" class="gap-1.5 border border-emerald-200 bg-emerald-50 text-emerald-800">
+            <span class="size-1.5 rounded-full bg-emerald-600" aria-hidden="true"></span>
+            Avance guardado en base de datos · {{ savedTime }}
           </span>
-          <button
-            type="button"
-            (click)="discardDraft()"
-            class="text-muted-foreground hover:text-destructive font-semibold underline underline-offset-2 transition-colors"
-          >
-            Descartar borrador
-          </button>
         </div>
       }
     </div>
@@ -43,6 +34,15 @@
       Volver al listado
     </button>
   </header>
+
+  @if (stepSaveError(); as err) {
+    <div
+      role="alert"
+      class="border-destructive/40 bg-destructive/10 text-destructive rounded-xl border px-4 py-3 text-xs font-medium"
+    >
+      {{ err }}
+    </div>
+  }
 
   <!-- Resumen persistente en Desktop -->
   @if (step1Values().fullName) {
@@ -88,7 +88,7 @@
       @for (title of stepTitles; track $index) {
         @let stepNum = $index + 1;
         @let isCurrent = currentStep() === stepNum;
-        @let isCompleted = isStepValid(stepNum) && stepNum !== currentStep();
+        @let isCompleted = isStepCompleted(stepNum) && stepNum !== currentStep();
         @let canJump = canNavigateDirectlyTo(stepNum);
         <li>
           <button
@@ -165,8 +165,7 @@
       <app-step-physical-exam
         [form]="step4Form"
         [zonePresets]="zonePresets()"
-        [activeTestBattery]="activeTestBattery()"
-        [shoulderTestResults]="shoulderTestResults()"
+        [suggestedTestRegion]="suggestedTestRegion()"
         [hideParaclinicalNotes]="hideParaclinicalNotes()"
         [hideGaitPostureNotes]="hideGaitPostureNotes()"
         [hidePalpationNotes]="hidePalpationNotes()"
@@ -176,8 +175,7 @@
         (applyPresets)="applyZonePresets($event)"
         (addAmaRow)="addAmaRow()"
         (removeAmaRow)="removeAmaRow($event)"
-        (selectBattery)="selectTestBattery($event)"
-        (toggleShoulderTest)="onToggleShoulderTest($event)"
+        (examResultsChange)="onExamResultsChange($event)"
         (addSpecialTestRow)="addSpecialTestRow()"
         (removeSpecialTestRow)="removeSpecialTestRow($event)"
       />
@@ -200,7 +198,7 @@
       type="button"
       variant="outline"
       class="min-h-11 flex-1 gap-1.5 md:flex-none"
-      [disabled]="currentStep() === 1"
+      [disabled]="currentStep() === 1 || savingStep()"
       (click)="prevStep()"
     >
       <ng-icon name="lucideArrowLeft" size="16" aria-hidden="true" />
@@ -212,20 +210,32 @@
         hlmBtn
         type="button"
         class="min-h-11 flex-1 gap-1.5 md:flex-none"
+        [disabled]="savingStep()"
         (click)="nextStep()"
       >
-        Siguiente Paso
-        <ng-icon name="lucideArrowRight" size="16" aria-hidden="true" />
+        @if (savingStep()) {
+          <hlm-spinner />
+          Guardando paso...
+        } @else {
+          Guardar y Siguiente
+          <ng-icon name="lucideArrowRight" size="16" aria-hidden="true" />
+        }
       </button>
     } @else {
       <button
         hlmBtn
         type="button"
         class="min-h-11 flex-1 gap-1.5 md:flex-none"
+        [disabled]="savingStep()"
         (click)="finalizeEvaluation()"
       >
-        <ng-icon name="lucideFileCheck" size="16" aria-hidden="true" />
-        Revisar y Guardar Historia
+        @if (savingStep()) {
+          <hlm-spinner />
+          Guardando...
+        } @else {
+          <ng-icon name="lucideFileCheck" size="16" aria-hidden="true" />
+          Revisar y Guardar Historia
+        }
       </button>
     }
   </div>

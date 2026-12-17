@@ -12,6 +12,10 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmSeparator } from '@spartan-ng/helm/separator';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
+import {
+  ClinicalTestResult,
+  formatClinicalTestResultSummary,
+} from '../../models/clinical-tests.models';
 import { InitialEvaluationRecord } from './initial-evaluation.models';
 
 export interface EvaluationSummaryDialogContext {
@@ -66,6 +70,10 @@ export class EvaluationSummaryModalComponent {
 
   protected get confirmLabel(): string {
     return this.ctx.confirmLabel ?? 'Confirmar y Guardar';
+  }
+
+  protected formatExamResult(res: ClinicalTestResult): string {
+    return formatClinicalTestResultSummary(res);
   }
 
   protected printSheet(): void {

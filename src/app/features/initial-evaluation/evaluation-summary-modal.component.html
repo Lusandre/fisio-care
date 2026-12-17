@@ -165,6 +165,7 @@
             <thead>
               <tr class="bg-muted/60 text-muted-foreground text-[10px] uppercase">
                 <th class="px-3 py-1.5">Articulación / Mov.</th>
+                <th class="px-3 py-1.5">Lado</th>
                 <th class="px-3 py-1.5">AMA Activo</th>
                 <th class="px-3 py-1.5">AMA Pasivo</th>
                 <th class="px-3 py-1.5">Daniels (0-5)</th>
@@ -175,6 +176,7 @@
               @for (m of record.amaMeasurements; track $index) {
                 <tr>
                   <td class="px-3 py-1.5 font-medium">{{ m.joint }}</td>
+                  <td class="px-3 py-1.5">{{ m.laterality ?? '—' }}</td>
                   <td class="px-3 py-1.5">{{ m.activeRom }}°</td>
                   <td class="px-3 py-1.5">{{ m.passiveRom }}°</td>
                   <td class="px-3 py-1.5">{{ m.danielsStrength }}/5</td>
@@ -194,9 +196,34 @@
         <p>
           <strong>Pruebas Especiales:</strong>
           @for (t of record.specialTests; track $index; let last = $last) {
-            {{ t.name }}: <strong>{{ t.result }}</strong>@if (!last) {, }
+            {{ t.name }}@if (t.laterality) { ({{ t.laterality }}) }: <strong>{{ t.result }}</strong>@if (!last) {, }
           }
         </p>
+      }
+
+      @if ((record.examResults ?? []).length > 0) {
+        <div class="border-border overflow-x-auto rounded-lg border">
+          <table class="w-full border-collapse text-left text-xs">
+            <thead>
+              <tr class="bg-muted/60 text-muted-foreground text-[10px] uppercase">
+                <th class="px-3 py-1.5">Prueba / Escala</th>
+                <th class="px-3 py-1.5">Categoría</th>
+                <th class="px-3 py-1.5">Lado</th>
+                <th class="px-3 py-1.5">Resultado</th>
+              </tr>
+            </thead>
+            <tbody class="divide-border divide-y">
+              @for (res of record.examResults ?? []; track res.testKey) {
+                <tr>
+                  <td class="px-3 py-1.5 font-medium">{{ res.label }}</td>
+                  <td class="text-muted-foreground px-3 py-1.5">{{ res.category }}</td>
+                  <td class="px-3 py-1.5">{{ res.laterality ?? '—' }}</td>
+                  <td class="px-3 py-1.5 font-semibold">{{ formatExamResult(res) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       }
 
       <p>

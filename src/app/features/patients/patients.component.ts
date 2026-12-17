@@ -99,7 +99,7 @@ export class PatientsComponent {
   protected readonly mobileShowDetail = signal(false);
 
   protected readonly canManageHistories = computed(() =>
-    this.auth.hasAnyRole(['admin', 'fisioterapeuta', 'pasante']),
+    this.auth.hasAnyRole(['admin', 'recepcion', 'fisioterapeuta', 'pasante']),
   );
 
   protected readonly canEditPatient = computed(() =>
@@ -305,6 +305,8 @@ export class PatientsComponent {
     const num = patient.cedula.replace(/^(V-|E-)/i, '');
     this.editingHistory.set({
       historyKind: kind,
+      status: 'en_progreso',
+      lastCompletedStep: 0,
       historyNumber: this.historiesService.getNextHistoryNumber(kind),
       admissionDate: this.state.todayIso,
       fullName: patient.fullName,
@@ -404,9 +406,7 @@ export class PatientsComponent {
     this.viewMode.set('detail');
   }
 
-  protected onHistorySaved(record: InitialEvaluationRecord): void {
-    const isEdit = this.viewMode() === 'edit';
-    this.historiesService.saveHistory(record, isEdit);
+  protected onHistorySaved(_record: InitialEvaluationRecord): void {
     this.editingHistory.set(null);
     this.viewMode.set('detail');
     this.activeTab.set('historias');

@@ -12,6 +12,7 @@ import {
   lucideAlertCircle,
   lucideCheck,
   lucideChevronsUpDown,
+  lucideClock,
   lucideSearch,
   lucideUserPlus,
 } from '@ng-icons/lucide';
@@ -107,6 +108,7 @@ function normalizeSearch(value: string): string {
   providers: [
     provideIcons({
       lucideAlertCircle,
+      lucideClock,
       lucideUserPlus,
       lucideSearch,
       lucideChevronsUpDown,

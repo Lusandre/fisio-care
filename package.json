@@ -6,6 +6,8 @@
     "start": "ng serve",
     "build": "ng build",
     "build:netlify": "ng build && node scripts/upload-sentry-sourcemaps.mjs",
+    "deploy:cloudflare": "npm run build && npx wrangler deploy",
+    "preview:cloudflare": "npm run build && npx wrangler dev",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "docs:screenshots": "node scripts/capture-manual.mjs"
@@ -20,6 +22,7 @@
     "@angular/forms": "^21.2.0",
     "@angular/platform-browser": "^21.2.0",
     "@angular/router": "^21.2.0",
+    "@angular/service-worker": "^21.2.27",
     "@fullcalendar/angular": "^6.1.22",
     "@fullcalendar/core": "^6.1.22",
     "@fullcalendar/daygrid": "^6.1.22",

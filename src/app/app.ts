@@ -8,6 +8,7 @@ import { TopbarComponent } from './components/topbar/topbar.component';
 import { AuthService } from './core/auth/auth.service';
 import { ErrorNotificationService } from './core/errors/error-notification.service';
 import { NetworkStatusService } from './core/network/network-status.service';
+import { PwaUpdateService } from './core/pwa/pwa-update.service';
 
 @Component({
   selector: 'app-root',
@@ -19,6 +20,7 @@ export class App {
   protected readonly auth = inject(AuthService);
   protected readonly errorNotifications = inject(ErrorNotificationService);
   protected readonly network = inject(NetworkStatusService);
+  protected readonly pwaUpdate = inject(PwaUpdateService);
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
 

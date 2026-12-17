@@ -1,7 +1,9 @@
 import { AbstractControl, FormArray, FormControl, FormGroup, ValidationErrors, ValidatorFn } from '@angular/forms';
+import type { ClinicalTestResult } from '../../models/clinical-tests.models';
 import {
   CedulaPrefix,
   DominantHand,
+  ExamLaterality,
   PainDepth,
   PainPhase,
   calculateAgeFromBirthDate,
@@ -54,6 +56,7 @@ export type Step3FormGroup = FormGroup<{
 
 export type AmaRowFormGroup = FormGroup<{
   joint: FormControl<string>;
+  laterality: FormControl<ExamLaterality | ''>;
   activeRom: FormControl<number>;
   passiveRom: FormControl<number>;
   danielsStrength: FormControl<number>;
@@ -62,6 +65,7 @@ export type AmaRowFormGroup = FormGroup<{
 
 export type SpecialTestRowFormGroup = FormGroup<{
   name: FormControl<string>;
+  laterality: FormControl<ExamLaterality | ''>;
   result: FormControl<'Positivo (+)' | 'Negativo (-)'>;
 }>;
 
@@ -75,6 +79,7 @@ export type Step4FormGroup = FormGroup<{
   palpationTags: FormControl<string[]>;
   palpationNotes: FormControl<string>;
   specialTests: FormArray<SpecialTestRowFormGroup>;
+  examResults: FormControl<ClinicalTestResult[]>;
   neurologicalTags: FormControl<string[]>;
   neurologicalNotes: FormControl<string>;
 }>;

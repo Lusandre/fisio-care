@@ -1,8 +1,8 @@
-<hlm-dialog-header class="border-border border-b pb-3">
-  <h3 hlmDialogTitle class="text-foreground text-xl font-bold tracking-tight">
+<hlm-dialog-header class="border-border gap-1 border-b pe-7 pb-3">
+  <h3 hlmDialogTitle class="text-foreground text-lg font-bold tracking-tight">
     {{ isEditMode ? 'Editar / Reprogramar Cita' : 'Nueva Cita' }}
   </h3>
-  <p hlmDialogDescription>
+  <p hlmDialogDescription class="text-xs">
     {{
       isEditMode
         ? 'Actualiza horario, fisioterapeuta o detalles con validación automática de disponibilidad.'
@@ -22,7 +22,7 @@
         [itemToString]="therapistItemToString"
         (valueChange)="onSingleStringSelect(selectedTherapistId, $event)"
       >
-        <hlm-select-trigger buttonId="apt-therapist" class="w-full min-w-0 max-w-full overflow-hidden">
+        <hlm-select-trigger buttonId="apt-therapist" class="min-h-10 w-full min-w-0 max-w-full overflow-hidden sm:min-h-9">
           <hlm-select-value class="min-w-0 flex-1 truncate text-left" placeholder="Seleccionar fisioterapeuta" />
         </hlm-select-trigger>
         <hlm-select-content *hlmSelectPortal>
@@ -35,8 +35,8 @@
       </hlm-select>
     </div>
 
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      <div class="flex flex-col gap-1.5">
+    <div class="grid grid-cols-2 items-start gap-3 sm:grid-cols-3">
+      <div class="col-span-2 flex flex-col gap-1.5 sm:col-span-1">
         <label hlmLabel for="apt-date">Fecha</label>
         <app-date-input-es
           inputId="apt-date"
@@ -64,7 +64,7 @@
           [value]="time()"
           (valueChange)="onSingleStringSelect(time, $event)"
         >
-          <hlm-select-trigger buttonId="apt-time" class="w-full">
+          <hlm-select-trigger buttonId="apt-time" class="min-h-10 w-full sm:min-h-9">
             <hlm-select-value placeholder="Hora" />
           </hlm-select-trigger>
           <hlm-select-content *hlmSelectPortal>
@@ -76,14 +76,14 @@
       </div>
 
       <div class="flex flex-col gap-1.5">
-        <label hlmLabel for="apt-duration">Duración ({{ time() }}–{{ computedEndTime() }})</label>
+        <label hlmLabel for="apt-duration">Duración</label>
         <hlm-select
           class="w-full"
           [value]="durationMinutes()"
           [itemToString]="durationItemToString"
           (valueChange)="onDurationChange($event)"
         >
-          <hlm-select-trigger buttonId="apt-duration" class="w-full">
+          <hlm-select-trigger buttonId="apt-duration" class="min-h-10 w-full sm:min-h-9">
             <hlm-select-value placeholder="Duración" />
           </hlm-select-trigger>
           <hlm-select-content *hlmSelectPortal>
@@ -94,6 +94,13 @@
         </hlm-select>
       </div>
     </div>
+
+    @if (time() && computedEndTime()) {
+      <p class="text-muted-foreground flex items-center gap-1.5 text-xs">
+        <ng-icon name="lucideClock" size="13" class="shrink-0" aria-hidden="true" />
+        <span>Bloque: {{ time() }} – {{ computedEndTime() }} ({{ durationMinutes() }} min)</span>
+      </p>
+    }
   </div>
 
   <!-- Bloque 2: Paciente (Combobox inteligente o Registro rápido bajo demanda) -->
@@ -106,10 +113,21 @@
           type="button"
           variant="link"
           size="xs"
-          class="h-auto p-0"
+          class="h-auto p-0 text-xs"
           (click)="exitQuickPatientMode()"
         >
           ← Buscar existente
+        </button>
+      } @else if (!quickPatientMode() && !isEditMode) {
+        <button
+          hlmBtn
+          type="button"
+          variant="link"
+          size="xs"
+          class="h-auto p-0 text-xs"
+          (click)="openQuickPatientFromSearch()"
+        >
+          + Nuevo paciente
         </button>
       }
     </div>
@@ -413,7 +431,7 @@
         [itemToString]="appointmentTypeItemToString"
         (valueChange)="onAppointmentTypeChange($event)"
       >
-        <hlm-select-trigger buttonId="apt-type" class="w-full">
+        <hlm-select-trigger buttonId="apt-type" class="min-h-10 w-full sm:min-h-9">
           <hlm-select-value placeholder="Tipo de cita" />
         </hlm-select-trigger>
         <hlm-select-content *hlmSelectPortal>
@@ -431,7 +449,7 @@
         [value]="therapyType()"
         (valueChange)="onTherapyTypeChange($event)"
       >
-        <hlm-select-trigger buttonId="apt-therapy" class="w-full">
+        <hlm-select-trigger buttonId="apt-therapy" class="min-h-10 w-full sm:min-h-9">
           <hlm-select-value placeholder="Tipo de terapia" />
         </hlm-select-trigger>
         <hlm-select-content *hlmSelectPortal>
@@ -473,16 +491,28 @@
     <p role="alert" class="text-destructive text-xs font-medium">{{ formError() }}</p>
   }
 
-  <hlm-dialog-footer class="pt-2">
-    <button hlmBtn type="button" variant="outline" [disabled]="saving()" (click)="cancel()">
+  <hlm-dialog-footer class="flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      class="min-h-10 w-full sm:min-h-9 sm:w-auto"
+      [disabled]="saving()"
+      (click)="cancel()"
+    >
       Cancelar
     </button>
-    <button hlmBtn type="submit" [disabled]="saving() || hasScheduleConflict()">
+    <button
+      hlmBtn
+      type="submit"
+      class="min-h-10 w-full gap-2 sm:min-h-9 sm:w-auto"
+      [disabled]="saving() || hasScheduleConflict()"
+    >
       @if (saving()) {
         <hlm-spinner aria-label="Guardando paciente y cita" />
         <span>Guardando...</span>
       } @else {
-        <span>{{ isEditMode ? 'Guardar cambios' : 'Confirmar Cita' }}</span>
+        <span>{{ isEditMode ? 'Guardar cambios' : 'Agendar cita' }}</span>
       }
     </button>
   </hlm-dialog-footer>

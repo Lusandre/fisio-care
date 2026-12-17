@@ -111,106 +111,129 @@
 
         <div formArrayName="amaMeasurements" class="flex flex-col gap-2.5">
           @for (row of form().controls.amaMeasurements.controls; track $index) {
+            @let amaIndex = $index;
             <div
-              [formGroupName]="$index"
-              class="border-border bg-card grid grid-cols-1 gap-2.5 rounded-xl border p-3 md:grid-cols-12 md:items-end"
+              [formGroupName]="amaIndex"
+              class="border-border bg-card flex flex-col gap-2.5 rounded-xl border p-3"
             >
-              <div class="flex flex-col gap-1 md:col-span-4">
-                <span class="text-muted-foreground text-[10px] font-bold uppercase">
-                  Articulación / Movimiento *
-                </span>
-                <app-catalog-combobox
-                  formControlName="joint"
-                  [options]="catalogService.amaMovements()"
-                  placeholder="Seleccionar movimiento..."
-                  searchPlaceholder="Buscar o agregar movimiento..."
-                  (optionAdded)="catalogService.addAmaMovement($event)"
-                />
-              </div>
-
-              <div class="grid grid-cols-2 gap-2 md:col-span-4">
-                <div class="flex flex-col gap-1">
-                  <label class="text-muted-foreground text-[10px] font-bold uppercase">
-                    AMA Activo (°)
-                  </label>
-                  <input
-                    hlmInput
-                    type="number"
-                    min="0"
-                    max="360"
-                    formControlName="activeRom"
-                    class="min-h-11 w-full text-xs sm:min-h-10"
-                  />
-                </div>
-                <div class="flex flex-col gap-1">
-                  <label class="text-muted-foreground text-[10px] font-bold uppercase">
-                    AMA Pasivo (°)
-                  </label>
-                  <input
-                    hlmInput
-                    type="number"
-                    min="0"
-                    max="360"
-                    formControlName="passiveRom"
-                    class="min-h-11 w-full text-xs sm:min-h-10"
-                  />
-                </div>
-              </div>
-
-              <div class="grid grid-cols-2 gap-2 md:col-span-3">
-                <div class="flex flex-col gap-1">
+              <div class="grid grid-cols-1 gap-2.5 md:grid-cols-12 md:items-end">
+                <div class="flex flex-col gap-1 md:col-span-4">
                   <span class="text-muted-foreground text-[10px] font-bold uppercase">
-                    Daniels (0–5)
+                    Articulación / Movimiento *
                   </span>
-                  <hlm-select
-                    class="w-full"
-                    [value]="row.controls.danielsStrength.value"
-                    [itemToString]="danielsItemToString"
-                    (valueChange)="onDanielsChange($index, $event)"
-                  >
-                    <hlm-select-trigger
-                      class="min-h-11 w-full text-xs sm:min-h-10"
-                      aria-label="Fuerza muscular Daniels"
-                    >
-                      <hlm-select-value />
-                    </hlm-select-trigger>
-                    <hlm-select-content *hlmSelectPortal>
-                      @for (g of danielsGrades; track g) {
-                        <hlm-select-item [value]="g">{{ g }}/5</hlm-select-item>
-                      }
-                    </hlm-select-content>
-                  </hlm-select>
+                  <app-catalog-combobox
+                    formControlName="joint"
+                    [options]="catalogService.amaMovements()"
+                    placeholder="Seleccionar movimiento..."
+                    searchPlaceholder="Buscar o agregar movimiento..."
+                    (optionAdded)="catalogService.addAmaMovement($event)"
+                  />
                 </div>
 
-                <div class="flex flex-col justify-end">
+                <div class="flex flex-col gap-1 md:col-span-3">
+                  <span class="text-muted-foreground text-[10px] font-bold uppercase">
+                    Lado (opcional)
+                  </span>
+                  <div class="grid grid-cols-3 gap-1" role="group" aria-label="Lateralidad de la articulación">
+                    @for (lat of lateralityOptions; track lat.value) {
+                      <button
+                        type="button"
+                        (click)="toggleAmaLaterality(amaIndex, lat.value)"
+                        [attr.aria-pressed]="row.controls.laterality.value === lat.value"
+                        [title]="lat.label"
+                        [class]="chipClass(row.controls.laterality.value === lat.value)"
+                        class="min-h-11 rounded-lg border px-1.5 py-1 text-[11px] font-semibold transition-colors sm:min-h-10"
+                      >
+                        {{ lat.shortLabel }}
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 md:col-span-2">
+                  <div class="flex flex-col gap-1">
+                    <label class="text-muted-foreground text-[10px] font-bold uppercase">
+                      Activo (°)
+                    </label>
+                    <input
+                      hlmInput
+                      type="number"
+                      min="0"
+                      max="360"
+                      formControlName="activeRom"
+                      class="min-h-11 w-full text-xs sm:min-h-10"
+                    />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label class="text-muted-foreground text-[10px] font-bold uppercase">
+                      Pasivo (°)
+                    </label>
+                    <input
+                      hlmInput
+                      type="number"
+                      min="0"
+                      max="360"
+                      formControlName="passiveRom"
+                      class="min-h-11 w-full text-xs sm:min-h-10"
+                    />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 md:col-span-2">
+                  <div class="flex flex-col gap-1">
+                    <span class="text-muted-foreground text-[10px] font-bold uppercase">
+                      Daniels
+                    </span>
+                    <hlm-select
+                      class="w-full"
+                      [value]="row.controls.danielsStrength.value"
+                      [itemToString]="danielsItemToString"
+                      (valueChange)="onDanielsChange($index, $event)"
+                    >
+                      <hlm-select-trigger
+                        class="min-h-11 w-full text-xs sm:min-h-10"
+                        aria-label="Fuerza muscular Daniels"
+                      >
+                        <hlm-select-value />
+                      </hlm-select-trigger>
+                      <hlm-select-content *hlmSelectPortal>
+                        @for (g of danielsGrades; track g) {
+                          <hlm-select-item [value]="g">{{ g }}/5</hlm-select-item>
+                        }
+                      </hlm-select-content>
+                    </hlm-select>
+                  </div>
+
+                  <div class="flex flex-col justify-end">
+                    <button
+                      type="button"
+                      (click)="row.controls.painOnMovement.setValue(!row.controls.painOnMovement.value)"
+                      [attr.aria-pressed]="row.controls.painOnMovement.value"
+                      [class]="
+                        row.controls.painOnMovement.value
+                          ? 'border-destructive/40 bg-destructive/10 text-destructive'
+                          : 'border-border bg-card text-muted-foreground hover:bg-muted/60'
+                      "
+                      class="min-h-11 rounded-lg border px-2 py-1.5 text-xs font-semibold transition-colors sm:min-h-10"
+                    >
+                      Dolor: {{ row.controls.painOnMovement.value ? 'Sí' : 'No' }}
+                    </button>
+                  </div>
+                </div>
+
+                <div class="flex justify-end md:col-span-1">
                   <button
+                    hlmBtn
                     type="button"
-                    (click)="row.controls.painOnMovement.setValue(!row.controls.painOnMovement.value)"
-                    [attr.aria-pressed]="row.controls.painOnMovement.value"
-                    [class]="
-                      row.controls.painOnMovement.value
-                        ? 'border-destructive/40 bg-destructive/10 text-destructive'
-                        : 'border-border bg-card text-muted-foreground hover:bg-muted/60'
-                    "
-                    class="min-h-11 rounded-lg border px-2 py-1.5 text-xs font-semibold transition-colors sm:min-h-10"
+                    variant="ghost"
+                    size="icon"
+                    class="text-muted-foreground hover:text-destructive min-h-11 min-w-11 sm:min-h-10 sm:min-w-10"
+                    aria-label="Eliminar valoración"
+                    (click)="removeAmaRow.emit($index)"
                   >
-                    Dolor: {{ row.controls.painOnMovement.value ? 'Sí' : 'No' }}
+                    <ng-icon name="lucideTrash2" size="16" aria-hidden="true" />
                   </button>
                 </div>
-              </div>
-
-              <div class="flex justify-end md:col-span-1">
-                <button
-                  hlmBtn
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  class="text-muted-foreground hover:text-destructive min-h-11 min-w-11 sm:min-h-10 sm:min-w-10"
-                  aria-label="Eliminar valoración"
-                  (click)="removeAmaRow.emit($index)"
-                >
-                  <ng-icon name="lucideTrash2" size="16" aria-hidden="true" />
-                </button>
               </div>
             </div>
           }
@@ -254,34 +277,12 @@
       }
     </div>
 
-    <!-- Test Muscular y Pruebas Especiales (batería de hombro intacta) -->
+    <!-- Baterías Clínicas Escalables + Pruebas Libres -->
     <div class="flex flex-col gap-3">
       <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="text-foreground text-xs font-bold uppercase tracking-wide">
-            Test Muscular y Pruebas Especiales
-          </span>
-          <div class="flex items-center gap-1" role="group" aria-label="Selector de batería ortopédica">
-            <button
-              type="button"
-              (click)="selectBattery.emit('general')"
-              [attr.aria-pressed]="activeTestBattery() === 'general'"
-              [class]="chipClass(activeTestBattery() === 'general')"
-              class="min-h-9 rounded-lg border px-3 py-1 text-xs font-semibold transition-colors"
-            >
-              General
-            </button>
-            <button
-              type="button"
-              (click)="selectBattery.emit('hombro')"
-              [attr.aria-pressed]="activeTestBattery() === 'hombro'"
-              [class]="chipClass(activeTestBattery() === 'hombro')"
-              class="min-h-9 rounded-lg border px-3 py-1 text-xs font-semibold transition-colors"
-            >
-              Hombro
-            </button>
-          </div>
-        </div>
+        <span class="text-foreground text-xs font-bold uppercase tracking-wide">
+          Pruebas Clínicas, Escalas y Mediciones Especiales
+        </span>
 
         <button
           hlmBtn
@@ -296,70 +297,82 @@
         </button>
       </div>
 
-      @if (activeTestBattery() === 'hombro') {
-        <app-shoulder-tests-battery
-          [results]="shoulderTestResults()"
-          (toggleResult)="toggleShoulderTest.emit($event)"
-        />
-      }
+      <app-clinical-tests-panel
+        [results]="form().controls.examResults.value"
+        [suggestedRegion]="suggestedTestRegion()"
+        (resultsChange)="examResultsChange.emit($event)"
+      />
 
       <div formArrayName="specialTests" class="flex flex-col gap-2">
         @for (testRow of form().controls.specialTests.controls; track $index) {
-          @if (!isShoulderBatteryTest(testRow.controls.name.value)) {
-            <div
-              [formGroupName]="$index"
-              class="border-border bg-muted/40 flex flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center"
-            >
-              <div class="min-w-0 flex-1">
-                <app-catalog-combobox
-                  formControlName="name"
-                  [options]="catalogService.specialTests()"
-                  placeholder="Seleccionar o escribir prueba especial..."
-                  searchPlaceholder="Buscar prueba (Neer, Lachman, Lasègue)..."
-                  (optionAdded)="catalogService.addSpecialTest($event)"
-                />
-              </div>
-              <div class="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  (click)="testRow.controls.result.setValue('Positivo (+)')"
-                  [attr.aria-pressed]="testRow.controls.result.value === 'Positivo (+)'"
-                  [class]="
-                    testRow.controls.result.value === 'Positivo (+)'
-                      ? 'border-rose-600 bg-rose-600 text-white'
-                      : 'border-border bg-card text-foreground'
-                  "
-                  class="min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold sm:min-h-9"
-                >
-                  Positivo (+)
-                </button>
-                <button
-                  type="button"
-                  (click)="testRow.controls.result.setValue('Negativo (-)')"
-                  [attr.aria-pressed]="testRow.controls.result.value === 'Negativo (-)'"
-                  [class]="
-                    testRow.controls.result.value === 'Negativo (-)'
-                      ? 'border-emerald-600 bg-emerald-600 text-white'
-                      : 'border-border bg-card text-foreground'
-                  "
-                  class="min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold sm:min-h-9"
-                >
-                  Negativo (-)
-                </button>
-                <button
-                  hlmBtn
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  class="text-muted-foreground hover:text-destructive min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
-                  aria-label="Eliminar prueba especial"
-                  (click)="removeSpecialTestRow.emit($index)"
-                >
-                  <ng-icon name="lucideTrash2" size="16" aria-hidden="true" />
-                </button>
-              </div>
+          @let testIndex = $index;
+          <div
+            [formGroupName]="testIndex"
+            class="border-border bg-muted/40 flex flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center"
+          >
+            <div class="min-w-0 flex-1">
+              <app-catalog-combobox
+                formControlName="name"
+                [options]="catalogService.specialTests()"
+                placeholder="Seleccionar o escribir prueba especial..."
+                searchPlaceholder="Buscar prueba (Neer, Lachman, Lasègue)..."
+                (optionAdded)="catalogService.addSpecialTest($event)"
+              />
             </div>
-          }
+            <div class="flex flex-wrap items-center gap-1.5">
+              <div class="flex items-center gap-1" role="group" aria-label="Lateralidad de la prueba">
+                @for (lat of lateralityOptions; track lat.value) {
+                  <button
+                    type="button"
+                    (click)="toggleSpecialTestLaterality(testIndex, lat.value)"
+                    [attr.aria-pressed]="testRow.controls.laterality.value === lat.value"
+                    [title]="lat.label"
+                    [class]="chipClass(testRow.controls.laterality.value === lat.value)"
+                    class="min-h-11 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors sm:min-h-9"
+                  >
+                    {{ lat.shortLabel }}
+                  </button>
+                }
+              </div>
+              <button
+                type="button"
+                (click)="testRow.controls.result.setValue('Positivo (+)')"
+                [attr.aria-pressed]="testRow.controls.result.value === 'Positivo (+)'"
+                [class]="
+                  testRow.controls.result.value === 'Positivo (+)'
+                    ? 'border-rose-600 bg-rose-600 text-white'
+                    : 'border-border bg-card text-foreground'
+                "
+                class="min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold sm:min-h-9"
+              >
+                Positivo (+)
+              </button>
+              <button
+                type="button"
+                (click)="testRow.controls.result.setValue('Negativo (-)')"
+                [attr.aria-pressed]="testRow.controls.result.value === 'Negativo (-)'"
+                [class]="
+                  testRow.controls.result.value === 'Negativo (-)'
+                    ? 'border-emerald-600 bg-emerald-600 text-white'
+                    : 'border-border bg-card text-foreground'
+                "
+                class="min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold sm:min-h-9"
+              >
+                Negativo (-)
+              </button>
+              <button
+                hlmBtn
+                type="button"
+                variant="ghost"
+                size="icon"
+                class="text-muted-foreground hover:text-destructive min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
+                aria-label="Eliminar prueba especial"
+                (click)="removeSpecialTestRow.emit($index)"
+              >
+                <ng-icon name="lucideTrash2" size="16" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
         }
       </div>
     </div>

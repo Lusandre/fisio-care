@@ -1,4 +1,7 @@
 import { Injectable, effect, inject, signal } from '@angular/core';
+import { environment } from '../../environments/environment';
+import { AuthService } from '../core/auth/auth.service';
+import { MEDICAL_HISTORY_REPOSITORY } from '../core/repositories/medical-history.repository';
 import { formatIsoDate } from '../shared/utils/date.utils';
 import {
   HistoryKind,
@@ -210,12 +213,32 @@ function createInitialHistories(): InitialEvaluationRecord[] {
 })
 export class MedicalHistoriesService {
   private readonly clinicState = inject(ClinicStateService);
-  private readonly _histories = signal<InitialEvaluationRecord[]>(this.loadInitial());
+  private readonly auth = inject(AuthService);
+  private readonly repo = inject(MEDICAL_HISTORY_REPOSITORY, { optional: true });
+  private readonly _histories = signal<InitialEvaluationRecord[]>(
+    environment.useSupabase ? [] : this.loadInitial(),
+  );
 
   readonly histories = this._histories.asReadonly();
+  readonly loading = signal(false);
+
+  private hydratedFromRemote = false;
 
   constructor() {
     effect(() => {
+      if (environment.useSupabase && this.repo) {
+        if (this.auth.user()) {
+          if (!this.hydratedFromRemote) {
+            this.hydratedFromRemote = true;
+            void this.refreshFromRepository();
+          }
+        } else {
+          this.hydratedFromRemote = false;
+          this._histories.set([]);
+        }
+        return;
+      }
+
       const snapshot = this._histories();
       try {
         localStorage.setItem(HISTORIES_STORAGE_KEY, JSON.stringify(snapshot));
@@ -223,6 +246,19 @@ export class MedicalHistoriesService {
         // Ignorar errores de almacenamiento
       }
     });
+  }
+
+  async refreshFromRepository(): Promise<void> {
+    if (!this.repo) return;
+    this.loading.set(true);
+    try {
+      const remote = await this.repo.loadAll();
+      this._histories.set(remote);
+    } catch {
+      this.hydratedFromRemote = false;
+    } finally {
+      this.loading.set(false);
+    }
   }
 
   private loadInitial(): InitialEvaluationRecord[] {
@@ -257,10 +293,19 @@ export class MedicalHistoriesService {
   }
 
   getHistoriesByCedula(cedulaWithPrefix: string): InitialEvaluationRecord[] {
-    const normalized = cedulaWithPrefix.trim().toUpperCase();
+    const normalized = this.normalizeCedula(cedulaWithPrefix);
+    if (!normalized) return [];
     return this._histories().filter(
-      (h) => `${h.cedulaPrefix}${h.cedulaNumber}`.toUpperCase() === normalized,
+      (h) => this.normalizeCedula(`${h.cedulaPrefix}${h.cedulaNumber}`) === normalized,
     );
+  }
+
+  private normalizeCedula(raw: string): string {
+    const clean = (raw ?? '').trim().toUpperCase();
+    const match = /^(V-|E-)?(.*)$/.exec(clean);
+    const prefix = match?.[1] ?? '';
+    const digits = (match?.[2] ?? clean).replace(/\D/g, '');
+    return digits ? `${prefix}${digits}` : '';
   }
 
   getHistoryByNumber(historyNumber: string): InitialEvaluationRecord | undefined {
@@ -270,25 +315,35 @@ export class MedicalHistoriesService {
     );
   }
 
-  saveHistory(record: InitialEvaluationRecord, isEdit: boolean): void {
-    if (isEdit) {
-      this._histories.update((list) =>
-        list.map((h) => (h.historyNumber === record.historyNumber ? record : h)),
-      );
-    } else {
-      this._histories.update((list) => [record, ...list]);
-    }
+  async upsertHistory(record: InitialEvaluationRecord): Promise<InitialEvaluationRecord> {
+    const saved =
+      environment.useSupabase && this.repo
+        ? await this.repo.upsert(record)
+        : record;
+
+    this._histories.update((list) => {
+      const exists = list.some((h) => h.historyNumber === saved.historyNumber);
+      return exists
+        ? list.map((h) => (h.historyNumber === saved.historyNumber ? saved : h))
+        : [saved, ...list];
+    });
 
     // Sincronizar paciente y diagnóstico con ClinicStateService (Agenda / Estación En Sala)
     this.clinicState.upsertPatientFromHistory({
-      fullName: record.fullName,
-      cedula: `${record.cedulaPrefix}${record.cedulaNumber}`,
-      phone: record.mobilePhone,
-      email: record.email,
-      medicalDiagnosis: record.medicalDiagnosis,
-      mainSymptom: record.anamnesis.slice(0, 140),
-      affectedZoneLabels: record.affectedZones,
+      fullName: saved.fullName,
+      cedula: `${saved.cedulaPrefix}${saved.cedulaNumber}`,
+      phone: saved.mobilePhone,
+      email: saved.email,
+      medicalDiagnosis: saved.medicalDiagnosis,
+      mainSymptom: saved.anamnesis.slice(0, 140),
+      affectedZoneLabels: saved.affectedZones,
     });
+
+    return saved;
+  }
+
+  saveHistory(record: InitialEvaluationRecord, _isEdit: boolean): void {
+    void this.upsertHistory(record);
   }
 
   resetDemoHistories(): void {

@@ -1,9 +1,12 @@
+import type { ClinicalTestResult } from '../../models/clinical-tests.models';
+
 export type DominantHand = 'Diestro' | 'Zurdo' | 'Ambidiestro';
 export type CedulaPrefix = 'V-' | 'E-';
 export type PainDepth = 'Superficial' | 'Profundo';
 export type PainPhase = 'Aguda' | 'Crónica';
 export type BodyView = 'anterior' | 'posterior';
 export type HistoryKind = 'general' | 'hombro';
+export type HistoryStatus = 'en_progreso' | 'completada';
 export type AffectedShoulderSide = 'Derecho' | 'Izquierdo' | 'Bilateral';
 
 export interface ShoulderSpecificData {
@@ -12,8 +15,21 @@ export interface ShoulderSpecificData {
   scapularFindings: string[];
 }
 
+export type ExamLaterality = 'Derecha' | 'Izquierda' | 'Bilateral';
+
+export const EXAM_LATERALITY_OPTIONS: readonly {
+  value: ExamLaterality;
+  shortLabel: string;
+  label: string;
+}[] = [
+  { value: 'Derecha', shortLabel: 'Der.', label: 'Derecha' },
+  { value: 'Izquierda', shortLabel: 'Izq.', label: 'Izquierda' },
+  { value: 'Bilateral', shortLabel: 'Bilat.', label: 'Bilateral' },
+];
+
 export interface AmaMeasurement {
   joint: string;
+  laterality?: ExamLaterality;
   activeRom: number;
   passiveRom: number;
   danielsStrength: number;
@@ -22,11 +38,14 @@ export interface AmaMeasurement {
 
 export interface SpecialTestItem {
   name: string;
+  laterality?: ExamLaterality;
   result: 'Positivo (+)' | 'Negativo (-)';
 }
 
 export interface InitialEvaluationRecord {
   historyKind?: HistoryKind;
+  status?: HistoryStatus;
+  lastCompletedStep?: number;
   shoulderData?: ShoulderSpecificData;
   historyNumber: string;
   admissionDate: string;
@@ -80,6 +99,7 @@ export interface InitialEvaluationRecord {
   palpationTags?: string[];
   palpationNotes: string;
   specialTests: SpecialTestItem[];
+  examResults?: ClinicalTestResult[];
   neurologicalTags: string[];
   neurologicalNotes: string;
   functionalDiagnosis: string;

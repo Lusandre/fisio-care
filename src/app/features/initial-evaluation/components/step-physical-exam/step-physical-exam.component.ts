@@ -7,16 +7,17 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
+import { ClinicalTestRegion, ClinicalTestResult } from '../../../../models/clinical-tests.models';
 import { CatalogComboboxComponent } from '../../../../shared/components/catalog-combobox/catalog-combobox.component';
 import { HybridTagSelectorComponent } from '../../../../shared/components/hybrid-tag-selector/hybrid-tag-selector.component';
 import { EvaluationCatalogService, ZonePresetResult } from '../../evaluation-catalog.service';
 import { Step4FormGroup } from '../../evaluation-form.types';
-import { DANIELS_GRADES } from '../../initial-evaluation.models';
 import {
-  SHOULDER_BATTERY_TEST_SET,
-  ShoulderTestsBatteryComponent,
-  SpecialTestOutcome,
-} from '../../shoulder-tests-battery.component';
+  DANIELS_GRADES,
+  EXAM_LATERALITY_OPTIONS,
+  ExamLaterality,
+} from '../../initial-evaluation.models';
+import { ClinicalTestsPanelComponent } from '../clinical-tests-panel/clinical-tests-panel.component';
 
 @Component({
   selector: 'app-step-physical-exam',
@@ -29,7 +30,7 @@ import {
     HlmSelectImports,
     HybridTagSelectorComponent,
     CatalogComboboxComponent,
-    ShoulderTestsBatteryComponent,
+    ClinicalTestsPanelComponent,
     NgIcon,
   ],
   providers: [
@@ -47,8 +48,7 @@ export class StepPhysicalExamComponent {
 
   readonly form = input.required<Step4FormGroup>();
   readonly zonePresets = input<ZonePresetResult | null>(null);
-  readonly activeTestBattery = input<'general' | 'hombro'>('general');
-  readonly shoulderTestResults = input<Record<string, SpecialTestOutcome>>({});
+  readonly suggestedTestRegion = input<ClinicalTestRegion>('hombro');
   readonly hideParaclinicalNotes = input<boolean>(false);
   readonly hideGaitPostureNotes = input<boolean>(false);
   readonly hidePalpationNotes = input<boolean>(false);
@@ -59,18 +59,26 @@ export class StepPhysicalExamComponent {
   readonly applyPresets = output<{ movements: string[]; tests: string[] }>();
   readonly addAmaRow = output<void>();
   readonly removeAmaRow = output<number>();
-  readonly selectBattery = output<'general' | 'hombro'>();
-  readonly toggleShoulderTest = output<{ name: string; result: SpecialTestOutcome | null }>();
+  readonly examResultsChange = output<ClinicalTestResult[]>();
   readonly addSpecialTestRow = output<void>();
   readonly removeSpecialTestRow = output<number>();
 
   protected readonly danielsGrades = DANIELS_GRADES;
+  protected readonly lateralityOptions = EXAM_LATERALITY_OPTIONS;
+
+  protected toggleAmaLaterality(index: number, side: ExamLaterality): void {
+    const ctrl = this.form().controls.amaMeasurements.at(index)?.controls.laterality;
+    if (!ctrl) return;
+    ctrl.setValue(ctrl.value === side ? '' : side);
+  }
+
+  protected toggleSpecialTestLaterality(index: number, side: ExamLaterality): void {
+    const ctrl = this.form().controls.specialTests.at(index)?.controls.laterality;
+    if (!ctrl) return;
+    ctrl.setValue(ctrl.value === side ? '' : side);
+  }
 
   protected readonly danielsItemToString = (grade: number): string => `${grade}/5`;
-
-  protected isShoulderBatteryTest(name: string): boolean {
-    return SHOULDER_BATTERY_TEST_SET.has(name);
-  }
 
   protected onDanielsChange(
     index: number,

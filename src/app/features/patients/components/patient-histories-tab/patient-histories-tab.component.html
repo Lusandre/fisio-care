@@ -31,6 +31,15 @@
               <span hlmBadge class="bg-primary text-primary-foreground text-[11px] font-bold">
                 {{ hist.historyNumber }}
               </span>
+              @if (hist.status === 'en_progreso') {
+                <span
+                  hlmBadge
+                  variant="outline"
+                  class="border-amber-300 bg-amber-50 text-[11px] font-bold text-amber-800"
+                >
+                  En progreso · Paso {{ hist.lastCompletedStep ?? 1 }}/5
+                </span>
+              }
               @if (hist.historyKind === 'hombro') {
                 <span hlmBadge variant="outline" class="border-sky-200 bg-sky-50 text-[11px] font-bold text-sky-800">
                   Hombro
@@ -62,7 +71,7 @@
             </div>
 
             <h4 class="text-foreground text-base font-bold">
-              {{ hist.medicalDiagnosis }}
+              {{ hist.medicalDiagnosis || 'Pendiente de evaluación clínica (Filiación registrada)' }}
             </h4>
             @if (hist.referredBy) {
               <p class="text-muted-foreground text-xs">
@@ -103,7 +112,7 @@
                 (click)="editHistory.emit(hist)"
               >
                 <ng-icon name="lucidePencil" size="14" aria-hidden="true" />
-                <span>Editar</span>
+                <span>{{ hist.status === 'en_progreso' ? 'Continuar' : 'Editar' }}</span>
               </button>
             }
           </div>
@@ -207,7 +216,7 @@
               <div class="flex flex-col gap-1">
                 @for (m of hist.amaMeasurements; track m.joint) {
                   <p class="text-foreground text-[11px]">
-                    <strong>{{ m.joint }}:</strong>
+                    <strong>{{ m.joint }}@if (m.laterality) { ({{ m.laterality }}) }:</strong>
                     Activo {{ m.activeRom }}° / Pasivo {{ m.passiveRom }}° · Daniels {{ m.danielsStrength }}/5
                     @if (m.painOnMovement) {
                       <span class="font-semibold text-rose-700">(con dolor)</span>
@@ -221,8 +230,16 @@
               </p>
             }
 
-            @if (hist.specialTests.length > 0) {
+            @if (hist.specialTests.length > 0 || (hist.examResults ?? []).length > 0) {
               <div class="flex flex-wrap gap-1.5 pt-0.5">
+                @for (res of hist.examResults ?? []; track res.testKey) {
+                  <span
+                    [class]="examResultBadgeClass(res)"
+                    class="rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                  >
+                    {{ res.label }}@if (res.laterality) { ({{ res.laterality }}) }: {{ formatExamResult(res) }}
+                  </span>
+                }
                 @for (test of hist.specialTests; track test.name) {
                   <span
                     [class]="
@@ -232,7 +249,7 @@
                     "
                     class="rounded-md border px-2 py-0.5 text-[11px] font-semibold"
                   >
-                    {{ test.name }}: {{ test.result === 'Positivo (+)' ? '+' : '−' }}
+                    {{ test.name }}@if (test.laterality) { ({{ test.laterality }}) }: {{ test.result === 'Positivo (+)' ? '+' : '−' }}
                   </span>
                 }
               </div>

@@ -6,6 +6,10 @@ import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { Patient } from '../../../../models/clinic.models';
+import {
+  ClinicalTestResult,
+  formatClinicalTestResultSummary,
+} from '../../../../models/clinical-tests.models';
 import { InitialEvaluationRecord } from '../../../initial-evaluation/initial-evaluation.models';
 
 @Component({
@@ -53,5 +57,21 @@ export class PatientHistoriesTabComponent {
 
   protected hasReferenced(historyNumber: string): boolean {
     return this.existingHistoryNumbers().has(historyNumber.trim().toUpperCase());
+  }
+
+  protected formatExamResult(res: ClinicalTestResult): string {
+    if (res.kind === 'binary') {
+      return res.value === 'Positivo (+)' ? '+' : '−';
+    }
+    return formatClinicalTestResultSummary(res);
+  }
+
+  protected examResultBadgeClass(res: ClinicalTestResult): string {
+    if (res.kind === 'binary') {
+      return res.value === 'Positivo (+)'
+        ? 'border-rose-200 bg-rose-50 text-rose-800'
+        : 'border-emerald-200 bg-emerald-50 text-emerald-800';
+    }
+    return 'border-primary/25 bg-primary/5 text-foreground';
   }
 }

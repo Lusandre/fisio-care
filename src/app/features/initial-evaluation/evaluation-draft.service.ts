@@ -1,8 +1,10 @@
 import { Injectable } from '@angular/core';
+import type { ClinicalTestResult } from '../../models/clinical-tests.models';
 import {
   AmaMeasurement,
   CedulaPrefix,
   DominantHand,
+  ExamLaterality,
   PainDepth,
   PainPhase,
   SpecialTestItem,
@@ -56,10 +58,11 @@ export interface InitialEvaluationDraft {
     gaitPostureTags: string[];
     gaitPostureNotes: string;
     amaConserved: boolean;
-    amaMeasurements: AmaMeasurement[];
+    amaMeasurements: (Omit<AmaMeasurement, 'laterality'> & { laterality?: ExamLaterality | '' })[];
     palpationTags: string[];
     palpationNotes: string;
-    specialTests: SpecialTestItem[];
+    specialTests: (Omit<SpecialTestItem, 'laterality'> & { laterality?: ExamLaterality | '' })[];
+    examResults?: ClinicalTestResult[];
     neurologicalTags: string[];
     neurologicalNotes: string;
   };

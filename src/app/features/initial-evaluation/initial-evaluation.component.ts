@@ -5,11 +5,10 @@ import {
   effect,
   inject,
   input,
-  linkedSignal,
   output,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -21,9 +20,11 @@ import {
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
-import { Subject, debounceTime, merge } from 'rxjs';
+import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { formatIsoDate } from '../../shared/utils/date.utils';
 import { Patient } from '../../models/clinic.models';
+import { ClinicalTestRegion, ClinicalTestResult } from '../../models/clinical-tests.models';
+import { ClinicalTestCatalogService } from '../../services/clinical-test-catalog.service';
 import { MedicalHistoriesService } from '../../services/medical-histories.service';
 import { venezuelanMobileValidator } from '../../shared/validators/phone.validator';
 import { StepBodyPainComponent } from './components/step-body-pain/step-body-pain.component';
@@ -32,7 +33,6 @@ import { StepFiliationComponent } from './components/step-filiation/step-filiati
 import { StepPhysicalExamComponent } from './components/step-physical-exam/step-physical-exam.component';
 import { StepSubjectiveComponent } from './components/step-subjective/step-subjective.component';
 import { EvaluationCatalogService } from './evaluation-catalog.service';
-import { EvaluationDraftService } from './evaluation-draft.service';
 import {
   Step1FormGroup,
   Step2FormGroup,
@@ -51,6 +51,7 @@ import {
 import {
   CedulaPrefix,
   DominantHand,
+  HistoryStatus,
   InitialEvaluationRecord,
   PERSONAL_HISTORY_REQUIRES_DETAIL,
   PainDepth,
@@ -59,10 +60,7 @@ import {
   formatCedulaThousands,
   normalizeLegacyTherapyName,
 } from './initial-evaluation.models';
-import {
-  SHOULDER_BATTERY_TEST_SET,
-  SpecialTestOutcome,
-} from './shoulder-tests-battery.component';
+import { SHOULDER_BATTERY_TEST_SET } from './shoulder-tests-battery.component';
 
 @Component({
   selector: 'app-initial-evaluation',
@@ -70,6 +68,7 @@ import {
     ReactiveFormsModule,
     HlmButton,
     HlmBadgeImports,
+    HlmSpinner,
     NgIcon,
     StepFiliationComponent,
     StepSubjectiveComponent,
@@ -91,13 +90,10 @@ import {
 export class InitialEvaluationComponent {
   private readonly fb = inject(FormBuilder);
   private readonly dialogService = inject(HlmDialogService);
-  private readonly draftService = inject(EvaluationDraftService);
   private readonly historiesService = inject(MedicalHistoriesService);
+  private readonly clinicalTestCatalog = inject(ClinicalTestCatalogService);
   protected readonly catalogService = inject(EvaluationCatalogService);
   protected readonly todayIso = formatIsoDate(new Date());
-
-  private readonly signalDraftTrigger$ = new Subject<void>();
-  private suppressDraftSave = false;
 
   readonly initialRecord = input<InitialEvaluationRecord | null>(null);
   readonly nextHistoryNumber = input<string>('HIST-2026-001');
@@ -114,8 +110,10 @@ export class InitialEvaluationComponent {
   ] as const;
 
   protected readonly currentStep = signal<number>(1);
-  protected readonly lastDraftSavedAt = signal<string | null>(null);
-  protected readonly draftRestored = signal<boolean>(false);
+  protected readonly savingStep = signal<boolean>(false);
+  protected readonly stepSaveError = signal<string | null>(null);
+  protected readonly lastSavedAt = signal<string | null>(null);
+  protected readonly maxCompletedStep = signal<number>(0);
 
   protected readonly step1Attempted = signal(false);
   protected readonly step2Attempted = signal(false);
@@ -125,7 +123,7 @@ export class InitialEvaluationComponent {
 
   protected readonly isEditMode = computed(() => {
     const rec = this.initialRecord();
-    return Boolean(rec && rec.anamnesis.trim().length > 0);
+    return Boolean(rec && (rec.status === 'completada' || (rec.lastCompletedStep ?? 0) > 0));
   });
 
   protected readonly step1Form: Step1FormGroup = this.fb.nonNullable.group({
@@ -190,6 +188,7 @@ export class InitialEvaluationComponent {
     palpationTags: [[] as string[]],
     palpationNotes: [''],
     specialTests: this.fb.array<Step4FormGroup['controls']['specialTests']['controls'][number]>([]),
+    examResults: [[] as ClinicalTestResult[]],
     neurologicalTags: [[] as string[]],
     neurologicalNotes: [''],
   });
@@ -289,46 +288,21 @@ export class InitialEvaluationComponent {
     (this.step4Values()?.neurologicalTags ?? []).includes('Conservadas / Sin déficit'),
   );
 
-  protected readonly shoulderTestResults = computed<Record<string, SpecialTestOutcome>>(() => {
-    const tests = this.step4Values()?.specialTests ?? [];
-    const map: Record<string, SpecialTestOutcome> = {};
-    for (const t of tests) {
-      if (t?.name && SHOULDER_BATTERY_TEST_SET.has(t.name) && t.result) {
-        map[t.name] = t.result;
-      }
-    }
-    return map;
+  protected readonly suggestedTestRegion = computed<ClinicalTestRegion>(() => {
+    if (this.defaultBattery() === 'hombro') return 'hombro';
+    return this.clinicalTestCatalog.detectRegionFromZones(
+      this.step3Values()?.affectedZones ?? [],
+      this.step2Values()?.medicalDiagnosis ?? '',
+    );
   });
-
-  protected readonly hasShoulderInvolvement = computed(() => {
-    const zones = this.step3Values()?.affectedZones ?? [];
-    const dx = (this.step2Values()?.medicalDiagnosis ?? '').toLowerCase();
-    const zoneHasShoulder = zones.some((z) => z.toLowerCase().includes('hombro'));
-    const dxHasShoulder =
-      dx.includes('hombro') ||
-      dx.includes('manguito') ||
-      dx.includes('supraespinoso') ||
-      dx.includes('subacromial');
-    return zoneHasShoulder || dxHasShoulder;
-  });
-
-  protected readonly activeTestBattery = linkedSignal<'general' | 'hombro'>(() =>
-    this.hasShoulderInvolvement() || this.defaultBattery() === 'hombro' ? 'hombro' : 'general',
-  );
 
   constructor() {
     effect(() => {
       const rec = this.initialRecord();
-      this.suppressDraftSave = true;
-      try {
-        if (rec) {
-          this.populateFromRecord(rec);
-        } else {
-          this.resetForm(this.nextHistoryNumber());
-        }
-        this.restoreDraftIfPresent();
-      } finally {
-        this.suppressDraftSave = false;
+      if (rec) {
+        this.populateFromRecord(rec);
+      } else {
+        this.resetForm(this.nextHistoryNumber());
       }
     });
 
@@ -350,28 +324,6 @@ export class InitialEvaluationComponent {
         sleepCtrl.setValue('', { emitEvent: false });
       }
     });
-
-    effect(() => {
-      this.currentStep();
-      if (!this.suppressDraftSave) {
-        this.signalDraftTrigger$.next();
-      }
-    });
-
-    merge(
-      this.step1Form.valueChanges,
-      this.step2Form.valueChanges,
-      this.step3Form.valueChanges,
-      this.step4Form.valueChanges,
-      this.step5Form.valueChanges,
-      this.signalDraftTrigger$,
-    )
-      .pipe(debounceTime(800), takeUntilDestroyed())
-      .subscribe(() => {
-        if (!this.suppressDraftSave) {
-          this.saveDraftToStorage();
-        }
-      });
   }
 
   protected isStepValid(step: number): boolean {
@@ -391,38 +343,60 @@ export class InitialEvaluationComponent {
     }
   }
 
+  protected isStepCompleted(step: number): boolean {
+    return step <= this.maxCompletedStep() && this.isStepValid(step);
+  }
+
   protected canNavigateDirectlyTo(target: number): boolean {
-    if (target <= this.currentStep() || this.isEditMode()) return true;
+    if (target <= this.currentStep()) return true;
+    if (this.initialRecord()?.status === 'completada') return true;
+    if (target > this.maxCompletedStep() + 1) return false;
     for (let s = 1; s < target; s++) {
       if (!this.isStepValid(s)) return false;
     }
     return true;
   }
 
-  protected goToStep(target: number): void {
-    if (target === this.currentStep()) return;
+  protected async goToStep(target: number): Promise<void> {
+    if (target === this.currentStep() || this.savingStep()) return;
 
     if (target < this.currentStep() || this.isEditMode()) {
+      if (this.step1Form.valid) {
+        const ok = await this.persistCurrentProgress();
+        if (!ok) return;
+      }
       this.currentStep.set(target);
       return;
     }
 
     if (this.canNavigateDirectlyTo(target)) {
+      const ok = await this.persistCurrentProgress(this.currentStep());
+      if (!ok) return;
       this.currentStep.set(target);
       return;
     }
 
     if (target === this.currentStep() + 1 && this.validateStep(this.currentStep())) {
+      const ok = await this.persistCurrentProgress(this.currentStep());
+      if (!ok) return;
       this.currentStep.set(target);
     }
   }
 
-  protected nextStep(): void {
+  protected async nextStep(): Promise<void> {
+    if (this.savingStep()) return;
     if (!this.validateStep(this.currentStep())) return;
+    const ok = await this.persistCurrentProgress(this.currentStep());
+    if (!ok) return;
     this.currentStep.update((s) => Math.min(5, s + 1));
   }
 
-  protected prevStep(): void {
+  protected async prevStep(): Promise<void> {
+    if (this.savingStep()) return;
+    if (this.step1Form.valid) {
+      const ok = await this.persistCurrentProgress();
+      if (!ok) return;
+    }
     this.currentStep.update((s) => Math.max(1, s - 1));
   }
 
@@ -468,10 +442,11 @@ export class InitialEvaluationComponent {
     }
   }
 
-  protected addAmaRow(joint = ''): void {
+  protected addAmaRow(joint = '', laterality: '' | 'Derecha' | 'Izquierda' | 'Bilateral' = ''): void {
     this.step4Form.controls.amaMeasurements.push(
       this.fb.nonNullable.group({
         joint: [joint, Validators.required],
+        laterality: [laterality as '' | 'Derecha' | 'Izquierda' | 'Bilateral'],
         activeRom: [0, [Validators.required, Validators.min(0), Validators.max(360)]],
         passiveRom: [0, [Validators.required, Validators.min(0), Validators.max(360)]],
         danielsStrength: [4, [Validators.required, Validators.min(0), Validators.max(5)]],
@@ -484,10 +459,14 @@ export class InitialEvaluationComponent {
     this.step4Form.controls.amaMeasurements.removeAt(index);
   }
 
-  protected addSpecialTestRow(name = ''): void {
+  protected addSpecialTestRow(
+    name = '',
+    laterality: '' | 'Derecha' | 'Izquierda' | 'Bilateral' = '',
+  ): void {
     this.step4Form.controls.specialTests.push(
       this.fb.nonNullable.group({
         name: [name, Validators.required],
+        laterality: [laterality as '' | 'Derecha' | 'Izquierda' | 'Bilateral'],
         result: ['Negativo (-)' as 'Positivo (+)' | 'Negativo (-)'],
       }),
     );
@@ -519,30 +498,8 @@ export class InitialEvaluationComponent {
     }
   }
 
-  protected selectTestBattery(battery: 'general' | 'hombro'): void {
-    this.activeTestBattery.set(battery);
-  }
-
-  protected onToggleShoulderTest(event: {
-    name: string;
-    result: SpecialTestOutcome | null;
-  }): void {
-    const testsArray = this.step4Form.controls.specialTests;
-    const idx = testsArray.controls.findIndex((c) => c.controls.name.value === event.name);
-    if (event.result === null) {
-      if (idx >= 0) testsArray.removeAt(idx);
-      return;
-    }
-    if (idx >= 0) {
-      testsArray.at(idx).controls.result.setValue(event.result);
-    } else {
-      testsArray.push(
-        this.fb.nonNullable.group({
-          name: [event.name, Validators.required],
-          result: [event.result as SpecialTestOutcome],
-        }),
-      );
-    }
+  protected onExamResultsChange(next: ClinicalTestResult[]): void {
+    this.step4Form.controls.examResults.setValue(next);
   }
 
   protected finalizeEvaluation(): void {
@@ -553,7 +510,7 @@ export class InitialEvaluationComponent {
       }
     }
 
-    const record = this.buildRecordFromForms();
+    const record = this.buildRecordFromForms('completada', 5);
     const dialogRef = this.dialogService.open<
       EvaluationSummaryDialogResult,
       EvaluationSummaryDialogContext
@@ -571,24 +528,56 @@ export class InitialEvaluationComponent {
 
     dialogRef.closed$.subscribe((result) => {
       if (result?.confirmed) {
-        this.clearDraftFromStorage();
-        this.saved.emit(record);
+        void this.completeAndEmit(record);
       }
     });
   }
 
-  protected discardDraft(): void {
-    this.clearDraftFromStorage();
-    this.suppressDraftSave = true;
+  private async completeAndEmit(record: InitialEvaluationRecord): Promise<void> {
+    const saved = await this.persistCurrentProgress(5, 'completada', record);
+    if (saved) {
+      this.saved.emit(record);
+    }
+  }
+
+  private async persistCurrentProgress(
+    completedStep?: number,
+    statusOverride?: HistoryStatus,
+    explicitRecord?: InitialEvaluationRecord,
+  ): Promise<boolean> {
+    if (!this.step1Form.valid) return true;
+
+    this.savingStep.set(true);
+    this.stepSaveError.set(null);
     try {
-      const rec = this.initialRecord();
-      if (rec) {
-        this.populateFromRecord(rec);
-      } else {
-        this.resetForm(this.nextHistoryNumber());
-      }
+      const nextCompleted = Math.max(
+        1,
+        this.maxCompletedStep(),
+        completedStep ?? this.maxCompletedStep(),
+      );
+      const status: HistoryStatus =
+        statusOverride ??
+        (this.initialRecord()?.status === 'completada' ? 'completada' : 'en_progreso');
+      const record = explicitRecord ?? this.buildRecordFromForms(status, nextCompleted);
+
+      await this.historiesService.upsertHistory(record);
+      this.maxCompletedStep.set(nextCompleted);
+      this.lastSavedAt.set(
+        new Date().toLocaleTimeString('es-VE', {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      );
+      return true;
+    } catch (err) {
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : 'No se pudo guardar el avance en la base de datos. Verifica tu conexión a internet.';
+      this.stepSaveError.set(message);
+      return false;
     } finally {
-      this.suppressDraftSave = false;
+      this.savingStep.set(false);
     }
   }
 
@@ -621,15 +610,25 @@ export class InitialEvaluationComponent {
     return true;
   }
 
-  private buildRecordFromForms(): InitialEvaluationRecord {
+  private buildRecordFromForms(
+    status: HistoryStatus = 'en_progreso',
+    lastCompletedStep = 1,
+  ): InitialEvaluationRecord {
     const s1 = this.step1Form.getRawValue();
     const s2 = this.step2Form.getRawValue();
     const s3 = this.step3Form.getRawValue();
     const s4 = this.step4Form.getRawValue();
     const s5 = this.step5Form.getRawValue();
 
+    const isShoulderHistory =
+      this.defaultBattery() === 'hombro' ||
+      s4.examResults.some((r) => r.region === 'hombro') ||
+      s4.specialTests.some((t) => SHOULDER_BATTERY_TEST_SET.has(t.name));
+
     return {
-      historyKind: this.activeTestBattery() === 'hombro' ? 'hombro' : 'general',
+      historyKind: isShoulderHistory ? 'hombro' : 'general',
+      status,
+      lastCompletedStep,
       historyNumber: s1.historyNumber,
       admissionDate: s1.admissionDate,
       fullName: s1.fullName.trim(),
@@ -680,6 +679,7 @@ export class InitialEvaluationComponent {
         ? []
         : s4.amaMeasurements.map((m) => ({
             joint: String(m.joint),
+            ...(m.laterality ? { laterality: m.laterality } : {}),
             activeRom: Number(m.activeRom),
             passiveRom: Number(m.passiveRom),
             danielsStrength: Number(m.danielsStrength),
@@ -693,8 +693,10 @@ export class InitialEvaluationComponent {
             .join(' — '),
       specialTests: s4.specialTests.map((t) => ({
         name: String(t.name),
+        ...(t.laterality ? { laterality: t.laterality } : {}),
         result: t.result as 'Positivo (+)' | 'Negativo (-)',
       })),
+      ...(s4.examResults.length > 0 ? { examResults: s4.examResults } : {}),
       neurologicalTags: s4.neurologicalTags,
       neurologicalNotes: this.hideNeurologicalNotes() ? '' : s4.neurologicalNotes.trim(),
       functionalDiagnosis: s5.functionalDiagnosis.trim(),
@@ -703,101 +705,20 @@ export class InitialEvaluationComponent {
     };
   }
 
-  private saveDraftToStorage(): void {
-    const savedAt = this.draftService.save(this.initialRecord()?.historyNumber, {
-      currentStep: this.currentStep(),
-      step1: this.step1Form.getRawValue(),
-      step2: this.step2Form.getRawValue(),
-      step3: this.step3Form.getRawValue(),
-      step4: this.step4Form.getRawValue(),
-      step5: this.step5Form.getRawValue(),
-    });
-    if (savedAt) {
-      this.lastDraftSavedAt.set(savedAt);
-      this.draftRestored.set(false);
-    }
-  }
-
-  private restoreDraftIfPresent(): void {
-    const draft = this.draftService.load(this.initialRecord()?.historyNumber);
-    if (!draft) {
-      this.lastDraftSavedAt.set(null);
-      this.draftRestored.set(false);
-      return;
-    }
-
-    this.currentStep.set(draft.currentStep ?? 1);
-    if (draft.step1) this.step1Form.patchValue(draft.step1, { emitEvent: false });
-    if (draft.step2) this.step2Form.patchValue(draft.step2, { emitEvent: false });
-    if (draft.step3) this.step3Form.patchValue(draft.step3, { emitEvent: false });
-
-    if (draft.step4) {
-      const amaArray = this.step4Form.controls.amaMeasurements;
-      amaArray.clear({ emitEvent: false });
-      for (const m of draft.step4.amaMeasurements ?? []) {
-        amaArray.push(
-          this.fb.nonNullable.group({
-            joint: [m.joint, Validators.required],
-            activeRom: [m.activeRom, [Validators.required, Validators.min(0), Validators.max(360)]],
-            passiveRom: [m.passiveRom, [Validators.required, Validators.min(0), Validators.max(360)]],
-            danielsStrength: [m.danielsStrength, [Validators.required, Validators.min(0), Validators.max(5)]],
-            painOnMovement: [m.painOnMovement],
-          }),
-          { emitEvent: false },
-        );
-      }
-
-      const testsArray = this.step4Form.controls.specialTests;
-      testsArray.clear({ emitEvent: false });
-      for (const t of draft.step4.specialTests ?? []) {
-        testsArray.push(
-          this.fb.nonNullable.group({
-            name: [t.name, Validators.required],
-            result: [t.result],
-          }),
-          { emitEvent: false },
-        );
-      }
-
-      this.step4Form.patchValue(
-        {
-          paraclinicalTags: draft.step4.paraclinicalTags ?? [],
-          paraclinicalNotes: draft.step4.paraclinicalNotes ?? '',
-          gaitPostureTags: draft.step4.gaitPostureTags ?? [],
-          gaitPostureNotes: draft.step4.gaitPostureNotes ?? '',
-          amaConserved: draft.step4.amaConserved ?? (draft.step4.amaMeasurements?.length ?? 0) === 0,
-          palpationTags: draft.step4.palpationTags ?? [],
-          palpationNotes: draft.step4.palpationNotes ?? '',
-          neurologicalTags: draft.step4.neurologicalTags ?? [],
-          neurologicalNotes: draft.step4.neurologicalNotes ?? '',
-        },
-        { emitEvent: false },
-      );
-    }
-
-    if (draft.step5) {
-      this.step5Form.patchValue(
-        {
-          functionalDiagnosis: draft.step5.functionalDiagnosis ?? '',
-          suggestedTherapies: (draft.step5.suggestedTherapies ?? []).map(normalizeLegacyTherapyName),
-          recommendedSessions: draft.step5.recommendedSessions ?? 10,
-        },
-        { emitEvent: false },
-      );
-    }
-
-    this.lastDraftSavedAt.set(draft.savedAt ?? null);
-    this.draftRestored.set(true);
-  }
-
-  private clearDraftFromStorage(): void {
-    this.draftService.clear(this.initialRecord()?.historyNumber);
-    this.lastDraftSavedAt.set(null);
-    this.draftRestored.set(false);
-  }
-
   private populateFromRecord(rec: InitialEvaluationRecord): void {
-    this.currentStep.set(1);
+    const isPrefilledNew = rec.status === 'en_progreso' && rec.lastCompletedStep === 0;
+    const resumeStep =
+      rec.status === 'en_progreso'
+        ? Math.min(5, Math.max(1, (rec.lastCompletedStep ?? 1) + 1))
+        : 1;
+    this.currentStep.set(resumeStep);
+    this.maxCompletedStep.set(
+      rec.status === 'completada'
+        ? 5
+        : (rec.lastCompletedStep ?? (rec.anamnesis.trim().length > 0 ? 5 : 0)),
+    );
+    this.lastSavedAt.set(null);
+    this.stepSaveError.set(null);
     this.step1Attempted.set(false);
     this.step2Attempted.set(false);
     this.step3Attempted.set(false);
@@ -835,7 +756,7 @@ export class InitialEvaluationComponent {
 
     this.step3Form.patchValue({
       affectedZones: [...rec.affectedZones],
-      evaIntensity: rec.evaIntensity,
+      evaIntensity: isPrefilledNew ? null : rec.evaIntensity,
       painTypes: [...rec.painTypes],
       painDepth: rec.painDepth,
       painPhase: rec.painPhase,
@@ -854,6 +775,7 @@ export class InitialEvaluationComponent {
       this.step4Form.controls.amaMeasurements.push(
         this.fb.nonNullable.group({
           joint: [m.joint, Validators.required],
+          laterality: [(m.laterality ?? '') as '' | 'Derecha' | 'Izquierda' | 'Bilateral'],
           activeRom: [m.activeRom, [Validators.required, Validators.min(0), Validators.max(360)]],
           passiveRom: [m.passiveRom, [Validators.required, Validators.min(0), Validators.max(360)]],
           danielsStrength: [m.danielsStrength, [Validators.required, Validators.min(0), Validators.max(5)]],
@@ -867,6 +789,7 @@ export class InitialEvaluationComponent {
       this.step4Form.controls.specialTests.push(
         this.fb.nonNullable.group({
           name: [t.name, Validators.required],
+          laterality: [(t.laterality ?? '') as '' | 'Derecha' | 'Izquierda' | 'Bilateral'],
           result: [t.result],
         }),
       );
@@ -880,6 +803,7 @@ export class InitialEvaluationComponent {
       amaConserved: rec.amaMeasurements.length === 0,
       palpationTags: [...(rec.palpationTags ?? [])],
       palpationNotes: rec.palpationNotes,
+      examResults: [...(rec.examResults ?? [])],
       neurologicalTags: [...rec.neurologicalTags],
       neurologicalNotes: rec.neurologicalNotes,
     });
@@ -889,17 +813,13 @@ export class InitialEvaluationComponent {
       suggestedTherapies: rec.suggestedTherapies.map(normalizeLegacyTherapyName),
       recommendedSessions: rec.recommendedSessions,
     });
-
-    if (
-      rec.historyKind === 'hombro' ||
-      rec.specialTests.some((t) => SHOULDER_BATTERY_TEST_SET.has(t.name))
-    ) {
-      this.activeTestBattery.set('hombro');
-    }
   }
 
   private resetForm(historyNumber = 'HIST-2026-001'): void {
     this.currentStep.set(1);
+    this.maxCompletedStep.set(0);
+    this.lastSavedAt.set(null);
+    this.stepSaveError.set(null);
     this.step1Attempted.set(false);
     this.step2Attempted.set(false);
     this.step3Attempted.set(false);
@@ -959,6 +879,7 @@ export class InitialEvaluationComponent {
       amaConserved: true,
       palpationTags: [],
       palpationNotes: '',
+      examResults: [],
       neurologicalTags: [],
       neurologicalNotes: '',
     });
@@ -971,6 +892,5 @@ export class InitialEvaluationComponent {
 
     this.step4Form.controls.amaMeasurements.clear();
     this.step4Form.controls.specialTests.clear();
-    this.activeTestBattery.set(this.defaultBattery());
   }
 }
