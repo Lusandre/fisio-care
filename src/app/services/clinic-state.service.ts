@@ -417,20 +417,7 @@ export class ClinicStateService {
     if (isWeekendIso(payload.date)) {
       return { ok: false, error: 'Solo se pueden agendar citas de lunes a viernes.' };
     }
-    const duration = payload.durationMinutes ?? 60;
-    const conflict = this.hasAppointmentConflict({
-      therapistId: payload.therapistId,
-      date: payload.date,
-      time: payload.time,
-      durationMinutes: duration,
-    });
-
-    if (conflict) {
-      return {
-        ok: false,
-        error: 'Choque de horario: el fisioterapeuta ya tiene una cita que inicia a esa misma hora.',
-      };
-    }
+    const duration = payload.durationMinutes ?? 120;
 
     if (environment.useSupabase && this.clinicRepo && this.auth.user()) {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -521,21 +508,6 @@ export class ClinicStateService {
       return { ok: false, error: 'La duración debe estar entre 30 y 240 minutos.' };
     }
 
-    const conflict = this.hasAppointmentConflict({
-      therapistId: current.therapistId,
-      date: payload.date,
-      time: payload.time,
-      durationMinutes: duration,
-      excludeAppointmentId: appointmentId,
-    });
-
-    if (conflict) {
-      return {
-        ok: false,
-        error: 'Choque de horario: el fisioterapeuta ya tiene una cita que inicia a esa misma hora.',
-      };
-    }
-
     if (environment.useSupabase && this.clinicRepo && this.auth.user()) {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
         return {
@@ -587,21 +559,7 @@ export class ClinicStateService {
     if (isWeekendIso(payload.date)) {
       return { ok: false, error: 'Solo se pueden agendar citas de lunes a viernes.' };
     }
-    const duration = payload.durationMinutes ?? 60;
-    const conflict = this.hasAppointmentConflict({
-      therapistId: payload.therapistId,
-      date: payload.date,
-      time: payload.time,
-      durationMinutes: duration,
-      excludeAppointmentId: appointmentId,
-    });
-
-    if (conflict) {
-      return {
-        ok: false,
-        error: 'Choque de horario: el fisioterapeuta ya tiene otra cita que inicia a esa misma hora.',
-      };
-    }
+    const duration = payload.durationMinutes ?? 120;
 
     if (environment.useSupabase && this.clinicRepo && this.auth.user() && current) {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {

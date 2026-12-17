@@ -3,6 +3,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideAlertCircle,
   lucideBedDouble,
+  lucideBellRing,
   lucideCheckCircle2,
   lucideStethoscope,
   lucideUsers,
@@ -10,12 +11,19 @@ import {
 } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { AppliedTherapy, MobilityLevel, StationId, TherapyOption } from '../../models/station.models';
 import { ClinicStateService } from '../../services/clinic-state.service';
 import { PhysioStationService } from '../../services/physio-station.service';
+import { TherapyTimerService } from '../../services/therapy-timer.service';
 import { StationAttentionPanelComponent } from './components/station-attention-panel/station-attention-panel.component';
 import { StationBedsBarComponent } from './components/station-beds-bar/station-beds-bar.component';
 import { StationWaitingListComponent } from './components/station-waiting-list/station-waiting-list.component';
+import {
+  TherapyTimerDialogComponent,
+  TherapyTimerDialogContext,
+  TherapyTimerDialogResult,
+} from './components/therapy-timer-dialog/therapy-timer-dialog.component';
 
 @Component({
   selector: 'app-station',
@@ -35,6 +43,7 @@ import { StationWaitingListComponent } from './components/station-waiting-list/s
       lucideX,
       lucideUsers,
       lucideBedDouble,
+      lucideBellRing,
     }),
   ],
   templateUrl: './station.component.html',
@@ -42,7 +51,9 @@ import { StationWaitingListComponent } from './components/station-waiting-list/s
 })
 export class StationComponent {
   readonly stationService = inject(PhysioStationService);
+  readonly timerService = inject(TherapyTimerService);
   private readonly clinicState = inject(ClinicStateService);
+  private readonly dialogService = inject(HlmDialogService);
 
   readonly mobileTab = signal<'queue' | 'attention'>('queue');
   readonly isSubmitting = signal(false);
@@ -117,9 +128,47 @@ export class StationComponent {
 
   onToggleTherapy(option: TherapyOption): void {
     const patient = this.stationService.activePatient();
-    if (patient) {
-      this.stationService.toggleTherapy(patient.id, option);
+    const station = this.stationService.activePatientStation();
+    const draft = this.stationService.activeDraft();
+    if (!patient || !station || !draft) return;
+
+    const alreadySelected = draft.appliedTherapies.some((t) => t.optionId === option.id);
+    if (alreadySelected) {
+      this.stationService.removeTherapy(patient.id, option.id);
+      return;
     }
+
+    const ref = this.dialogService.open(TherapyTimerDialogComponent, {
+      contentClass:
+        'w-[calc(100vw-1.5rem)] max-w-[500px] max-h-[90dvh] overflow-y-auto p-4 sm:p-6',
+      context: {
+        option,
+        patientName: patient.fullName,
+        stationLabel: station.shortLabel,
+        defaultZone: patient.affectedZone || 'Zona tratada',
+      } satisfies TherapyTimerDialogContext,
+    });
+
+    ref.closed$.subscribe((raw) => {
+      const result = raw as TherapyTimerDialogResult | undefined;
+      if (!result?.confirmed) return;
+
+      this.stationService.addTherapy(patient.id, option, {
+        zone: result.zone,
+        parameters: result.parameters,
+      });
+
+      if (result.enableTimer) {
+        this.timerService.startTimer({
+          patientId: patient.id,
+          patientName: patient.fullName,
+          stationLabel: station.shortLabel,
+          optionId: option.id,
+          therapyName: option.name,
+          durationMinutes: result.durationMinutes,
+        });
+      }
+    });
   }
 
   onUpdateTherapyDetail(payload: {

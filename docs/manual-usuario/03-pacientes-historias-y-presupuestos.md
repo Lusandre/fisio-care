@@ -20,3 +20,9 @@
   3. Usa **Guardar Presupuesto**, **Copiar texto** (listo para WhatsApp) o **Imprimir / PDF**.
 
 ![Presupuestos Desktop](./assets/04-presupuestos-desktop.png)
+
+
+## Documentos y Récipes Adjuntos (`/pacientes` > Historias Médicas)
+- En la pestaña **Historias Médicas** de cada paciente se pueden adjuntar fotos de récipes, órdenes médicas, informes o estudios en **PDF** mediante **Subir archivo / foto** o **Tomar foto** (cámara del dispositivo).
+- Las fotografías se procesan automáticamente en el navegador antes de subirse: se redimensionan a un máximo de **1200 px** de ancho, se convierten a **escala de grises** con contraste mejorado y se exportan en formato **WebP** ligero.
+- Cada documento puede abrirse en el visor integrado con controles de **Zoom (`Ajustar`, `100%`, `150%`, `200%`)** para leer letra pequeña con claridad.

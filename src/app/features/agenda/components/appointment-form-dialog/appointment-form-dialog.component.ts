@@ -148,7 +148,7 @@ export class AppointmentFormDialogComponent {
   });
   protected readonly time = signal(this.ctx.appointment?.time ?? this.ctx.initialTime);
   protected readonly durationMinutes = signal(
-    this.ctx.appointment?.durationMinutes ?? this.ctx.initialDurationMinutes ?? 60,
+    this.ctx.appointment?.durationMinutes ?? this.ctx.initialDurationMinutes ?? 120,
   );
 
   protected readonly selectedPatientId = signal(
@@ -430,8 +430,6 @@ export class AppointmentFormDialogComponent {
       this.formError.set('Solo se pueden agendar citas de lunes a viernes.');
       return;
     }
-
-    if (this.hasScheduleConflict()) return;
 
     let patientId = this.selectedPatientId();
     if (!this.isEditMode && this.quickPatientMode()) {

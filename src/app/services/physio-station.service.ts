@@ -16,6 +16,7 @@ import {
   WaitingRoomPatient,
 } from '../models/station.models';
 import { ClinicStateService } from './clinic-state.service';
+import { TherapyTimerService } from './therapy-timer.service';
 
 const STATION_STORAGE_KEY = 'fisio_station_v2';
 
@@ -136,6 +137,7 @@ function createEmptyEightStations(): Station[] {
 export class PhysioStationService {
   private readonly destroyRef = inject(DestroyRef);
   private readonly clinicState = inject(ClinicStateService);
+  private readonly timerService = inject(TherapyTimerService);
   private readonly auth = inject(AuthService);
   private readonly stationRepo = inject(STATION_REPOSITORY, { optional: true });
 
@@ -527,11 +529,45 @@ export class PhysioStationService {
     this.updateDraft(patientId, (d) => ({ ...d, clinicalNotes }));
   }
 
+  addTherapy(
+    patientId: string,
+    option: TherapyOption,
+    details?: { zone?: string; parameters?: string },
+  ): void {
+    const patient = this.getPatientById(patientId);
+    this.updateDraft(patientId, (d) => {
+      if (d.appliedTherapies.some((t) => t.optionId === option.id)) {
+        return d;
+      }
+      const nextTherapy: AppliedTherapy = {
+        optionId: option.id,
+        name: option.name,
+        category: option.category,
+        hasAdditionalCharge: option.hasAdditionalCharge,
+        zone: details?.zone?.trim() || patient?.affectedZone || 'Zona tratada',
+        parameters: details?.parameters?.trim() ?? option.defaultParamHint,
+      };
+      return {
+        ...d,
+        appliedTherapies: [...d.appliedTherapies, nextTherapy],
+      };
+    });
+  }
+
+  removeTherapy(patientId: string, optionId: string): void {
+    this.timerService.cancelTimer(patientId, optionId);
+    this.updateDraft(patientId, (d) => ({
+      ...d,
+      appliedTherapies: d.appliedTherapies.filter((t) => t.optionId !== optionId),
+    }));
+  }
+
   toggleTherapy(patientId: string, option: TherapyOption): void {
     const patient = this.getPatientById(patientId);
     this.updateDraft(patientId, (d) => {
       const exists = d.appliedTherapies.some((t) => t.optionId === option.id);
       if (exists) {
+        this.timerService.cancelTimer(patientId, option.id);
         return {
           ...d,
           appliedTherapies: d.appliedTherapies.filter((t) => t.optionId !== option.id),
@@ -628,6 +664,7 @@ export class PhysioStationService {
         delete next[patient.id];
         return next;
       });
+      this.timerService.clearPatientTimers(patient.id);
 
       const nextOccupied = this._stations().find((s) => s.status === 'Ocupada');
       this.selectedStationId.set(nextOccupied?.id ?? null);

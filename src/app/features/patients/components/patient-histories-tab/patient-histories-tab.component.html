@@ -21,6 +21,194 @@
     }
   </div>
 
+  <!-- Documentos y Récipes Adjuntos -->
+  <section hlmCard class="py-4 shadow-none">
+    <div hlmCardContent class="flex flex-col gap-3 px-4 sm:px-5">
+      <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex items-center gap-2">
+          <span class="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center rounded-lg">
+            <ng-icon name="lucidePaperclip" size="16" aria-hidden="true" />
+          </span>
+          <div class="min-w-0">
+            <h4 class="text-foreground text-xs font-bold uppercase tracking-wide">
+              Documentos y Récipes Adjuntos
+            </h4>
+            <p class="text-muted-foreground text-[11px]">
+              Fotos de récipes, órdenes médicas o estudios (máx. 1.5 MB por archivo optimizado).
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            size="sm"
+            class="min-h-11 gap-1.5 text-xs sm:min-h-9"
+            [disabled]="loadingDocuments()"
+            (click)="loadPatientDocuments()"
+          >
+            @if (loadingDocuments()) {
+              <hlm-spinner />
+              <span>Cargando...</span>
+            } @else {
+              <ng-icon name="lucideFolderOpen" size="14" aria-hidden="true" />
+              <span>{{ documentsVisible() ? 'Actualizar adjuntos' : 'Ver archivos adjuntos' }}</span>
+            }
+          </button>
+
+          @if (canManageDocuments()) {
+            <button
+              hlmBtn
+              type="button"
+              variant="outline"
+              size="sm"
+              class="min-h-11 gap-1.5 text-xs sm:min-h-9"
+              (click)="openCameraUpload()"
+            >
+              <ng-icon name="lucideCamera" size="14" aria-hidden="true" />
+              <span>Tomar foto</span>
+            </button>
+
+            <label class="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors sm:min-h-9">
+              <ng-icon name="lucideUpload" size="14" aria-hidden="true" />
+              <span>Subir archivo / foto</span>
+              <input
+                type="file"
+                accept="image/*,application/pdf"
+                class="sr-only"
+                (change)="onFileSelected($event)"
+              />
+            </label>
+          }
+        </div>
+      </div>
+
+      @if (documentsService.errorMessage(); as docErr) {
+        <p role="alert" class="text-destructive text-xs font-medium">{{ docErr }}</p>
+      }
+
+      @if (!documentsVisible()) {
+        <p class="text-muted-foreground text-[11px]">
+          Los archivos adjuntos no se cargan automáticamente. Presiona <strong>Ver archivos adjuntos</strong> cuando necesites consultarlos.
+        </p>
+      } @else if (loadingDocuments() && patientDocuments().length === 0) {
+        <div class="text-muted-foreground flex items-center gap-2 py-3 text-xs">
+          <hlm-spinner />
+          <span>Cargando documentos adjuntos...</span>
+        </div>
+      } @else if (patientDocuments().length === 0) {
+        <p class="border-border bg-muted/20 text-muted-foreground rounded-lg border border-dashed px-3 py-4 text-center text-xs">
+          No hay récipes o documentos adjuntos para este paciente.
+        </p>
+      } @else {
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          @for (doc of patientDocuments(); track doc.id) {
+            <article class="border-border bg-muted/20 flex flex-col justify-between gap-2.5 rounded-xl border p-3">
+              <div class="flex items-start gap-2.5">
+                <button
+                  type="button"
+                  (click)="openViewer(doc)"
+                  class="border-border bg-card hover:border-primary/50 flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border transition-colors"
+                  [attr.aria-label]="'Ver ' + doc.title"
+                >
+                  @if (doc.mimeType.startsWith('image/')) {
+                    <ng-icon name="lucideImage" size="20" class="text-primary" aria-hidden="true" />
+                  } @else {
+                    <ng-icon name="lucideFileText" size="20" class="text-primary" aria-hidden="true" />
+                  }
+                </button>
+
+                <div class="flex min-w-0 flex-1 flex-col gap-1">
+                  <button
+                    type="button"
+                    (click)="openViewer(doc)"
+                    class="text-foreground hover:text-primary truncate text-left text-xs font-semibold"
+                  >
+                    {{ doc.title }}
+                  </button>
+                  <div class="flex flex-wrap items-center gap-1">
+                    <span hlmBadge variant="secondary" class="px-1.5 py-0 text-[10px]">
+                      {{ getCategoryLabel(doc.category) }}
+                    </span>
+                    @if (doc.historyNumber) {
+                      <span hlmBadge variant="outline" class="px-1.5 py-0 text-[10px]">
+                        {{ doc.historyNumber }}
+                      </span>
+                    }
+                  </div>
+                  <span class="text-muted-foreground text-[11px]">
+                    {{ formatDocDate(doc.createdAt) }} · {{ formatDocSize(doc.fileSizeBytes) }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1">
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  class="min-h-9 gap-1 text-xs"
+                  (click)="openViewer(doc)"
+                >
+                  <ng-icon name="lucideEye" size="13" aria-hidden="true" />
+                  <span>Ver / Zoom</span>
+                </button>
+
+                @if (canManageDocuments()) {
+                  @if (confirmDeleteDocId() === doc.id) {
+                    <div class="flex items-center gap-1">
+                      <button
+                        hlmBtn
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        class="min-h-9 text-xs"
+                        [disabled]="documentsService.deletingId() === doc.id"
+                        (click)="confirmDeleteDocument(doc)"
+                      >
+                        @if (documentsService.deletingId() === doc.id) {
+                          <hlm-spinner />
+                        } @else {
+                          Confirmar
+                        }
+                      </button>
+                      <button
+                        hlmBtn
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        class="min-h-9 text-xs"
+                        (click)="cancelDeleteDocument()"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  } @else {
+                    <button
+                      hlmBtn
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      class="text-muted-foreground hover:text-destructive min-h-9 gap-1 text-xs"
+                      (click)="requestDeleteDocument(doc.id)"
+                      [attr.aria-label]="'Eliminar ' + doc.title"
+                    >
+                      <ng-icon name="lucideTrash2" size="13" aria-hidden="true" />
+                      <span>Eliminar</span>
+                    </button>
+                  }
+                }
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </div>
+  </section>
+
   @for (hist of histories(); track hist.historyNumber) {
     <article hlmCard class="py-4 shadow-none">
       <div hlmCardContent class="flex flex-col gap-4 px-4 sm:px-5">

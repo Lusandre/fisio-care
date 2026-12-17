@@ -1,12 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideActivity,
   lucideBedDouble,
+  lucideBellRing,
   lucideCheckCircle2,
   lucideClock,
   lucideHand,
   lucideSparkles,
+  lucideX,
   lucideZap,
 } from '@ng-icons/lucide';
 import { BrnSelectImports } from '@spartan-ng/brain/select';
@@ -28,6 +30,7 @@ import {
   TherapyOption,
   WaitingRoomPatient,
 } from '../../../../models/station.models';
+import { TherapyTimerService } from '../../../../services/therapy-timer.service';
 
 @Component({
   selector: 'app-station-attention-panel',
@@ -52,12 +55,16 @@ import {
       lucideSparkles,
       lucideHand,
       lucideActivity,
+      lucideBellRing,
+      lucideX,
     }),
   ],
   templateUrl: './station-attention-panel.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StationAttentionPanelComponent {
+  protected readonly timerService = inject(TherapyTimerService);
+
   readonly patient = input<WaitingRoomPatient | null>(null);
   readonly station = input<Station | null>(null);
   readonly draft = input<StationSessionDraft | null>(null);

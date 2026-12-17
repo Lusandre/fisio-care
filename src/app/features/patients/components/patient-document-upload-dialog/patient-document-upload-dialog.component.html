@@ -1,0 +1,259 @@
+<hlm-dialog-header>
+  <h3 hlmDialogTitle class="text-foreground text-lg font-bold">
+    Adjuntar récipe o documento
+  </h3>
+  <p hlmDialogDescription class="text-xs">
+    Paciente: <strong class="text-foreground">{{ ctx.patientName }}</strong>. Las fotos se optimizan automáticamente (máx. 1200 px, escala de grises, alto contraste y WebP).
+  </p>
+</hlm-dialog-header>
+
+<form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pt-2">
+  <!-- Zona de cámara / vista previa -->
+  @if (cameraActive()) {
+    <div class="border-border bg-muted/30 flex flex-col gap-3 rounded-xl border p-3">
+      <div class="relative overflow-hidden rounded-lg bg-black">
+        <video
+          #cameraVideo
+          autoplay
+          playsinline
+          muted
+          class="max-h-72 w-full object-contain"
+        ></video>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <label class="border-border bg-card hover:bg-muted/60 text-foreground inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-medium sm:min-h-9">
+          <ng-icon name="lucideUpload" size="14" aria-hidden="true" />
+          <span>Elegir archivo en su lugar</span>
+          <input
+            type="file"
+            accept="image/*,application/pdf"
+            class="sr-only"
+            (change)="handleFileInput($event)"
+          />
+        </label>
+
+        <button
+          hlmBtn
+          type="button"
+          class="min-h-11 gap-2 sm:min-h-9"
+          (click)="captureFromCamera()"
+        >
+          <ng-icon name="lucideCamera" size="16" aria-hidden="true" />
+          <span>Capturar foto</span>
+        </button>
+      </div>
+    </div>
+  } @else if (processing()) {
+    <div class="border-border bg-muted/30 text-muted-foreground flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border p-6 text-xs">
+      <hlm-spinner />
+      <span>Optimizando imagen en escala de grises y WebP...</span>
+    </div>
+  } @else if (processedImage(); as img) {
+    <div class="border-border bg-muted/30 flex flex-col gap-2.5 rounded-xl border p-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span hlmBadge variant="secondary" class="text-[11px]">
+            {{ img.processedWidth }} × {{ img.processedHeight }} px · WebP
+          </span>
+          <span hlmBadge variant="outline" class="text-[11px]">
+            {{ formatSize(img.originalSizeBytes) }} → {{ formatSize(img.processedSizeBytes) }}
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          @if (ctx.mode === 'camera') {
+            <button
+              hlmBtn
+              type="button"
+              variant="outline"
+              size="sm"
+              class="min-h-9 gap-1 text-xs"
+              (click)="retakePhoto()"
+            >
+              <ng-icon name="lucideRotateCcw" size="13" aria-hidden="true" />
+              Repetir
+            </button>
+          }
+          <label class="border-border bg-card hover:bg-muted/60 text-foreground inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-xs font-medium">
+            <ng-icon name="lucideUpload" size="13" aria-hidden="true" />
+            <span>Cambiar</span>
+            <input
+              type="file"
+              accept="image/*,application/pdf"
+              class="sr-only"
+              (change)="handleFileInput($event)"
+            />
+          </label>
+        </div>
+      </div>
+
+      @if (previewUrl(); as url) {
+        <div class="border-border bg-card overflow-hidden rounded-lg border">
+          <img
+            [src]="url"
+            alt="Vista previa optimizada del documento"
+            class="max-h-64 w-full object-contain"
+          />
+        </div>
+      }
+    </div>
+  } @else if (pdfFile(); as pdf) {
+    <div class="border-border bg-muted/30 flex items-center justify-between gap-3 rounded-xl border p-3.5">
+      <div class="flex min-w-0 items-center gap-2.5">
+        <span class="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-lg">
+          <ng-icon name="lucideFileText" size="20" aria-hidden="true" />
+        </span>
+        <div class="min-w-0">
+          <p class="text-foreground truncate text-xs font-semibold">{{ pdf.name }}</p>
+          <p class="text-muted-foreground text-[11px]">PDF · {{ formatSize(pdf.size) }}</p>
+        </div>
+      </div>
+      <label class="border-border bg-card hover:bg-muted/60 text-foreground inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-xs font-medium">
+        <span>Cambiar</span>
+        <input
+          type="file"
+          accept="image/*,application/pdf"
+          class="sr-only"
+          (change)="handleFileInput($event)"
+        />
+      </label>
+    </div>
+  } @else {
+    <div class="border-border bg-muted/20 flex flex-col items-center gap-3 rounded-xl border border-dashed p-5 text-center">
+      @if (cameraError(); as camErr) {
+        <p class="text-amber-700 dark:text-amber-300 text-xs font-medium">{{ camErr }}</p>
+      } @else {
+        <p class="text-muted-foreground text-xs">
+          Selecciona una foto, un PDF o captura directamente con la cámara del dispositivo.
+        </p>
+      }
+      <div class="flex flex-wrap items-center justify-center gap-2">
+        <label class="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold sm:min-h-9">
+          <ng-icon name="lucideCamera" size="15" aria-hidden="true" />
+          <span>Cámara del dispositivo</span>
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            class="sr-only"
+            (change)="handleFileInput($event)"
+          />
+        </label>
+        <label class="border-border bg-card hover:bg-muted/60 text-foreground inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border px-3.5 text-xs font-medium sm:min-h-9">
+          <ng-icon name="lucideUpload" size="15" aria-hidden="true" />
+          <span>Subir imagen o PDF</span>
+          <input
+            type="file"
+            accept="image/*,application/pdf"
+            class="sr-only"
+            (change)="handleFileInput($event)"
+          />
+        </label>
+      </div>
+    </div>
+  }
+
+  <!-- Metadatos del documento -->
+  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div hlmField>
+      <label hlmFieldLabel for="doc-title">Título del documento *</label>
+      <input
+        hlmInput
+        id="doc-title"
+        type="text"
+        formControlName="title"
+        placeholder="Ej. Récipe Traumatología"
+        class="min-h-11 sm:min-h-9"
+      />
+      @if ((form.controls.title.touched || submitted()) && form.controls.title.invalid) {
+        <hlm-field-error>Ingresa un título para identificar el documento.</hlm-field-error>
+      }
+    </div>
+
+    <div hlmField>
+      <label hlmFieldLabel for="doc-category">Categoría *</label>
+      <hlm-select
+        [value]="form.controls.category.value"
+        [itemToString]="categoryItemToString"
+        (valueChange)="onCategoryChange($event)"
+      >
+        <hlm-select-trigger
+          id="doc-category"
+          class="min-h-11 w-full sm:min-h-9"
+          aria-label="Seleccionar categoría del documento"
+        >
+          <hlm-select-value />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          @for (cat of categories; track cat.id) {
+            <hlm-select-item [value]="cat.id">{{ cat.label }}</hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
+    </div>
+  </div>
+
+  @if (ctx.histories.length > 0) {
+    <div hlmField>
+      <label hlmFieldLabel for="doc-history">Vincular a historia médica (opcional)</label>
+      <hlm-select
+        [value]="form.controls.historyNumber.value"
+        [itemToString]="historyItemToString"
+        (valueChange)="onHistoryChange($event)"
+      >
+        <hlm-select-trigger
+          id="doc-history"
+          class="min-h-11 w-full sm:min-h-9"
+          aria-label="Asociar documento a una historia médica"
+        >
+          <hlm-select-value />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal>
+          <hlm-select-item value="none">General del paciente (sin historia específica)</hlm-select-item>
+          @for (h of ctx.histories; track h.historyNumber) {
+            <hlm-select-item [value]="h.historyNumber">
+              {{ h.historyNumber }} · {{ h.medicalDiagnosis || 'Evaluación inicial' }}
+            </hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
+    </div>
+  }
+
+  @if (errorMessage(); as err) {
+    <div
+      role="alert"
+      class="border-destructive/30 bg-destructive/10 text-destructive flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium"
+    >
+      <ng-icon name="lucideAlertCircle" size="16" class="shrink-0" aria-hidden="true" />
+      <span>{{ err }}</span>
+    </div>
+  }
+
+  <hlm-dialog-footer class="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      class="min-h-11 sm:min-h-9"
+      [disabled]="saving()"
+      (click)="cancel()"
+    >
+      Cancelar
+    </button>
+    <button
+      hlmBtn
+      type="submit"
+      class="min-h-11 gap-2 sm:min-h-9"
+      [disabled]="saving() || processing()"
+    >
+      @if (saving()) {
+        <hlm-spinner />
+        <span>Subiendo...</span>
+      } @else {
+        <ng-icon name="lucideUpload" size="15" aria-hidden="true" />
+        <span>Guardar documento</span>
+      }
+    </button>
+  </hlm-dialog-footer>
+</form>

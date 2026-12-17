@@ -115,10 +115,35 @@
                 Parámetros / Zona aplicada (opcional)
               </p>
               @for (item of activeDraft.appliedTherapies; track item.optionId) {
+                @let timer = timerService.getTimerForTherapy(activePatient.id, item.optionId);
                 <div class="grid grid-cols-1 gap-2 rounded-lg border border-border bg-muted/20 p-2.5 sm:grid-cols-12 sm:items-center">
-                  <span class="text-xs font-semibold text-foreground sm:col-span-4">
-                    {{ item.name }}
-                  </span>
+                  <div class="flex flex-wrap items-center gap-1.5 sm:col-span-4">
+                    <span class="text-xs font-semibold text-foreground">
+                      {{ item.name }}
+                    </span>
+                    @if (timer) {
+                      @if (timer.status === 'completed') {
+                        <span class="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white">
+                          <ng-icon name="lucideBellRing" size="11" aria-hidden="true" />
+                          ¡Listo!
+                        </span>
+                      } @else {
+                        <span class="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-bold tabular-nums text-primary">
+                          <ng-icon name="lucideClock" size="11" aria-hidden="true" />
+                          {{ timerService.formatRemaining(timer) }}
+                        </span>
+                      }
+                      <button
+                        type="button"
+                        (click)="timerService.cancelTimer(activePatient.id, item.optionId)"
+                        class="text-muted-foreground hover:text-destructive inline-flex size-6 items-center justify-center rounded-md"
+                        [attr.aria-label]="'Cancelar temporizador de ' + item.name"
+                        title="Cancelar temporizador"
+                      >
+                        <ng-icon name="lucideX" size="12" aria-hidden="true" />
+                      </button>
+                    }
+                  </div>
                   <input
                     hlmInput
                     type="text"

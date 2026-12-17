@@ -1,0 +1,154 @@
+<hlm-dialog-header>
+  <div class="flex flex-wrap items-center gap-2 pr-6">
+    <h3 hlmDialogTitle class="text-foreground text-base font-bold sm:text-lg">
+      {{ ctx.document.title }}
+    </h3>
+    <span hlmBadge variant="secondary" class="text-[11px]">{{ categoryLabel() }}</span>
+    @if (ctx.document.historyNumber) {
+      <span hlmBadge variant="outline" class="text-[11px]">{{ ctx.document.historyNumber }}</span>
+    }
+  </div>
+  <p hlmDialogDescription class="text-xs">
+    {{ formattedSize() }}
+    @if (ctx.document.processedWidth && ctx.document.processedHeight) {
+      · {{ ctx.document.processedWidth }} × {{ ctx.document.processedHeight }} px (WebP)
+    }
+  </p>
+</hlm-dialog-header>
+
+<div class="flex flex-col gap-3 pt-2">
+  @if (isImage()) {
+    <!-- Controles de zoom -->
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Controles de zoom">
+        <button
+          hlmBtn
+          type="button"
+          size="sm"
+          [variant]="zoomPercent() === 'fit' ? 'default' : 'outline'"
+          class="min-h-9 text-xs"
+          (click)="setZoom('fit')"
+        >
+          Ajustar
+        </button>
+        <button
+          hlmBtn
+          type="button"
+          size="sm"
+          [variant]="zoomPercent() === 100 ? 'default' : 'outline'"
+          class="min-h-9 text-xs"
+          (click)="setZoom(100)"
+        >
+          100%
+        </button>
+        <button
+          hlmBtn
+          type="button"
+          size="sm"
+          [variant]="zoomPercent() === 150 ? 'default' : 'outline'"
+          class="min-h-9 gap-1 text-xs"
+          (click)="setZoom(150)"
+        >
+          <ng-icon name="lucideZoomIn" size="13" aria-hidden="true" />
+          150%
+        </button>
+        <button
+          hlmBtn
+          type="button"
+          size="sm"
+          [variant]="zoomPercent() === 200 ? 'default' : 'outline'"
+          class="min-h-9 gap-1 text-xs"
+          (click)="setZoom(200)"
+        >
+          <ng-icon name="lucideZoomIn" size="13" aria-hidden="true" />
+          200%
+        </button>
+      </div>
+
+      @if (signedUrl(); as url) {
+        <a
+          hlmBtn
+          variant="outline"
+          size="sm"
+          [href]="url"
+          target="_blank"
+          rel="noopener noreferrer"
+          [download]="ctx.document.title + '.webp'"
+          class="min-h-9 gap-1.5 text-xs"
+        >
+          <ng-icon name="lucideDownload" size="14" aria-hidden="true" />
+          Descargar
+        </a>
+      }
+    </div>
+  }
+
+  <!-- Área de visualización -->
+  <div class="border-border bg-muted/30 max-h-[65dvh] min-h-56 overflow-auto rounded-xl border p-2 [scrollbar-gutter:stable]">
+    @if (loadingUrl()) {
+      <div class="text-muted-foreground flex h-56 items-center justify-center gap-2 text-xs">
+        <hlm-spinner />
+        Cargando documento...
+      </div>
+    } @else if (signedUrl(); as url) {
+      @if (isImage()) {
+        @if (zoomPercent() === 'fit') {
+          <img
+            [src]="url"
+            [alt]="ctx.document.title"
+            class="mx-auto max-h-[60dvh] w-auto max-w-full rounded-md object-contain"
+          />
+        } @else {
+          <img
+            [src]="url"
+            [alt]="ctx.document.title"
+            [style.width.%]="zoomPercent()"
+            class="mx-auto h-auto max-w-none rounded-md"
+          />
+        }
+      } @else {
+        <div class="flex flex-col items-center justify-center gap-3 py-10 text-center">
+          <p class="text-foreground text-sm font-medium">Documento PDF listo para visualizar</p>
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            <a
+              hlmBtn
+              [href]="url"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="min-h-11 gap-1.5 sm:min-h-9"
+            >
+              <ng-icon name="lucideExternalLink" size="15" aria-hidden="true" />
+              Abrir PDF
+            </a>
+            <a
+              hlmBtn
+              variant="outline"
+              [href]="url"
+              [download]="ctx.document.title + '.pdf'"
+              class="min-h-11 gap-1.5 sm:min-h-9"
+            >
+              <ng-icon name="lucideDownload" size="15" aria-hidden="true" />
+              Descargar
+            </a>
+          </div>
+        </div>
+      }
+    } @else {
+      <div class="text-muted-foreground flex h-56 items-center justify-center text-xs">
+        No se pudo cargar la vista previa del documento.
+      </div>
+    }
+  </div>
+
+  <hlm-dialog-footer class="flex justify-end pt-1">
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      class="min-h-11 sm:min-h-9"
+      (click)="close()"
+    >
+      Cerrar
+    </button>
+  </hlm-dialog-footer>
+</div>

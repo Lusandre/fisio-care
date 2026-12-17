@@ -269,7 +269,7 @@ export class AgendaComponent {
   protected openCreateDialog(
     initialDate = nextWeekdayIso(this.state.todayIso),
     initialTime = '09:00',
-    initialDurationMinutes = 60,
+    initialDurationMinutes = 120,
   ): void {
     const safeDate = nextWeekdayIso(initialDate);
     this.rescheduleError.set(null);
@@ -352,7 +352,7 @@ export class AgendaComponent {
     const date = formatLocalIsoDate(arg.start);
     const time = arg.allDay ? '09:00' : formatLocalTime(arg.start);
     const diffMin = Math.round((arg.end.getTime() - arg.start.getTime()) / 60_000);
-    const duration = arg.allDay ? 60 : Math.min(Math.max(diffMin || 60, 30), 120);
+    const duration = arg.allDay || diffMin <= 30 ? 120 : Math.min(Math.max(diffMin, 30), 240);
     this.openCreateDialog(date, time, duration);
   }
 

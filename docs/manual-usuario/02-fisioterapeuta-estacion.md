@@ -18,3 +18,9 @@ Diseñada **mobile-first** para usar desde teléfono o tablet junto a las **8 ca
 4. **Finalizar Sesión:** al presionar **Finalizar Sesión**, la evolución se guarda de forma atómica en Supabase, la camilla queda **Libre**, la cita pasa a **Completada** y queda lista para cobro en Caja.
 
 ![Estación en Sala Desktop](./assets/02-estacion-desktop.png)
+
+
+## Temporizador de Tratamientos y Notificaciones PWA (`/estacion`)
+- Al seleccionar un equipo o técnica en **Equipos y Técnicas Aplicadas**, se abre un modal para confirmar la zona, los parámetros y activar opcionalmente un **temporizador** con la duración deseada (prellenada según la terapia o personalizable en minutos).
+- Mientras el temporizador corre, se muestra la cuenta regresiva (`mm:ss`) junto al tratamiento aplicado.
+- Al cumplirse el tiempo, la PWA envía una **notificación del sistema** (si el permiso está concedido), reproduce un aviso sonoro suave y muestra una alerta visible en la parte superior de **Estación en Sala**.

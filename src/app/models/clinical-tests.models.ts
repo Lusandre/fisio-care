@@ -57,14 +57,20 @@ interface ClinicalTestResultBase {
   laterality?: ExamLaterality;
 }
 
+export type BinaryClinicalTestValue = 'Positivo (+)' | 'Negativo (-)';
+
 export interface BinaryClinicalTestResult extends ClinicalTestResultBase {
   kind: 'binary';
-  value: 'Positivo (+)' | 'Negativo (-)';
+  value?: BinaryClinicalTestValue;
+  leftValue?: BinaryClinicalTestValue;
+  rightValue?: BinaryClinicalTestValue;
 }
 
 export interface ScaleClinicalTestResult extends ClinicalTestResultBase {
   kind: 'scale';
-  value: string;
+  value?: string;
+  leftValue?: string;
+  rightValue?: string;
   unit?: string;
 }
 
@@ -88,12 +94,42 @@ export type ClinicalTestResult =
   | BilateralClinicalTestResult
   | MetricClinicalTestResult;
 
+export function deriveLateralityFromSides(
+  hasLeft: boolean,
+  hasRight: boolean,
+): ExamLaterality | undefined {
+  if (hasLeft && hasRight) return 'Bilateral';
+  if (hasLeft) return 'Izquierda';
+  if (hasRight) return 'Derecha';
+  return undefined;
+}
+
+function formatBinarySymbol(val: BinaryClinicalTestValue): string {
+  return val === 'Positivo (+)' ? '(+)' : '(−)';
+}
+
 export function formatClinicalTestResultSummary(res: ClinicalTestResult): string {
   switch (res.kind) {
-    case 'binary':
-      return res.value;
-    case 'scale':
-      return res.unit ? `${res.value} ${res.unit}` : res.value;
+    case 'binary': {
+      if (res.leftValue || res.rightValue) {
+        const parts: string[] = [];
+        if (res.leftValue) parts.push(`Izq ${formatBinarySymbol(res.leftValue)}`);
+        if (res.rightValue) parts.push(`Der ${formatBinarySymbol(res.rightValue)}`);
+        return parts.join(' · ');
+      }
+      return res.value ?? '—';
+    }
+    case 'scale': {
+      const unitSuffix = res.unit ? ` ${res.unit}` : '';
+      if (res.leftValue || res.rightValue) {
+        const parts: string[] = [];
+        if (res.leftValue) parts.push(`Izq: ${res.leftValue}${unitSuffix}`);
+        if (res.rightValue) parts.push(`Der: ${res.rightValue}${unitSuffix}`);
+        return parts.join(' · ');
+      }
+      if (!res.value) return '—';
+      return `${res.value}${unitSuffix}`;
+    }
     case 'bilateral': {
       const left = res.leftValue !== null ? `Izq ${res.leftValue}` : 'Izq —';
       const right = res.rightValue !== null ? `Der ${res.rightValue}` : 'Der —';

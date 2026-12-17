@@ -30,6 +30,31 @@
     </div>
   </header>
 
+  <!-- Alertas de temporizadores completados -->
+  @for (alert of timerService.completedAlerts(); track alert.id) {
+    <div
+      role="alert"
+      class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400 bg-amber-50 px-4 py-3 text-sm text-amber-950 shadow-xs dark:bg-amber-950/40 dark:text-amber-100"
+    >
+      <div class="flex items-center gap-2.5">
+        <ng-icon name="lucideBellRing" class="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
+        <span class="font-semibold">
+          ¡Tiempo cumplido! {{ alert.therapyName }} ({{ alert.durationMinutes }} min) · {{ alert.stationLabel }} — {{ alert.patientName }}
+        </span>
+      </div>
+      <button
+        hlmBtn
+        type="button"
+        variant="outline"
+        size="sm"
+        class="min-h-9 border-amber-400 bg-white/80 text-xs text-amber-950 hover:bg-white dark:bg-amber-900/40 dark:text-amber-100"
+        (click)="timerService.dismissAlert(alert.id)"
+      >
+        Descartar
+      </button>
+    </div>
+  }
+
   <!-- Mensajes de éxito / error -->
   @if (stationService.successMessage(); as msg) {
     <div

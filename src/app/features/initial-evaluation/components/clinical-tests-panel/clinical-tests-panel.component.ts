@@ -6,14 +6,15 @@ import { HlmInput } from '@spartan-ng/helm/input';
 import {
   BilateralClinicalTestResult,
   BinaryClinicalTestResult,
+  BinaryClinicalTestValue,
   ClinicalTestDefinition,
   ClinicalTestRegion,
   ClinicalTestResult,
   MetricClinicalTestResult,
   ScaleClinicalTestResult,
+  deriveLateralityFromSides,
 } from '../../../../models/clinical-tests.models';
 import { ClinicalTestCatalogService } from '../../../../services/clinical-test-catalog.service';
-import { EXAM_LATERALITY_OPTIONS, ExamLaterality } from '../../initial-evaluation.models';
 
 export interface ClinicalTestGroup {
   category: string;
@@ -42,9 +43,7 @@ export class ClinicalTestsPanelComponent {
 
   readonly resultsChange = output<ClinicalTestResult[]>();
 
-  protected readonly lateralityOptions = EXAM_LATERALITY_OPTIONS;
   protected readonly selectedRegion = signal<ClinicalTestRegion | null>(null);
-  protected readonly pendingLaterality = signal<Record<string, ExamLaterality>>({});
 
   protected readonly activeRegion = computed<ClinicalTestRegion>(
     () => this.selectedRegion() ?? this.initialRegion() ?? this.suggestedRegion(),
@@ -111,41 +110,61 @@ export class ClinicalTestsPanelComponent {
     return r?.kind === 'metric' ? r : null;
   }
 
-  protected getLaterality(testKey: string): ExamLaterality | undefined {
-    return this.resultsByKey().get(testKey)?.laterality ?? this.pendingLaterality()[testKey];
-  }
-
-  protected toggleLaterality(def: ClinicalTestDefinition, side: ExamLaterality): void {
-    const current = this.getLaterality(def.testKey);
-    const nextSide: ExamLaterality | undefined = current === side ? undefined : side;
-
-    this.pendingLaterality.update((prev) => {
-      const copy = { ...prev };
-      if (nextSide) {
-        copy[def.testKey] = nextSide;
-      } else {
-        delete copy[def.testKey];
-      }
-      return copy;
-    });
-
-    const existing = this.resultsByKey().get(def.testKey);
-    if (existing) {
-      this.upsertResult({
-        ...existing,
-        laterality: nextSide,
-      });
+  protected getBinarySideValue(
+    testKey: string,
+    side: 'left' | 'right',
+  ): BinaryClinicalTestValue | null {
+    const res = this.getBinaryResult(testKey);
+    if (!res) return null;
+    if (res.leftValue !== undefined || res.rightValue !== undefined) {
+      return (side === 'left' ? res.leftValue : res.rightValue) ?? null;
     }
+    if (!res.value) return null;
+    if (res.laterality === 'Bilateral') return res.value;
+    if (res.laterality === 'Izquierda' && side === 'left') return res.value;
+    if (res.laterality === 'Derecha' && side === 'right') return res.value;
+    return null;
   }
 
-  protected toggleBinary(def: ClinicalTestDefinition, value: 'Positivo (+)' | 'Negativo (-)'): void {
+  protected toggleBinarySide(
+    def: ClinicalTestDefinition,
+    side: 'left' | 'right',
+    value: BinaryClinicalTestValue,
+  ): void {
+    const currentLeft = this.getBinarySideValue(def.testKey, 'left');
+    const currentRight = this.getBinarySideValue(def.testKey, 'right');
+
+    const nextLeft: BinaryClinicalTestValue | undefined =
+      side === 'left' ? (currentLeft === value ? undefined : value) : (currentLeft ?? undefined);
+    const nextRight: BinaryClinicalTestValue | undefined =
+      side === 'right' ? (currentRight === value ? undefined : value) : (currentRight ?? undefined);
+
+    if (!nextLeft && !nextRight) {
+      this.removeResult(def.testKey);
+      return;
+    }
+
+    const laterality = deriveLateralityFromSides(Boolean(nextLeft), Boolean(nextRight));
+    const next: BinaryClinicalTestResult = {
+      testKey: def.testKey,
+      label: def.label,
+      region: def.region,
+      category: def.category,
+      kind: 'binary',
+      ...(nextLeft ? { leftValue: nextLeft } : {}),
+      ...(nextRight ? { rightValue: nextRight } : {}),
+      ...(laterality ? { laterality } : {}),
+    };
+    this.upsertResult(next);
+  }
+
+  protected toggleBinary(def: ClinicalTestDefinition, value: BinaryClinicalTestValue): void {
     const existing = this.getBinaryResult(def.testKey);
     if (existing?.value === value) {
       this.removeResult(def.testKey);
       return;
     }
 
-    const laterality = this.getLaterality(def.testKey);
     const next: BinaryClinicalTestResult = {
       testKey: def.testKey,
       label: def.label,
@@ -153,6 +172,51 @@ export class ClinicalTestsPanelComponent {
       category: def.category,
       kind: 'binary',
       value,
+    };
+    this.upsertResult(next);
+  }
+
+  protected getScaleSideValue(testKey: string, side: 'left' | 'right'): string | null {
+    const res = this.getScaleResult(testKey);
+    if (!res) return null;
+    if (res.leftValue !== undefined || res.rightValue !== undefined) {
+      return (side === 'left' ? res.leftValue : res.rightValue) ?? null;
+    }
+    if (!res.value) return null;
+    if (res.laterality === 'Bilateral') return res.value;
+    if (res.laterality === 'Izquierda' && side === 'left') return res.value;
+    if (res.laterality === 'Derecha' && side === 'right') return res.value;
+    return null;
+  }
+
+  protected toggleScaleSide(
+    def: ClinicalTestDefinition,
+    side: 'left' | 'right',
+    value: string,
+  ): void {
+    const currentLeft = this.getScaleSideValue(def.testKey, 'left');
+    const currentRight = this.getScaleSideValue(def.testKey, 'right');
+
+    const nextLeft: string | undefined =
+      side === 'left' ? (currentLeft === value ? undefined : value) : (currentLeft ?? undefined);
+    const nextRight: string | undefined =
+      side === 'right' ? (currentRight === value ? undefined : value) : (currentRight ?? undefined);
+
+    if (!nextLeft && !nextRight) {
+      this.removeResult(def.testKey);
+      return;
+    }
+
+    const laterality = deriveLateralityFromSides(Boolean(nextLeft), Boolean(nextRight));
+    const next: ScaleClinicalTestResult = {
+      testKey: def.testKey,
+      label: def.label,
+      region: def.region,
+      category: def.category,
+      kind: 'scale',
+      ...(nextLeft ? { leftValue: nextLeft } : {}),
+      ...(nextRight ? { rightValue: nextRight } : {}),
+      ...(def.config.unit ? { unit: def.config.unit } : {}),
       ...(laterality ? { laterality } : {}),
     };
     this.upsertResult(next);
@@ -165,7 +229,6 @@ export class ClinicalTestsPanelComponent {
       return;
     }
 
-    const laterality = this.getLaterality(def.testKey);
     const next: ScaleClinicalTestResult = {
       testKey: def.testKey,
       label: def.label,
@@ -174,7 +237,6 @@ export class ClinicalTestsPanelComponent {
       kind: 'scale',
       value,
       ...(def.config.unit ? { unit: def.config.unit } : {}),
-      ...(laterality ? { laterality } : {}),
     };
     this.upsertResult(next);
   }
@@ -281,12 +343,6 @@ export class ClinicalTestsPanelComponent {
       return 'border-primary bg-primary text-primary-foreground shadow-xs';
     }
     return 'border-border bg-card text-foreground hover:border-primary/40 hover:bg-primary/5';
-  }
-
-  protected lateralityChipClass(active: boolean): string {
-    return active
-      ? 'border-primary bg-primary text-primary-foreground'
-      : 'border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground';
   }
 
   private upsertResult(item: ClinicalTestResult): void {

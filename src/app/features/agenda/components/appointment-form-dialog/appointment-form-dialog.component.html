@@ -476,13 +476,13 @@
 
   @if (hasScheduleConflict()) {
     <div
-      role="alert"
-      class="border-destructive/30 bg-destructive/10 text-destructive flex items-start gap-2 rounded-md border px-3 py-2.5 text-xs font-medium"
+      role="status"
+      class="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
     >
-      <ng-icon name="lucideAlertCircle" size="16" class="mt-0.5 shrink-0" aria-hidden="true" />
+      <ng-icon name="lucideAlertCircle" size="16" class="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
       <span>
-        Choque de horario: este fisioterapeuta ya tiene una cita activa el {{ dateValue() }} en el bloque
-        {{ time() }}–{{ computedEndTime() }}.
+        Aviso de horario: este fisioterapeuta ya tiene otra cita activa el {{ dateValue() }} a las {{ time() }}
+        (bloque {{ time() }}–{{ computedEndTime() }}). Puedes continuar si atenderá a ambos pacientes en paralelo.
       </span>
     </div>
   }
@@ -506,7 +506,7 @@
       hlmBtn
       type="submit"
       class="min-h-10 w-full gap-2 sm:min-h-9 sm:w-auto"
-      [disabled]="saving() || hasScheduleConflict()"
+      [disabled]="saving()"
     >
       @if (saving()) {
         <hlm-spinner aria-label="Guardando paciente y cita" />

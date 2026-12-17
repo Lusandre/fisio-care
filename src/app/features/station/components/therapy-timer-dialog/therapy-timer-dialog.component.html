@@ -1,0 +1,140 @@
+<hlm-dialog-header>
+  <div class="flex flex-wrap items-center gap-2 pr-6">
+    <h3 hlmDialogTitle class="text-foreground text-lg font-bold">
+      {{ ctx.option.name }}
+    </h3>
+    @if (ctx.option.hasAdditionalCharge) {
+      <span hlmBadge variant="outline" class="border-amber-300 bg-amber-50 text-[11px] text-amber-800">
+        +Plus Tecnología
+      </span>
+    }
+  </div>
+  <p hlmDialogDescription class="text-xs">
+    {{ ctx.stationLabel }} · <strong class="text-foreground">{{ ctx.patientName }}</strong>
+  </p>
+</hlm-dialog-header>
+
+<form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pt-2">
+  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div hlmField>
+      <label hlmFieldLabel for="therapy-zone">Zona aplicada</label>
+      <input
+        hlmInput
+        id="therapy-zone"
+        type="text"
+        formControlName="zone"
+        placeholder="Ej. Lumbar, Hombro der."
+        class="min-h-11 sm:min-h-9"
+      />
+    </div>
+
+    <div hlmField>
+      <label hlmFieldLabel for="therapy-params">Parámetros</label>
+      <input
+        hlmInput
+        id="therapy-params"
+        type="text"
+        formControlName="parameters"
+        placeholder="Ej. 15 min · 100 Hz"
+        class="min-h-11 sm:min-h-9"
+      />
+    </div>
+  </div>
+
+  <!-- Configuración de temporizador PWA -->
+  <div class="border-border bg-muted/30 flex flex-col gap-3 rounded-xl border p-3.5">
+    <label class="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span class="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center rounded-lg">
+          <ng-icon name="lucideBell" size="16" aria-hidden="true" />
+        </span>
+        <div class="flex flex-col gap-0.5">
+          <span class="text-foreground text-xs font-semibold">
+            Activar temporizador con notificación PWA
+          </span>
+          <span class="text-muted-foreground text-[11px]">
+            Te avisará con notificación y sonido al cumplirse el tiempo.
+          </span>
+        </div>
+      </div>
+      <hlm-switch
+        [checked]="form.controls.enableTimer.value"
+        (checkedChange)="form.controls.enableTimer.setValue($event)"
+        aria-label="Activar temporizador con notificación"
+      />
+    </label>
+
+    @if (form.controls.enableTimer.value) {
+      <div class="flex flex-col gap-2.5 border-t border-border pt-3">
+        <div class="flex flex-wrap gap-1.5" role="group" aria-label="Duraciones rápidas en minutos">
+          @for (mins of quickMinutes; track mins) {
+            <button
+              type="button"
+              (click)="selectQuickMinutes(mins)"
+              [class]="
+                form.controls.durationMinutes.value === mins
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border bg-card text-foreground hover:border-primary/40 hover:bg-primary/5'
+              "
+              class="min-h-10 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors sm:min-h-8"
+            >
+              {{ mins }} min
+            </button>
+          }
+        </div>
+
+        <div hlmField>
+          <label hlmFieldLabel for="therapy-duration" class="text-xs">
+            Duración personalizada (minutos) *
+          </label>
+          <div class="flex items-center gap-2">
+            <ng-icon name="lucideClock" size="16" class="text-muted-foreground shrink-0" aria-hidden="true" />
+            <input
+              hlmInput
+              id="therapy-duration"
+              type="number"
+              min="1"
+              max="180"
+              formControlName="durationMinutes"
+              class="min-h-11 w-32 font-semibold sm:min-h-9"
+            />
+            <span class="text-muted-foreground text-xs">minutos</span>
+          </div>
+          @if ((form.controls.durationMinutes.touched || submitted()) && form.controls.durationMinutes.invalid) {
+            <hlm-field-error>Ingresa una duración entre 1 y 180 minutos.</hlm-field-error>
+          }
+        </div>
+
+        @if (notificationPermission === 'denied') {
+          <p class="text-amber-700 dark:text-amber-300 text-[11px] font-medium">
+            Las notificaciones del navegador están bloqueadas; aun así verás la alerta visual y escucharás el aviso en pantalla.
+          </p>
+        }
+      </div>
+    }
+  </div>
+
+  <hlm-dialog-footer class="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      class="min-h-11 sm:min-h-9"
+      (click)="cancel()"
+    >
+      Cancelar
+    </button>
+    <button
+      hlmBtn
+      type="submit"
+      class="min-h-11 gap-1.5 sm:min-h-9"
+    >
+      <ng-icon name="lucidePlus" size="15" aria-hidden="true" />
+      @if (form.controls.enableTimer.value) {
+        <span>Agregar e iniciar ({{ form.controls.durationMinutes.value }} min)</span>
+      } @else {
+        <span>Agregar tratamiento</span>
+      }
+    </button>
+  </hlm-dialog-footer>
+</form>
