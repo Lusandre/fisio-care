@@ -22,10 +22,11 @@ import dayGridPlugin from '@fullcalendar/daygrid';
 import interactionPlugin, { EventResizeDoneArg } from '@fullcalendar/interaction';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideAlertCircle, lucideX } from '@ng-icons/lucide';
+import { lucideAlertCircle, lucidePlus, lucideX } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
+import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { AuthService } from '../../core/auth/auth.service';
 import { Appointment, AppointmentStatus } from '../../models/clinic.models';
 import { ClinicStateService } from '../../services/clinic-state.service';
@@ -39,7 +40,10 @@ import {
   formatLocalTime,
   getTherapistColor,
 } from './components/agenda-models';
-import { AgendaToolbarComponent } from './components/agenda-toolbar/agenda-toolbar.component';
+import {
+  AgendaStatusCounts,
+  AgendaToolbarComponent,
+} from './components/agenda-toolbar/agenda-toolbar.component';
 import {
   AppointmentDetailDialogComponent,
   AppointmentDetailDialogContext,
@@ -57,10 +61,11 @@ import {
     FullCalendarModule,
     HlmCardImports,
     HlmButton,
+    HlmSelectImports,
     NgIcon,
     AgendaToolbarComponent,
   ],
-  providers: [provideIcons({ lucideAlertCircle, lucideX })],
+  providers: [provideIcons({ lucideAlertCircle, lucidePlus, lucideX })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './agenda.component.html',
 })
@@ -88,6 +93,26 @@ export class AgendaComponent {
     return role === 'fisioterapeuta' || role === 'pasante';
   });
 
+  protected readonly selectedTherapistColor = computed<string | null>(() => {
+    const id = this.selectedTherapistId();
+    if (!id || id === 'all') return null;
+    return getTherapistColor(id, this.state.therapists()).dot;
+  });
+
+  protected readonly therapistItemToString = (id: string): string => {
+    if (id === 'all') return 'Todos los fisios';
+    return this.state.therapists().find((t) => t.id === id)?.fullName ?? 'Todos los fisios';
+  };
+
+  protected therapistColor(id: string): string {
+    return getTherapistColor(id, this.state.therapists()).dot;
+  }
+
+  protected onSelectTherapist(value: string | string[] | null | undefined): void {
+    const resolved = Array.isArray(value) ? (value[0] ?? 'all') : (value ?? 'all');
+    this.selectedTherapistId.set(resolved);
+  }
+
   protected readonly filteredAppointments = computed(() => {
     if (this.isReadOnlySchedule()) {
       const myId = this.auth.profile()?.id;
@@ -99,17 +124,42 @@ export class AgendaComponent {
       .filter((a) => therapistId === 'all' || a.therapistId === therapistId);
   });
 
+  protected readonly visibleAppointments = computed(() => {
+    const range = this.visibleRange();
+    return this.filteredAppointments().filter(
+      (apt) => !range || (apt.date >= range.start && apt.date <= range.end),
+    );
+  });
+
   protected readonly todayAppointments = computed(() =>
     this.filteredAppointments().filter((a) => a.date === this.state.todayIso),
   );
 
+  protected readonly statusCounts = computed<AgendaStatusCounts>(() => {
+    const visible = this.visibleAppointments();
+    let pending = 0;
+    let confirmed = 0;
+    let inRoom = 0;
+    let completed = 0;
+    let noShow = 0;
+    let canceled = 0;
+    for (const apt of visible) {
+      if (apt.status === 'Pendiente') pending++;
+      else if (apt.status === 'Confirmada') confirmed++;
+      else if (apt.status === 'En sala') inRoom++;
+      else if (apt.status === 'Completada') completed++;
+      else if (apt.status === 'No asistió') noShow++;
+      else if (apt.status === 'Cancelada') canceled++;
+    }
+    return { total: visible.length, pending, confirmed, inRoom, completed, noShow, canceled };
+  });
+
   protected readonly calendarEvents = computed<EventInput[]>(() => {
-    const range = this.visibleRange();
     const therapists = this.state.therapists();
     const statusFilter = this.selectedStatusFilter();
 
-    return this.filteredAppointments()
-      .filter((apt) => !range || (apt.date >= range.start && apt.date <= range.end))
+    return this.visibleAppointments()
+      .filter((apt) => statusFilter === null || apt.status === statusFilter)
       .map((apt) => {
         const patient = this.state.getPatientById(apt.patientId);
         const therapist = this.state.getTherapistById(apt.therapistId);
@@ -122,18 +172,7 @@ export class AgendaComponent {
           apt.status === 'Cancelada' ||
           apt.status === 'No asistió';
         const isEditableEvent = !this.isReadOnlySchedule() && !isFinished;
-        const isDimmedByFilter = statusFilter !== null && apt.status !== statusFilter;
-        const useMutedStyle = isCanceled || isDimmedByFilter;
-
-        const bal = this.state.getPatientBalance(apt.patientId);
-        const sessionCounter =
-          bal.sessionsBalance > 0
-            ? `+${bal.sessionsBalance} fav.`
-            : bal.sessionsBalance < 0
-              ? `${-bal.sessionsBalance} pend.`
-              : bal.sessionsUsed > 0
-                ? `${bal.sessionsUsed} ses.`
-                : null;
+        const useMutedStyle = isCanceled;
 
         const extendedProps: AppointmentEventExtendedProps = {
           appointmentId: apt.id,
@@ -142,7 +181,7 @@ export class AgendaComponent {
           therapistInitials: therapist?.avatarInitials ?? 'FC',
           status: apt.status,
           timeRange: `${apt.time}–${endTime}`,
-          sessionCounter,
+          sessionCounter: null,
           dotColor: colors.dot,
         };
 

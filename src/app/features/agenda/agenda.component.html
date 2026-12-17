@@ -1,115 +1,68 @@
-<div class="flex flex-col gap-5">
-  <!-- Encabezado de módulo -->
-  <div class="flex flex-col gap-1">
-    <h1 class="text-foreground text-2xl font-bold tracking-tight">
-      {{ isReadOnlySchedule() ? 'Mi Agenda' : 'Agenda Clínica' }}
-    </h1>
-    <p class="text-muted-foreground text-sm">
-      @if (isReadOnlySchedule()) {
-        Consulta tus citas programadas de la semana y haz clic en una cita para iniciar atención en sala.
-      } @else {
-        Arrastra bloques libres para agendar, haz clic en una cita para gestionarla o arrastra citas para reprogramar.
-      }
-    </p>
-  </div>
+<div class="flex h-[calc(100dvh-4.5rem)] flex-col gap-3 sm:h-[calc(100dvh-5rem)] sm:gap-4">
+  <!-- Encabezado de módulo (fijo arriba) -->
+  <div class="flex shrink-0 items-center justify-between gap-2">
+    <div class="flex min-w-0 flex-col gap-0.5">
+      <h1 class="text-foreground text-xl font-bold tracking-tight sm:text-2xl">
+        {{ isReadOnlySchedule() ? 'Mi Agenda' : 'Agenda Clínica' }}
+      </h1>
+      <p class="text-muted-foreground hidden text-xs sm:block sm:text-sm">
+        @if (isReadOnlySchedule()) {
+          Consulta tus citas programadas de la semana y haz clic en una cita para iniciar atención en sala.
+        } @else {
+          Arrastra bloques libres para agendar, haz clic en una cita para gestionarla o arrastra citas para reprogramar.
+        }
+      </p>
+    </div>
 
-  <!-- Resumen rápido de hoy (Spartan Cards compactas interactivas como filtro visual) -->
-  <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5" role="group" aria-label="Resumen y filtro por estado">
-    <button
-      type="button"
-      hlmCard
-      (click)="toggleStatusFilter(null)"
-      [attr.aria-pressed]="selectedStatusFilter() === null"
-      [class.border-[#0F766E]]="selectedStatusFilter() === null"
-      [class.bg-teal-50/50]="selectedStatusFilter() === null"
-      class="hover:bg-accent/70 hover:border-[#0F766E]/50 min-h-11 cursor-pointer py-2.5 text-left transition-colors"
-    >
-      <div hlmCardContent class="flex w-full items-center justify-between gap-2 px-4">
-        <span class="text-muted-foreground text-xs font-medium">Citas hoy</span>
-        <span class="text-foreground text-lg font-bold">{{ todayAppointments().length }}</span>
+    <!-- En móvil (< sm): Filtro de fisioterapeutas en la esquina superior derecha -->
+    @if (!isReadOnlySchedule()) {
+      <div class="w-44 shrink-0 sm:hidden">
+        <hlm-select
+          class="w-full"
+          [value]="selectedTherapistId()"
+          [itemToString]="therapistItemToString"
+          (valueChange)="onSelectTherapist($event)"
+        >
+          <hlm-select-trigger
+            class="min-h-10 w-full text-xs"
+            aria-label="Filtrar por fisioterapeuta"
+          >
+            <span class="flex min-w-0 items-center gap-1.5">
+              @if (selectedTherapistColor(); as dotColor) {
+                <span
+                  class="size-2 shrink-0 rounded-full"
+                  [style.backgroundColor]="dotColor"
+                  aria-hidden="true"
+                ></span>
+              }
+              <hlm-select-value placeholder="Todos los fisios" />
+            </span>
+          </hlm-select-trigger>
+          <hlm-select-content *hlmSelectPortal>
+            <hlm-select-item value="all">Todos los fisios</hlm-select-item>
+            @for (t of state.therapists(); track t.id) {
+              <hlm-select-item [value]="t.id">
+                <span class="flex items-center gap-2">
+                  <span
+                    class="size-2 shrink-0 rounded-full"
+                    [style.backgroundColor]="therapistColor(t.id)"
+                    aria-hidden="true"
+                  ></span>
+                  <span class="truncate">{{ t.fullName }}</span>
+                </span>
+              </hlm-select-item>
+            }
+          </hlm-select-content>
+        </hlm-select>
       </div>
-    </button>
-
-    <button
-      type="button"
-      hlmCard
-      (click)="toggleStatusFilter('Pendiente')"
-      [attr.aria-pressed]="selectedStatusFilter() === 'Pendiente'"
-      [class.border-amber-500]="selectedStatusFilter() === 'Pendiente'"
-      [class.bg-amber-50/70]="selectedStatusFilter() === 'Pendiente'"
-      [class.ring-1]="selectedStatusFilter() === 'Pendiente'"
-      [class.ring-amber-500/30]="selectedStatusFilter() === 'Pendiente'"
-      class="min-h-11 cursor-pointer py-2.5 text-left transition-colors hover:border-amber-400 hover:bg-amber-50/50"
-    >
-      <div hlmCardContent class="flex w-full items-center justify-between gap-2 px-4">
-        <span class="text-muted-foreground text-xs font-medium">Por confirmar</span>
-        <span class="text-lg font-bold text-amber-700">
-          {{ countTodayByStatus('Pendiente') }}
-        </span>
-      </div>
-    </button>
-
-    <button
-      type="button"
-      hlmCard
-      (click)="toggleStatusFilter('Confirmada')"
-      [attr.aria-pressed]="selectedStatusFilter() === 'Confirmada'"
-      [class.border-sky-600]="selectedStatusFilter() === 'Confirmada'"
-      [class.bg-sky-50/70]="selectedStatusFilter() === 'Confirmada'"
-      [class.ring-1]="selectedStatusFilter() === 'Confirmada'"
-      [class.ring-sky-600/30]="selectedStatusFilter() === 'Confirmada'"
-      class="min-h-11 cursor-pointer py-2.5 text-left transition-colors hover:border-sky-400 hover:bg-sky-50/50"
-    >
-      <div hlmCardContent class="flex w-full items-center justify-between gap-2 px-4">
-        <span class="text-muted-foreground text-xs font-medium">Confirmadas</span>
-        <span class="text-lg font-bold text-sky-700">
-          {{ countTodayByStatus('Confirmada') }}
-        </span>
-      </div>
-    </button>
-
-    <button
-      type="button"
-      hlmCard
-      (click)="toggleStatusFilter('En sala')"
-      [attr.aria-pressed]="selectedStatusFilter() === 'En sala'"
-      [class.border-[#0F766E]]="selectedStatusFilter() === 'En sala'"
-      [class.bg-teal-50/70]="selectedStatusFilter() === 'En sala'"
-      [class.ring-1]="selectedStatusFilter() === 'En sala'"
-      [class.ring-[#0F766E]/30]="selectedStatusFilter() === 'En sala'"
-      class="min-h-11 cursor-pointer py-2.5 text-left transition-colors hover:border-[#0F766E]/60 hover:bg-teal-50/50"
-    >
-      <div hlmCardContent class="flex w-full items-center justify-between gap-2 px-4">
-        <span class="text-muted-foreground text-xs font-medium">En sala</span>
-        <span class="text-lg font-bold text-[#0F766E]">{{ countTodayByStatus('En sala') }}</span>
-      </div>
-    </button>
-
-    <button
-      type="button"
-      hlmCard
-      (click)="toggleStatusFilter('Completada')"
-      [attr.aria-pressed]="selectedStatusFilter() === 'Completada'"
-      [class.border-emerald-600]="selectedStatusFilter() === 'Completada'"
-      [class.bg-emerald-50/70]="selectedStatusFilter() === 'Completada'"
-      [class.ring-1]="selectedStatusFilter() === 'Completada'"
-      [class.ring-emerald-600/30]="selectedStatusFilter() === 'Completada'"
-      class="col-span-2 min-h-11 cursor-pointer py-2.5 text-left transition-colors hover:border-emerald-400 hover:bg-emerald-50/50 sm:col-span-1"
-    >
-      <div hlmCardContent class="flex w-full items-center justify-between gap-2 px-4">
-        <span class="text-muted-foreground text-xs font-medium">Completadas</span>
-        <span class="text-lg font-bold text-emerald-700">
-          {{ countTodayByStatus('Completada') }}
-        </span>
-      </div>
-    </button>
+    }
   </div>
 
   <!-- Alerta si falla reprogramación por drag & drop -->
   @if (rescheduleError(); as err) {
     <div
       role="alert"
-      class="border-destructive/30 bg-destructive/10 text-destructive flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-xs font-medium"
+      class="border-destructive/30 bg-destructive/10 text-destructive flex shrink-0 items-center justify-between gap-3 rounded-lg border px-4 py-3 text-xs font-medium"
     >
       <div class="flex items-center gap-2">
         <ng-icon name="lucideAlertCircle" size="16" class="shrink-0" aria-hidden="true" />
@@ -128,50 +81,66 @@
     </div>
   }
 
-  <!-- Contenedor principal del Calendario (Spartan Card + Custom Toolbar + FullCalendar) -->
-  <section hlmCard aria-label="Calendario de citas" class="gap-4 py-4 sm:py-5">
-    <div hlmCardHeader class="border-border grid-cols-1 border-b pb-4">
+  <!-- Contenedor principal del Calendario (Header fijo + Área de calendario con scroll) -->
+  <section
+    hlmCard
+    aria-label="Calendario de citas"
+    class="flex min-h-0 flex-1 flex-col gap-0 overflow-hidden py-0"
+  >
+    <div hlmCardHeader class="border-border grid-cols-1 shrink-0 border-b px-3 py-3 sm:px-6 sm:py-4">
       <app-agenda-toolbar
         class="w-full"
         [title]="calendarTitle()"
         [currentView]="currentView()"
         [selectedTherapistId]="selectedTherapistId()"
         [therapists]="state.therapists()"
+        [selectedStatusFilter]="selectedStatusFilter()"
+        [statusCounts]="statusCounts()"
         [readOnly]="isReadOnlySchedule()"
         (goToday)="onGoToday()"
         (goPrev)="onGoPrev()"
         (goNext)="onGoNext()"
         (viewChange)="onViewChange($event)"
         (therapistChange)="selectedTherapistId.set($event)"
+        (statusFilterChange)="toggleStatusFilter($event)"
         (newAppointment)="openCreateDialog()"
       />
     </div>
 
-    <div hlmCardContent class="overflow-x-auto">
+    <div hlmCardContent class="min-h-0 flex-1 overflow-auto px-2 py-3 sm:px-6 sm:py-4">
       <full-calendar [options]="calendarOptions()" [events]="calendarEvents()">
         <ng-template #eventContent let-arg>
           @let props = arg.event.extendedProps;
-          <div class="flex h-full min-w-0 flex-col justify-between gap-0.5 overflow-hidden px-1 py-0.5 leading-tight">
-            <div class="flex min-w-0 items-center justify-between gap-1">
+          <div class="flex h-full min-w-0 flex-col justify-start gap-0.5 overflow-hidden px-1 py-0.5 leading-tight">
+            <div class="flex min-w-0 items-center gap-1">
               <span class="truncate text-[11px] font-semibold">
                 {{ props.patientName }}
               </span>
-              @if (props.sessionCounter) {
-                <span
-                  class="shrink-0 rounded-sm bg-black/10 px-1 py-px text-[10px] font-bold dark:bg-white/15"
-                >
-                  {{ props.sessionCounter }}
-                </span>
-              }
             </div>
             <div class="flex min-w-0 items-center gap-1 text-[10px] opacity-85">
               <span class="shrink-0 font-medium">{{ props.timeRange }}</span>
-              <span aria-hidden="true">·</span>
-              <span class="truncate">{{ props.therapistName }}</span>
+              @if (props.therapistName) {
+                <span aria-hidden="true">·</span>
+                <span class="truncate">{{ props.therapistName }}</span>
+              }
             </div>
           </div>
         </ng-template>
       </full-calendar>
     </div>
   </section>
+
+  <!-- Botón flotante (+) en móvil para crear nueva cita -->
+  @if (!isReadOnlySchedule()) {
+    <button
+      hlmBtn
+      type="button"
+      size="icon"
+      aria-label="Nueva cita"
+      (click)="openCreateDialog()"
+      class="fixed right-4 bottom-5 z-40 size-14 rounded-full shadow-lg sm:hidden"
+    >
+      <ng-icon name="lucidePlus" size="24" aria-hidden="true" />
+    </button>
+  }
 </div>

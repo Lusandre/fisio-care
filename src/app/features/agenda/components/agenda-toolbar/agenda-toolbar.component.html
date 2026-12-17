@@ -1,14 +1,13 @@
 <div class="flex flex-col gap-3">
-  <!-- Fila principal de controles -->
-  <div class="flex flex-wrap items-center justify-between gap-3">
-    <!-- Izquierda: Hoy, < / > y título dinámico -->
-    <div class="flex flex-wrap items-center gap-2">
+  <!-- Nivel 1: Navegación temporal, título natural, selector de vistas y + Nueva Cita (escritorio) -->
+  <div class="flex flex-wrap items-center justify-between gap-2.5">
+    <div class="flex min-w-0 flex-wrap items-center gap-2">
       <button
         hlmBtn
         type="button"
         variant="outline"
         size="sm"
-        class="min-h-11 sm:min-h-9"
+        class="min-h-10 sm:min-h-9"
         (click)="goToday.emit()"
       >
         Hoy
@@ -20,7 +19,7 @@
           type="button"
           variant="outline"
           size="icon-sm"
-          class="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
+          class="min-h-10 min-w-10 sm:min-h-9 sm:min-w-9"
           aria-label="Período anterior"
           (click)="goPrev.emit()"
         >
@@ -31,7 +30,7 @@
           type="button"
           variant="outline"
           size="icon-sm"
-          class="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
+          class="min-h-10 min-w-10 sm:min-h-9 sm:min-w-9"
           aria-label="Período siguiente"
           (click)="goNext.emit()"
         >
@@ -39,22 +38,75 @@
         </button>
       </div>
 
-      <h2 class="text-foreground ps-1 text-base font-semibold capitalize sm:text-lg">
-        {{ title() }}
+      <h2 class="text-foreground ps-1 text-sm font-semibold sm:text-base lg:text-lg">
+        {{ formattedTitle() }}
       </h2>
     </div>
 
-    <!-- Derecha: Selector de fisio (solo admin/recepción), segmented control de vistas y + Nueva Cita -->
-    <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+    <div class="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
+      <!-- Segmented control de vistas -->
+      <div
+        role="group"
+        aria-label="Cambiar vista del calendario"
+        class="bg-muted flex flex-1 items-center gap-1 rounded-md p-1 sm:flex-initial"
+      >
+        @for (view of viewOptions; track view.id) {
+          <button
+            type="button"
+            (click)="viewChange.emit(view.id)"
+            [attr.aria-label]="view.ariaLabel"
+            [attr.aria-pressed]="currentView() === view.id"
+            [class.bg-background]="currentView() === view.id"
+            [class.text-foreground]="currentView() === view.id"
+            [class.shadow-xs]="currentView() === view.id"
+            [class.text-muted-foreground]="currentView() !== view.id"
+            [class.hover:text-foreground]="currentView() !== view.id"
+            class="min-h-9 flex-1 rounded-sm px-2.5 text-xs font-medium transition-colors sm:min-h-7 sm:flex-initial"
+          >
+            {{ view.label }}
+          </button>
+        }
+      </div>
+
       @if (!readOnly()) {
+        <button
+          hlmBtn
+          type="button"
+          size="sm"
+          class="hidden min-h-9 gap-1.5 sm:inline-flex"
+          (click)="newAppointment.emit()"
+        >
+          <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
+          Nueva Cita
+        </button>
+      }
+    </div>
+  </div>
+
+  <!-- Nivel 2: Barra de filtros unificada (Fisioterapeuta en >= sm + Pastillas de estado) -->
+  <div class="border-border flex flex-col gap-2.5 border-t pt-3 sm:flex-row sm:items-center sm:gap-3">
+    @if (!readOnly()) {
+      <div class="hidden w-56 shrink-0 sm:block">
         <hlm-select
-          class="w-full sm:w-52"
+          class="w-full"
           [value]="selectedTherapistId()"
           [itemToString]="therapistItemToString"
           (valueChange)="onSelectTherapist($event)"
         >
-          <hlm-select-trigger class="min-h-11 w-full sm:min-h-9" aria-label="Filtrar por fisioterapeuta">
-            <hlm-select-value placeholder="Todos los fisios" />
+          <hlm-select-trigger
+            class="min-h-10 w-full sm:min-h-9"
+            aria-label="Filtrar por fisioterapeuta"
+          >
+            <span class="flex min-w-0 items-center gap-2">
+              @if (selectedTherapistColor(); as dotColor) {
+                <span
+                  class="size-2 shrink-0 rounded-full"
+                  [style.backgroundColor]="dotColor"
+                  aria-hidden="true"
+                ></span>
+              }
+              <hlm-select-value placeholder="Todos los fisios" />
+            </span>
           </hlm-select-trigger>
           <hlm-select-content *hlmSelectPortal>
             <hlm-select-item value="all">Todos los fisios</hlm-select-item>
@@ -72,78 +124,135 @@
             }
           </hlm-select-content>
         </hlm-select>
-      }
-
-      <!-- Segmented control de vistas -->
-      <div
-        role="group"
-        aria-label="Cambiar vista del calendario"
-        class="bg-muted flex items-center gap-1 rounded-md p-1"
-      >
-        @for (view of viewOptions; track view.id) {
-          <button
-            type="button"
-            (click)="viewChange.emit(view.id)"
-            [attr.aria-label]="view.ariaLabel"
-            [attr.aria-pressed]="currentView() === view.id"
-            [class.bg-background]="currentView() === view.id"
-            [class.text-foreground]="currentView() === view.id"
-            [class.shadow-xs]="currentView() === view.id"
-            [class.text-muted-foreground]="currentView() !== view.id"
-            [class.hover:text-foreground]="currentView() !== view.id"
-            class="min-h-9 rounded-sm px-2.5 text-xs font-medium transition-colors sm:min-h-7"
-          >
-            {{ view.label }}
-          </button>
-        }
       </div>
 
-      @if (!readOnly()) {
+      <div class="bg-border hidden h-5 w-px shrink-0 sm:block" aria-hidden="true"></div>
+    }
+
+    <!-- Pastillas compactas de estado (conteo real del período visible filtrado por fisio) -->
+    <div
+      role="group"
+      aria-label="Filtrar citas por estado"
+      class="flex w-full items-center justify-start gap-1.5 overflow-x-auto pb-1 sm:w-auto sm:flex-1 sm:flex-wrap sm:overflow-visible sm:pb-0"
+    >
+      <button
+        type="button"
+        (click)="statusFilterChange.emit(null)"
+        [attr.aria-pressed]="selectedStatusFilter() === null"
+        [class]="
+          selectedStatusFilter() === null
+            ? 'border-foreground/50 bg-accent text-foreground'
+            : 'border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground'
+        "
+        class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors sm:min-h-8"
+      >
+        <span>Todas</span>
+        <span class="text-foreground font-bold">{{ statusCounts().total }}</span>
+      </button>
+
+      <button
+        type="button"
+        (click)="statusFilterChange.emit('Pendiente')"
+        [attr.aria-pressed]="selectedStatusFilter() === 'Pendiente'"
+        [class]="
+          selectedStatusFilter() === 'Pendiente'
+            ? 'border-amber-500 bg-amber-50/80 text-amber-900 ring-1 ring-amber-500/30'
+            : 'border-border bg-card text-muted-foreground hover:border-amber-400 hover:bg-amber-50/40'
+        "
+        class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors sm:min-h-8"
+      >
+        <span>Pendiente</span>
+        <span class="font-bold text-amber-700">{{ statusCounts().pending }}</span>
+      </button>
+
+      <button
+        type="button"
+        (click)="statusFilterChange.emit('Confirmada')"
+        [attr.aria-pressed]="selectedStatusFilter() === 'Confirmada'"
+        [class]="
+          selectedStatusFilter() === 'Confirmada'
+            ? 'border-sky-600 bg-sky-50/80 text-sky-900 ring-1 ring-sky-600/30'
+            : 'border-border bg-card text-muted-foreground hover:border-sky-400 hover:bg-sky-50/40'
+        "
+        class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors sm:min-h-8"
+      >
+        <span>Confirmada</span>
+        <span class="font-bold text-sky-700">{{ statusCounts().confirmed }}</span>
+      </button>
+
+      <button
+        type="button"
+        (click)="statusFilterChange.emit('En sala')"
+        [attr.aria-pressed]="selectedStatusFilter() === 'En sala'"
+        [class]="
+          selectedStatusFilter() === 'En sala'
+            ? 'border-[#0F766E] bg-teal-50/80 text-[#0F766E] ring-1 ring-[#0F766E]/30'
+            : 'border-border bg-card text-muted-foreground hover:border-[#0F766E]/60 hover:bg-teal-50/40'
+        "
+        class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors sm:min-h-8"
+      >
+        <span>En sala</span>
+        <span class="font-bold text-[#0F766E]">{{ statusCounts().inRoom }}</span>
+      </button>
+
+      <button
+        type="button"
+        (click)="statusFilterChange.emit('Completada')"
+        [attr.aria-pressed]="selectedStatusFilter() === 'Completada'"
+        [class]="
+          selectedStatusFilter() === 'Completada'
+            ? 'border-emerald-600 bg-emerald-50/80 text-emerald-900 ring-1 ring-emerald-600/30'
+            : 'border-border bg-card text-muted-foreground hover:border-emerald-400 hover:bg-emerald-50/40'
+        "
+        class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors sm:min-h-8"
+      >
+        <span>Completada</span>
+        <span class="font-bold text-emerald-700">{{ statusCounts().completed }}</span>
+      </button>
+
+      <button
+        type="button"
+        (click)="statusFilterChange.emit('No asistió')"
+        [attr.aria-pressed]="selectedStatusFilter() === 'No asistió'"
+        [class]="
+          selectedStatusFilter() === 'No asistió'
+            ? 'border-orange-500 bg-orange-50/80 text-orange-900 ring-1 ring-orange-500/30'
+            : 'border-border bg-card text-muted-foreground hover:border-orange-400 hover:bg-orange-50/40'
+        "
+        class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors sm:min-h-8"
+      >
+        <span>No asistió</span>
+        <span class="font-bold text-orange-700">{{ statusCounts().noShow }}</span>
+      </button>
+
+      <button
+        type="button"
+        (click)="statusFilterChange.emit('Cancelada')"
+        [attr.aria-pressed]="selectedStatusFilter() === 'Cancelada'"
+        [class]="
+          selectedStatusFilter() === 'Cancelada'
+            ? 'border-rose-500 bg-rose-50/80 text-rose-900 ring-1 ring-rose-500/30'
+            : 'border-border bg-card text-muted-foreground hover:border-rose-400 hover:bg-rose-50/40'
+        "
+        class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors sm:min-h-8"
+      >
+        <span>Cancelada</span>
+        <span class="font-bold text-rose-700">{{ statusCounts().canceled }}</span>
+      </button>
+
+      @if (selectedStatusFilter() !== null) {
         <button
           hlmBtn
           type="button"
+          variant="ghost"
           size="sm"
-          class="min-h-11 w-full gap-1.5 sm:min-h-9 sm:w-auto"
-          (click)="newAppointment.emit()"
+          class="text-muted-foreground hover:text-foreground min-h-9 shrink-0 gap-1 px-2 text-xs font-semibold sm:min-h-8"
+          (click)="statusFilterChange.emit(null)"
         >
-          <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
-          Nueva Cita
+          <ng-icon name="lucideX" size="13" aria-hidden="true" />
+          Limpiar
         </button>
       }
     </div>
   </div>
-
-  <!-- Leyenda interactiva fija por fisioterapeuta (solo admin/recepción) -->
-  @if (!readOnly() && therapists().length > 0) {
-    <div class="flex flex-wrap items-center gap-2" aria-label="Filtro rápido por fisioterapeuta">
-      <span class="text-muted-foreground text-xs font-medium">Fisioterapeutas:</span>
-      <button
-        type="button"
-        hlmBadge
-        [variant]="selectedTherapistId() === 'all' ? 'default' : 'outline'"
-        (click)="therapistChange.emit('all')"
-        class="cursor-pointer py-1 transition-colors"
-        aria-label="Mostrar todos los fisioterapeutas"
-      >
-        Todos
-      </button>
-      @for (t of therapists(); track t.id) {
-        <button
-          type="button"
-          hlmBadge
-          [variant]="selectedTherapistId() === t.id ? 'default' : 'outline'"
-          (click)="therapistChange.emit(t.id)"
-          class="cursor-pointer gap-1.5 py-1 transition-colors"
-          [attr.aria-label]="'Filtrar agenda por ' + t.fullName"
-        >
-          <span
-            class="size-2 shrink-0 rounded-full"
-            [style.backgroundColor]="selectedTherapistId() === t.id ? '#ffffff' : therapistColor(t.id)"
-            aria-hidden="true"
-          ></span>
-          <span>{{ t.fullName }}</span>
-        </button>
-      }
-    </div>
-  }
 </div>
