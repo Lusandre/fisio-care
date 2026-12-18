@@ -55,6 +55,7 @@ export interface InitialEvaluationDraft {
   step4: {
     paraclinicalTags: string[];
     paraclinicalNotes: string;
+    paraclinicalDetails?: Record<string, string>;
     gaitPostureTags: string[];
     gaitPostureNotes: string;
     amaConserved: boolean;

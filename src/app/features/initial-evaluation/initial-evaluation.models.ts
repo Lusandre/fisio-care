@@ -93,6 +93,7 @@ export interface InitialEvaluationRecord {
 
   paraclinicalTags: string[];
   paraclinicalNotes: string;
+  paraclinicalDetails?: Record<string, string>;
   gaitPostureTags: string[];
   gaitPostureNotes: string;
   amaMeasurements: AmaMeasurement[];

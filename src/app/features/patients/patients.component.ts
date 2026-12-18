@@ -366,7 +366,7 @@ export class PatientsComponent {
       {
         context: { record: hist, confirmMode: false },
         contentClass:
-          'w-[calc(100vw-1.5rem)] max-w-4xl max-h-[92dvh] overflow-hidden p-4 sm:p-6',
+          'w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] sm:max-w-4xl max-h-[92dvh] overflow-hidden p-4 sm:p-6',
       },
     );
   }

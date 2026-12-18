@@ -115,7 +115,7 @@ export const THERAPY_CATALOG: TherapyOption[] = [
 ];
 
 function createEmptyEightStations(): Station[] {
-  return Array.from({ length: 8 }, (_, idx) => {
+  return Array.from({ length: 6 }, (_, idx) => {
     const num = idx + 1;
     return {
       id: `camilla-${num}` as StationId,

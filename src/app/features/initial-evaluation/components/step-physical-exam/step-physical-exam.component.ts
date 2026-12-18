@@ -66,6 +66,23 @@ export class StepPhysicalExamComponent {
   protected readonly danielsGrades = DANIELS_GRADES;
   protected readonly lateralityOptions = EXAM_LATERALITY_OPTIONS;
 
+  protected selectedParaclinicalStudies(): string[] {
+    return (this.form().controls.paraclinicalTags.value ?? []).filter(
+      (tag) => tag.trim() !== '' && tag !== 'No aporta',
+    );
+  }
+
+  protected getParaclinicalDetail(study: string): string {
+    return this.form().controls.paraclinicalDetails.value?.[study] ?? '';
+  }
+
+  protected onParaclinicalDetailInput(study: string, value: string): void {
+    const ctrl = this.form().controls.paraclinicalDetails;
+    const next = { ...(ctrl.value ?? {}), [study]: value };
+    ctrl.setValue(next);
+    ctrl.markAsDirty();
+  }
+
   protected toggleAmaLaterality(index: number, side: ExamLaterality): void {
     const ctrl = this.form().controls.amaMeasurements.at(index)?.controls.laterality;
     if (!ctrl) return;

@@ -189,6 +189,16 @@
     }
   }
 
+  <!-- Alerta de validación / guardado visible junto a los botones -->
+  @if (stepSaveError(); as err) {
+    <div
+      role="alert"
+      class="border-destructive/30 bg-destructive/10 text-destructive rounded-xl border px-3.5 py-2.5 text-xs font-medium"
+    >
+      {{ err }}
+    </div>
+  }
+
   <!-- Barra de Navegación Inferior -->
   <div
     class="border-border bg-card/95 fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t p-3 backdrop-blur-xs md:static md:rounded-2xl md:border md:p-4"

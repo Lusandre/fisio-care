@@ -10,7 +10,7 @@
 
 ## 2. Estación en Sala (`/estacion`)
 
-Diseñada **mobile-first** para usar desde teléfono o tablet junto a las **8 camillas (`C1`–`C8`)**:
+Diseñada **mobile-first** para usar desde teléfono o tablet junto a las **6 camillas (`C1`–`C6`)**:
 
 1. **Pasar a camilla:** en **En Espera Hoy**, elige una camilla libre (`C1`–`C8`) y presiona **Pasar a C#**.
 2. **Registrar equipos y técnicas:** marca los agentes físicos aplicados (`TENS`, `EMS`, `Ultrasonido`, etc.), equipos de **Alta Tecnología (`+Plus`)** (*Ondas de Choque*, *Tecarterapia*, *Láser Alta Potencia*) y **Terapia Manual**, indicando zona/parámetros si aplica.

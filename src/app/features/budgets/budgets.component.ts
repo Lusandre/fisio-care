@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -72,7 +73,10 @@ export class BudgetsComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
   private copyTimerId: ReturnType<typeof setTimeout> | null = null;
+  private cleanupPrintListeners: (() => void) | null = null;
+  private readonly activeBudgetCode = signal<string | null>(null);
 
   readonly viewMode = signal<ViewMode>('list');
   readonly editorMobileTab = signal<EditorMobileTab>('form');
@@ -244,16 +248,39 @@ export class BudgetsComponent implements OnInit {
   }
 
   onPrint(): void {
+    this.cleanupPrintListeners?.();
+    const d = this.draft();
+    const code = this.activeBudgetCode() || d.historyNumber || 'Borrador';
+    const patient = (d.patientName || 'Paciente').trim();
+    const date = (d.issuedDate || this.clinicState.todayIso).trim();
+    const safeTitle = `Presupuesto Somos Fisio - ${code} - ${patient} (${date})`
+      .replace(/[\\/:*?"<>|]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const prevTitle = this.document.title;
+    this.document.title = safeTitle;
+
+    const restore = () => {
+      this.document.title = prevTitle;
+      window.removeEventListener('afterprint', restore);
+      this.cleanupPrintListeners = null;
+    };
+
+    window.addEventListener('afterprint', restore);
+    this.cleanupPrintListeners = restore;
     window.print();
   }
 
   onResetDraft(): void {
+    this.activeBudgetCode.set(null);
     this.draft.set(this.createInitialDraft());
     this.actionError.set(null);
     this.successMessage.set(null);
   }
 
   onViewSavedBudget(doc: BudgetDocument): void {
+    this.activeBudgetCode.set(doc.budgetCode);
     this.draft.set({
       patientId: doc.patientId,
       historyNumber: doc.historyNumber,

@@ -11,12 +11,12 @@
 
 <!-- Hoja Clínica -->
 <div
-  class="print-sheet flex max-h-[65dvh] flex-col gap-5 overflow-y-auto py-4 pe-1 text-sm text-foreground [scrollbar-gutter:stable] print:max-h-none print:overflow-visible"
+  class="print-sheet flex max-h-[65dvh] w-full min-w-0 max-w-full flex-col gap-5 overflow-x-hidden overflow-y-auto py-4 pe-1 text-sm text-foreground [scrollbar-gutter:stable] print:max-h-none print:overflow-visible"
 >
   <!-- Encabezado Clínico -->
-  <div class="border-primary flex flex-col justify-between gap-2 border-b-2 pb-4 sm:flex-row sm:items-end">
-    <div>
-      <p class="text-primary text-lg font-bold">
+  <div class="border-primary flex flex-col justify-between gap-2.5 border-b-2 pb-4 sm:flex-row sm:items-end print:flex-row print:items-end">
+    <div class="min-w-0">
+      <p class="text-primary text-base font-bold leading-snug sm:text-lg">
         Somos Fisio ·
         @if (record.historyKind === 'hombro') {
           Historia Clínica Específica de Hombro
@@ -26,31 +26,100 @@
       </p>
       <p class="text-muted-foreground text-xs">Historia Clínica Digital</p>
     </div>
-    <div class="text-left text-xs sm:text-right">
-      <p><strong>N° Historia:</strong> {{ record.historyNumber }}</p>
-      <p><strong>Fecha de Ingreso:</strong> {{ record.admissionDate }}</p>
+    <div class="flex flex-wrap items-center justify-between gap-4 text-xs sm:block sm:shrink-0 sm:text-right print:block print:shrink-0 print:text-right">
+      <p class="whitespace-nowrap">
+        <strong>N° Historia:</strong>
+        <span class="whitespace-nowrap">{{ record.historyNumber }}</span>
+      </p>
+      <p class="whitespace-nowrap">
+        <strong>Fecha de Ingreso:</strong>
+        <span class="whitespace-nowrap">{{ record.admissionDate }}</span>
+      </p>
     </div>
   </div>
 
   <!-- Bloque 1: Filiación -->
-  <section class="flex flex-col gap-2">
+  <section class="flex flex-col gap-2.5">
     <h3 class="border-border text-primary border-b pb-1 text-xs font-bold uppercase tracking-wide">
       1. Filiación y Datos Personales
     </h3>
-    <div class="grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
-      <p><strong>Paciente:</strong> {{ record.fullName }}</p>
-      <p><strong>C.I.:</strong> {{ record.cedulaPrefix }}{{ record.cedulaNumber }}</p>
-      <p><strong>Edad:</strong> {{ record.age }} años ({{ record.birthDate }})</p>
-      <p><strong>Mano Dominante:</strong> {{ record.dominantHand }}</p>
-      <p><strong>Profesión / Oficio:</strong> {{ record.occupation }}</p>
-      <p><strong>Celular:</strong> {{ record.mobilePhone }}</p>
+    <div class="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 print:grid-cols-3">
+      <div class="col-span-2 min-w-0 sm:col-span-1 print:col-span-1">
+        <span class="text-muted-foreground block text-[11px] font-medium uppercase tracking-wide">
+          Paciente
+        </span>
+        <span class="text-foreground block text-sm font-semibold break-words">
+          {{ record.fullName }}
+        </span>
+      </div>
+      <div class="min-w-0">
+        <span class="text-muted-foreground block text-[11px] font-medium uppercase tracking-wide">
+          C.I.
+        </span>
+        <span class="text-foreground block text-sm font-semibold break-words">
+          {{ record.cedulaPrefix }}{{ record.cedulaNumber }}
+        </span>
+      </div>
+      <div class="min-w-0">
+        <span class="text-muted-foreground block text-[11px] font-medium uppercase tracking-wide">
+          Edad
+        </span>
+        <span class="text-foreground block text-sm font-semibold break-words">
+          {{ record.age }} años ({{ record.birthDate }})
+        </span>
+      </div>
+      <div class="min-w-0">
+        <span class="text-muted-foreground block text-[11px] font-medium uppercase tracking-wide">
+          Mano Dominante
+        </span>
+        <span class="text-foreground block text-sm font-semibold break-words">
+          {{ record.dominantHand }}
+        </span>
+      </div>
+      <div class="min-w-0">
+        <span class="text-muted-foreground block text-[11px] font-medium uppercase tracking-wide">
+          Profesión / Oficio
+        </span>
+        <span class="text-foreground block text-sm font-semibold break-words">
+          {{ record.occupation }}
+        </span>
+      </div>
+      <div class="min-w-0">
+        <span class="text-muted-foreground block text-[11px] font-medium uppercase tracking-wide">
+          Celular
+        </span>
+        <span class="text-foreground block text-sm font-semibold break-words">
+          {{ record.mobilePhone }}
+        </span>
+      </div>
       @if (record.email) {
-        <p><strong>E-mail:</strong> {{ record.email }}</p>
+        <div class="col-span-2 min-w-0 sm:col-span-1 print:col-span-1">
+          <span class="text-muted-foreground block text-[11px] font-medium uppercase tracking-wide">
+            E-mail
+          </span>
+          <span class="text-foreground block text-sm font-semibold break-words">
+            {{ record.email }}
+          </span>
+        </div>
       }
       @if (record.referredBy) {
-        <p><strong>Referido por:</strong> {{ record.referredBy }}</p>
+        <div class="col-span-2 min-w-0 sm:col-span-1 print:col-span-1">
+          <span class="text-muted-foreground block text-[11px] font-medium uppercase tracking-wide">
+            Referido por
+          </span>
+          <span class="text-foreground block text-sm font-semibold break-words">
+            {{ record.referredBy }}
+          </span>
+        </div>
       }
-      <p class="sm:col-span-3"><strong>Dirección:</strong> {{ record.address }}</p>
+      <div class="col-span-full min-w-0">
+        <span class="text-muted-foreground block text-[11px] font-medium uppercase tracking-wide">
+          Dirección
+        </span>
+        <span class="text-foreground block text-sm font-semibold break-words">
+          {{ record.address }}
+        </span>
+      </div>
     </div>
   </section>
 
@@ -101,12 +170,22 @@
     <h3 class="border-border text-primary border-b pb-1 text-xs font-bold uppercase tracking-wide">
       3. Mapa Corporal y Semiología del Dolor
     </h3>
-    <div class="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
-      <p class="sm:col-span-2">
+    <div class="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 print:grid-cols-2">
+      <p class="min-w-0 break-words sm:col-span-2 print:col-span-2">
         <strong>Zonas Afectadas:</strong> {{ record.affectedZones.join(', ') || 'No especificadas' }}
       </p>
-      <p><strong>Intensidad EVA:</strong> {{ record.evaIntensity }} / 10</p>
-      <p><strong>Profundidad / Fase:</strong> {{ record.painDepth || '—' }} · {{ record.painPhase || '—' }}</p>
+      <div class="flex flex-wrap items-center gap-2">
+        <strong>Intensidad EVA:</strong>
+        <span
+          [class]="evaBadgeClass(record.evaIntensity)"
+          class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold"
+        >
+          {{ record.evaIntensity }} / 10
+        </span>
+      </div>
+      <p class="min-w-0 break-words">
+        <strong>Profundidad / Fase:</strong> {{ record.painDepth || '—' }} · {{ record.painPhase || '—' }}
+      </p>
       <p><strong>Tipo de Dolor:</strong> {{ record.painTypes.join(', ') || 'No especificado' }}</p>
       <p>
         <strong>Sensaciones Anómalas:</strong>
@@ -144,13 +223,25 @@
       4. Examen Físico, Diagnóstico Funcional y Plan
     </h3>
     <div class="flex flex-col gap-2 text-xs">
-      <p>
-        <strong>Estudios Paraclínicos:</strong>
-        {{ record.paraclinicalTags.join(', ') || 'No aporta' }}
-        @if (record.paraclinicalNotes) {
-          — {{ record.paraclinicalNotes }}
-        }
-      </p>
+      <div class="flex flex-col gap-1">
+        <p>
+          <strong>Estudios Paraclínicos:</strong>
+          @if (record.paraclinicalTags.length === 0) {
+            No aporta
+          } @else if (hasParaclinicalDetails) {
+            @for (tag of record.paraclinicalTags; track tag; let last = $last) {
+              <span>
+                {{ tag }}@if (record.paraclinicalDetails?.[tag]) {: {{ record.paraclinicalDetails?.[tag] }}}@if (!last) { · }
+              </span>
+            }
+          } @else {
+            {{ record.paraclinicalTags.join(', ') }}
+            @if (record.paraclinicalNotes) {
+              — {{ record.paraclinicalNotes }}
+            }
+          }
+        </p>
+      </div>
       <p>
         <strong>Marcha y Postura:</strong>
         {{ record.gaitPostureTags.join(', ') || 'Sin alteraciones referidas' }}
@@ -234,7 +325,7 @@
         }
       </p>
 
-      <div class="border-primary/25 bg-primary/5 flex flex-col gap-1 rounded-xl border p-3">
+      <div class="print-avoid-break border-primary/25 bg-primary/5 flex flex-col gap-1 rounded-xl border p-3">
         <p><strong>Diagnóstico Funcional:</strong> {{ record.functionalDiagnosis }}</p>
         <p>
           <strong>Terapias Sugeridas:</strong> {{ record.suggestedTherapies.join(', ') }}
@@ -245,6 +336,18 @@
       </div>
     </div>
   </section>
+
+  <!-- Pie de firma solo en impresión / PDF -->
+  <div class="print-avoid-break hidden pt-10 text-xs print:grid print:grid-cols-2 print:gap-10">
+    <div class="border-foreground/50 border-t pt-2 text-center">
+      <p class="font-semibold">Fisioterapeuta Evaluador</p>
+      <p class="text-muted-foreground text-[11px]">Firma y sello</p>
+    </div>
+    <div class="border-foreground/50 border-t pt-2 text-center">
+      <p class="font-semibold">Paciente / Representante</p>
+      <p class="text-muted-foreground text-[11px]">{{ record.fullName }}</p>
+    </div>
+  </div>
 </div>
 
 <hlm-separator class="print-hidden" />
@@ -279,43 +382,48 @@
       }
     </button>
   } @else {
-    <button
-      hlmBtn
-      type="button"
-      variant="outline"
-      size="sm"
-      class="min-h-11 gap-1.5 sm:min-h-9"
-      (click)="copyForWhatsApp()"
-    >
-      @if (copied()) {
-        <ng-icon name="lucideCheck" size="15" aria-hidden="true" />
-        ¡Resumen copiado!
-      } @else {
-        <ng-icon name="lucideCopy" size="15" aria-hidden="true" />
-        Copiar para WhatsApp
-      }
-    </button>
+    <div class="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:justify-end">
+      <button
+        hlmBtn
+        type="button"
+        variant="outline"
+        size="sm"
+        class="min-h-11 min-w-0 flex-1 gap-1.5 sm:min-h-9 sm:flex-none"
+        (click)="copyForWhatsApp()"
+      >
+        @if (copied()) {
+          <ng-icon name="lucideCheck" size="15" class="shrink-0" aria-hidden="true" />
+          <span class="truncate sm:hidden">¡Copiado!</span>
+          <span class="hidden sm:inline">¡Resumen copiado!</span>
+        } @else {
+          <ng-icon name="lucideCopy" size="15" class="shrink-0" aria-hidden="true" />
+          <span class="truncate sm:hidden">WhatsApp</span>
+          <span class="hidden sm:inline">Copiar para WhatsApp</span>
+        }
+      </button>
 
-    <button
-      hlmBtn
-      type="button"
-      size="sm"
-      class="min-h-11 gap-1.5 sm:min-h-9"
-      (click)="printSheet()"
-    >
-      <ng-icon name="lucidePrinter" size="15" aria-hidden="true" />
-      Imprimir / Guardar PDF
-    </button>
+      <button
+        hlmBtn
+        type="button"
+        size="sm"
+        class="min-h-11 min-w-0 flex-1 gap-1.5 sm:min-h-9 sm:flex-none"
+        (click)="printSheet()"
+      >
+        <ng-icon name="lucidePrinter" size="15" class="shrink-0" aria-hidden="true" />
+        <span class="truncate sm:hidden">Guardar PDF</span>
+        <span class="hidden sm:inline">Imprimir / Guardar PDF</span>
+      </button>
 
-    <button
-      hlmBtn
-      type="button"
-      variant="ghost"
-      size="sm"
-      class="min-h-11 sm:min-h-9"
-      (click)="close()"
-    >
-      Cerrar
-    </button>
+      <button
+        hlmBtn
+        type="button"
+        variant="ghost"
+        size="sm"
+        class="hidden min-h-9 sm:inline-flex"
+        (click)="close()"
+      >
+        Cerrar
+      </button>
+    </div>
   }
 </hlm-dialog-footer>

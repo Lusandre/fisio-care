@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -49,7 +50,9 @@ export class EvaluationSummaryModalComponent {
   protected readonly ctx = injectBrnDialogContext<EvaluationSummaryDialogContext>();
   private readonly dialogRef = inject<BrnDialogRef<EvaluationSummaryDialogResult>>(BrnDialogRef);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
   private copyTimerId: ReturnType<typeof setTimeout> | null = null;
+  private cleanupPrintListeners: (() => void) | null = null;
 
   protected readonly copied = signal(false);
   protected readonly saving = signal(false);
@@ -57,6 +60,7 @@ export class EvaluationSummaryModalComponent {
   constructor() {
     this.destroyRef.onDestroy(() => {
       if (this.copyTimerId) clearTimeout(this.copyTimerId);
+      this.cleanupPrintListeners?.();
     });
   }
 
@@ -72,11 +76,53 @@ export class EvaluationSummaryModalComponent {
     return this.ctx.confirmLabel ?? 'Confirmar y Guardar';
   }
 
+  protected get hasParaclinicalDetails(): boolean {
+    const details = this.record.paraclinicalDetails;
+    return Boolean(details && Object.keys(details).length > 0);
+  }
+
+  protected evaBadgeClass(eva: number): string {
+    if (eva >= 7) {
+      return 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-200';
+    }
+    if (eva >= 4) {
+      return 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-200';
+    }
+    return 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-200';
+  }
+
   protected formatExamResult(res: ClinicalTestResult): string {
     return formatClinicalTestResultSummary(res);
   }
 
   protected printSheet(): void {
+    this.cleanupPrintListeners?.();
+    const body = this.document.body;
+    const prevTitle = this.document.title;
+    const kindLabel =
+      this.record.historyKind === 'hombro' ? 'Historia Clinica Hombro' : 'Historia Clinica';
+    const patient = (this.record.fullName || 'Paciente').trim();
+    const date = (this.record.admissionDate || '').trim();
+    const dateSuffix = date ? ` (${date})` : '';
+    const safeTitle = `${kindLabel} - ${this.record.historyNumber} - ${patient}${dateSuffix}`
+      .replace(/[\\/:*?"<>|]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    body.classList.add('printing-clinical-sheet');
+    if (safeTitle) {
+      this.document.title = safeTitle;
+    }
+
+    const restore = () => {
+      body.classList.remove('printing-clinical-sheet');
+      this.document.title = prevTitle;
+      window.removeEventListener('afterprint', restore);
+      this.cleanupPrintListeners = null;
+    };
+
+    window.addEventListener('afterprint', restore);
+    this.cleanupPrintListeners = restore;
     window.print();
   }
 

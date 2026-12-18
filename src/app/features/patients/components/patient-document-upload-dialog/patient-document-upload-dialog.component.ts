@@ -2,20 +2,16 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
   OnInit,
   computed,
   inject,
   signal,
-  viewChild,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideAlertCircle,
-  lucideCamera,
   lucideFileText,
-  lucideRotateCcw,
   lucideUpload,
 } from '@ng-icons/lucide';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
@@ -44,7 +40,6 @@ export interface PatientDocumentUploadDialogContext {
   patientId: string;
   patientName: string;
   histories: InitialEvaluationRecord[];
-  mode: 'file' | 'camera';
   initialFile?: File;
 }
 
@@ -69,9 +64,7 @@ const MAX_PDF_BYTES = MAX_PATIENT_DOCUMENT_BYTES; // 1.5 MB
   ],
   providers: [
     provideIcons({
-      lucideCamera,
       lucideUpload,
-      lucideRotateCcw,
       lucideFileText,
       lucideAlertCircle,
     }),
@@ -90,21 +83,16 @@ export class PatientDocumentUploadDialogComponent implements OnInit {
     inject<BrnDialogRef<PatientDocumentUploadDialogResult>>(BrnDialogRef);
   protected readonly ctx = injectBrnDialogContext<PatientDocumentUploadDialogContext>();
 
-  private readonly videoRef = viewChild<ElementRef<HTMLVideoElement>>('cameraVideo');
-
   protected readonly categories = PATIENT_DOCUMENT_CATEGORIES;
   protected readonly submitted = signal(false);
   protected readonly processing = signal(false);
   protected readonly saving = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
-  protected readonly cameraActive = signal(false);
-  protected readonly cameraError = signal<string | null>(null);
   protected readonly processedImage = signal<ProcessedDocumentImage | null>(null);
   protected readonly pdfFile = signal<File | null>(null);
   protected readonly previewUrl = signal<string | null>(null);
 
-  private activeStream: MediaStream | null = null;
   private activeObjectUrl: string | null = null;
 
   protected readonly form = this.fb.nonNullable.group({
@@ -132,16 +120,13 @@ export class PatientDocumentUploadDialogComponent implements OnInit {
 
   constructor() {
     this.destroyRef.onDestroy(() => {
-      this.stopCamera();
       this.revokePreviewUrl();
     });
   }
 
   ngOnInit(): void {
-    if (this.ctx.mode === 'file' && this.ctx.initialFile) {
+    if (this.ctx.initialFile) {
       void this.handleSelectedFile(this.ctx.initialFile);
-    } else if (this.ctx.mode === 'camera') {
-      void this.startCamera();
     }
   }
 
@@ -150,13 +135,11 @@ export class PatientDocumentUploadDialogComponent implements OnInit {
     const file = input?.files?.[0];
     if (input) input.value = '';
     if (!file) return;
-    this.stopCamera();
     await this.handleSelectedFile(file);
   }
 
   protected async handleSelectedFile(file: File): Promise<void> {
     this.errorMessage.set(null);
-    this.cameraError.set(null);
     this.pdfFile.set(null);
     this.processedImage.set(null);
     this.revokePreviewUrl();
@@ -183,91 +166,6 @@ export class PatientDocumentUploadDialogComponent implements OnInit {
     await this.runCanvasProcessing(file);
   }
 
-  protected async startCamera(): Promise<void> {
-    this.cameraError.set(null);
-    this.errorMessage.set(null);
-    this.processedImage.set(null);
-    this.pdfFile.set(null);
-    this.revokePreviewUrl();
-    this.stopCamera();
-
-    if (
-      typeof navigator === 'undefined' ||
-      !navigator.mediaDevices ||
-      typeof navigator.mediaDevices.getUserMedia !== 'function'
-    ) {
-      this.cameraError.set(
-        'Tu navegador no permite acceso directo a la cámara aquí. Usa el botón de abajo para tomar o elegir una foto.',
-      );
-      return;
-    }
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { ideal: 'environment' },
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
-        },
-        audio: false,
-      });
-      this.activeStream = stream;
-      this.cameraActive.set(true);
-
-      queueMicrotask(() => {
-        const video = this.videoRef()?.nativeElement;
-        if (video) {
-          video.srcObject = stream;
-          void video.play().catch(() => undefined);
-        }
-      });
-    } catch {
-      this.cameraError.set(
-        'No se pudo abrir la cámara (permiso denegado o cámara no disponible). Puedes usar el botón alternativo para capturar o subir una foto.',
-      );
-    }
-  }
-
-  protected async captureFromCamera(): Promise<void> {
-    const video = this.videoRef()?.nativeElement;
-    if (!video || !video.videoWidth || !video.videoHeight) {
-      this.errorMessage.set('La cámara aún no está lista para capturar.');
-      return;
-    }
-
-    const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      this.errorMessage.set('No se pudo capturar el fotograma de la cámara.');
-      return;
-    }
-
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const rawBlob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.92),
-    );
-    if (!rawBlob) {
-      this.errorMessage.set('Error al capturar la imagen de la cámara.');
-      return;
-    }
-
-    this.stopCamera();
-
-    if (!this.form.controls.title.value.trim()) {
-      this.form.controls.title.setValue('Foto de récipe / documento');
-    }
-
-    await this.runCanvasProcessing(rawBlob);
-  }
-
-  protected retakePhoto(): void {
-    this.processedImage.set(null);
-    this.revokePreviewUrl();
-    void this.startCamera();
-  }
-
   protected onCategoryChange(
     value: PatientDocumentCategory | PatientDocumentCategory[] | null | undefined,
   ): void {
@@ -290,7 +188,7 @@ export class PatientDocumentUploadDialogComponent implements OnInit {
     this.form.markAllAsTouched();
 
     if (!this.hasReadyPayload()) {
-      this.errorMessage.set('Primero captura o selecciona una foto o archivo PDF.');
+      this.errorMessage.set('Primero selecciona una foto o archivo PDF.');
       return;
     }
 
@@ -369,16 +267,6 @@ export class PatientDocumentUploadDialogComponent implements OnInit {
     } finally {
       this.processing.set(false);
     }
-  }
-
-  private stopCamera(): void {
-    if (this.activeStream) {
-      for (const track of this.activeStream.getTracks()) {
-        track.stop();
-      }
-      this.activeStream = null;
-    }
-    this.cameraActive.set(false);
   }
 
   private revokePreviewUrl(): void {

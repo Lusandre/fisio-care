@@ -10,7 +10,6 @@ import {
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
-  lucideCamera,
   lucideEye,
   lucideFileText,
   lucideFolderOpen,
@@ -59,7 +58,6 @@ import {
       lucideFileText,
       lucidePrinter,
       lucidePencil,
-      lucideCamera,
       lucideUpload,
       lucidePaperclip,
       lucideFolderOpen,
@@ -113,26 +111,6 @@ export class PatientHistoriesTabComponent {
     await this.documentsService.loadForPatient(pid);
   }
 
-  protected openCameraUpload(): void {
-    const ref = this.dialogService.open(PatientDocumentUploadDialogComponent, {
-      contentClass:
-        'w-[calc(100vw-1.5rem)] max-w-[580px] max-h-[90dvh] overflow-y-auto p-4 sm:p-6',
-      context: {
-        patientId: this.patient().id,
-        patientName: this.patient().fullName,
-        histories: this.histories(),
-        mode: 'camera',
-      } satisfies PatientDocumentUploadDialogContext,
-    });
-
-    ref.closed$.subscribe((raw) => {
-      const res = raw as { uploaded?: PatientDocument } | undefined;
-      if (res?.uploaded) {
-        this.loadedPatients.update((prev) => ({ ...prev, [this.patient().id]: true }));
-      }
-    });
-  }
-
   protected onFileSelected(event: Event): void {
     const inputEl = event.target as HTMLInputElement | null;
     const file = inputEl?.files?.[0];
@@ -146,7 +124,6 @@ export class PatientHistoriesTabComponent {
         patientId: this.patient().id,
         patientName: this.patient().fullName,
         histories: this.histories(),
-        mode: 'file',
         initialFile: file,
       } satisfies PatientDocumentUploadDialogContext,
     });

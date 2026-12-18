@@ -1,4 +1,4 @@
-<section aria-label="Estado de las 8 camillas" class="rounded-xl border border-border bg-card px-2.5 py-2 shadow-xs lg:p-3">
+<section aria-label="Estado de las 6 camillas" class="rounded-xl border border-border bg-card px-2.5 py-2 shadow-xs lg:p-3">
   <!-- Cabecera compacta solo en desktop -->
   <div class="mb-2 hidden items-center justify-between gap-2 lg:flex">
     <div class="flex items-center gap-2">
@@ -20,7 +20,7 @@
   </div>
 
   <!-- Móvil: 1 sola fila horizontal deslizable de chips compactos | Desktop: grilla de 8 -->
-  <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 lg:grid lg:grid-cols-8 lg:items-stretch lg:gap-2 lg:overflow-visible lg:pb-0">
+  <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 lg:grid lg:grid-cols-6 lg:items-stretch lg:gap-2 lg:overflow-visible lg:pb-0">
     @for (station of stations(); track station.id) {
       @let isOccupied = station.status === 'Ocupada';
       @let isSelected = selectedStationId() === station.id;

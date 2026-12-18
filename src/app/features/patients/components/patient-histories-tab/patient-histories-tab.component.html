@@ -3,7 +3,8 @@
     <div class="flex flex-col gap-0.5">
       <h3 class="text-foreground text-sm font-bold">Historias Médicas Registradas</h3>
       <p class="text-muted-foreground text-xs">
-        Resumen clínico completo (filiación, anamnesis, mapa, examen físico y plan) de {{ patient().fullName }}
+        Resumen clínico completo (filiación, anamnesis, mapa, examen físico y plan) de
+        {{ patient().fullName }}
       </p>
     </div>
     @if (canManageHistories()) {
@@ -26,7 +27,9 @@
     <div hlmCardContent class="flex flex-col gap-3 px-4 sm:px-5">
       <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex items-center gap-2">
-          <span class="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center rounded-lg">
+          <span
+            class="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center rounded-lg"
+          >
             <ng-icon name="lucidePaperclip" size="16" aria-hidden="true" />
           </span>
           <div class="min-w-0">
@@ -54,24 +57,16 @@
               <span>Cargando...</span>
             } @else {
               <ng-icon name="lucideFolderOpen" size="14" aria-hidden="true" />
-              <span>{{ documentsVisible() ? 'Actualizar adjuntos' : 'Ver archivos adjuntos' }}</span>
+              <span>{{
+                documentsVisible() ? 'Actualizar adjuntos' : 'Ver archivos adjuntos'
+              }}</span>
             }
           </button>
 
           @if (canManageDocuments()) {
-            <button
-              hlmBtn
-              type="button"
-              variant="outline"
-              size="sm"
-              class="min-h-11 gap-1.5 text-xs sm:min-h-9"
-              (click)="openCameraUpload()"
+            <label
+              class="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors sm:min-h-9"
             >
-              <ng-icon name="lucideCamera" size="14" aria-hidden="true" />
-              <span>Tomar foto</span>
-            </button>
-
-            <label class="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors sm:min-h-9">
               <ng-icon name="lucideUpload" size="14" aria-hidden="true" />
               <span>Subir archivo / foto</span>
               <input
@@ -89,23 +84,23 @@
         <p role="alert" class="text-destructive text-xs font-medium">{{ docErr }}</p>
       }
 
-      @if (!documentsVisible()) {
-        <p class="text-muted-foreground text-[11px]">
-          Los archivos adjuntos no se cargan automáticamente. Presiona <strong>Ver archivos adjuntos</strong> cuando necesites consultarlos.
-        </p>
-      } @else if (loadingDocuments() && patientDocuments().length === 0) {
+      @if (loadingDocuments() && patientDocuments().length === 0) {
         <div class="text-muted-foreground flex items-center gap-2 py-3 text-xs">
           <hlm-spinner />
           <span>Cargando documentos adjuntos...</span>
         </div>
       } @else if (patientDocuments().length === 0) {
-        <p class="border-border bg-muted/20 text-muted-foreground rounded-lg border border-dashed px-3 py-4 text-center text-xs">
+        <p
+          class="border-border bg-muted/20 text-muted-foreground rounded-lg border border-dashed px-3 py-4 text-center text-xs"
+        >
           No hay récipes o documentos adjuntos para este paciente.
         </p>
       } @else {
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           @for (doc of patientDocuments(); track doc.id) {
-            <article class="border-border bg-muted/20 flex flex-col justify-between gap-2.5 rounded-xl border p-3">
+            <article
+              class="border-border bg-muted/20 flex flex-col justify-between gap-2.5 rounded-xl border p-3"
+            >
               <div class="flex items-start gap-2.5">
                 <button
                   type="button"
@@ -116,7 +111,12 @@
                   @if (doc.mimeType.startsWith('image/')) {
                     <ng-icon name="lucideImage" size="20" class="text-primary" aria-hidden="true" />
                   } @else {
-                    <ng-icon name="lucideFileText" size="20" class="text-primary" aria-hidden="true" />
+                    <ng-icon
+                      name="lucideFileText"
+                      size="20"
+                      class="text-primary"
+                      aria-hidden="true"
+                    />
                   }
                 </button>
 
@@ -213,7 +213,9 @@
     <article hlmCard class="py-4 shadow-none">
       <div hlmCardContent class="flex flex-col gap-4 px-4 sm:px-5">
         <!-- Cabecera de la Historia -->
-        <div class="border-border flex flex-col gap-3 border-b pb-3 sm:flex-row sm:items-start sm:justify-between">
+        <div
+          class="border-border flex flex-col gap-3 border-b pb-3 sm:flex-row sm:items-start sm:justify-between"
+        >
           <div class="flex flex-col gap-1.5">
             <div class="flex flex-wrap items-center gap-2">
               <span hlmBadge class="bg-primary text-primary-foreground text-[11px] font-bold">
@@ -229,7 +231,11 @@
                 </span>
               }
               @if (hist.historyKind === 'hombro') {
-                <span hlmBadge variant="outline" class="border-sky-200 bg-sky-50 text-[11px] font-bold text-sky-800">
+                <span
+                  hlmBadge
+                  variant="outline"
+                  class="border-sky-200 bg-sky-50 text-[11px] font-bold text-sky-800"
+                >
                   Hombro
                 </span>
               } @else {
@@ -247,19 +253,25 @@
                 EVA {{ hist.evaIntensity }}/10
               </span>
               @if (hist.painPhase || hist.painDepth) {
-                <span class="border-border bg-muted/40 text-foreground rounded-full border px-2.5 py-0.5 text-[11px] font-medium">
+                <span
+                  class="border-border bg-muted/40 text-foreground rounded-full border px-2.5 py-0.5 text-[11px] font-medium"
+                >
                   {{ formatPainMeta(hist) }}
                 </span>
               }
               @if (hist.interruptsSleep) {
-                <span class="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700">
+                <span
+                  class="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700"
+                >
                   Interrumpe sueño
                 </span>
               }
             </div>
 
             <h4 class="text-foreground text-base font-bold">
-              {{ hist.medicalDiagnosis || 'Pendiente de evaluación clínica (Filiación registrada)' }}
+              {{
+                hist.medicalDiagnosis || 'Pendiente de evaluación clínica (Filiación registrada)'
+              }}
             </h4>
             @if (hist.referredBy) {
               <p class="text-muted-foreground text-xs">
@@ -393,7 +405,9 @@
             @if (hist.affectedZones.length > 0) {
               <div class="flex flex-wrap gap-1.5">
                 @for (zone of hist.affectedZones; track zone) {
-                  <span class="border-primary/30 bg-primary/5 text-primary rounded-md border px-2 py-0.5 text-[11px] font-semibold">
+                  <span
+                    class="border-primary/30 bg-primary/5 text-primary rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                  >
                     {{ zone }}
                   </span>
                 }
@@ -404,8 +418,15 @@
               <div class="flex flex-col gap-1">
                 @for (m of hist.amaMeasurements; track m.joint) {
                   <p class="text-foreground text-[11px]">
-                    <strong>{{ m.joint }}@if (m.laterality) { ({{ m.laterality }}) }:</strong>
-                    Activo {{ m.activeRom }}° / Pasivo {{ m.passiveRom }}° · Daniels {{ m.danielsStrength }}/5
+                    <strong
+                      >{{ m.joint }}
+                      @if (m.laterality) {
+                        ({{ m.laterality }})
+                      }
+                      :</strong
+                    >
+                    Activo {{ m.activeRom }}° / Pasivo {{ m.passiveRom }}° · Daniels
+                    {{ m.danielsStrength }}/5
                     @if (m.painOnMovement) {
                       <span class="font-semibold text-rose-700">(con dolor)</span>
                     }
@@ -425,7 +446,11 @@
                     [class]="examResultBadgeClass(res)"
                     class="rounded-md border px-2 py-0.5 text-[11px] font-semibold"
                   >
-                    {{ res.label }}@if (res.laterality) { ({{ res.laterality }}) }: {{ formatExamResult(res) }}
+                    {{ res.label }}
+                    @if (res.laterality) {
+                      ({{ res.laterality }})
+                    }
+                    : {{ formatExamResult(res) }}
                   </span>
                 }
                 @for (test of hist.specialTests; track test.name) {
@@ -437,7 +462,11 @@
                     "
                     class="rounded-md border px-2 py-0.5 text-[11px] font-semibold"
                   >
-                    {{ test.name }}@if (test.laterality) { ({{ test.laterality }}) }: {{ test.result === 'Positivo (+)' ? '+' : '−' }}
+                    {{ test.name }}
+                    @if (test.laterality) {
+                      ({{ test.laterality }})
+                    }
+                    : {{ test.result === 'Positivo (+)' ? '+' : '−' }}
                   </span>
                 }
               </div>
@@ -477,7 +506,9 @@
           @if (hist.suggestedTherapies.length > 0) {
             <div class="flex flex-wrap gap-1.5">
               @for (therapy of hist.suggestedTherapies; track therapy) {
-                <span class="border-primary/25 bg-card text-primary rounded-md border px-2 py-0.5 text-[11px] font-semibold">
+                <span
+                  class="border-primary/25 bg-card text-primary rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                >
                   {{ therapy }}
                 </span>
               }
@@ -487,7 +518,9 @@
       </div>
     </article>
   } @empty {
-    <div class="border-border bg-muted/20 flex flex-col items-center gap-3 rounded-xl border border-dashed p-6 text-center">
+    <div
+      class="border-border bg-muted/20 flex flex-col items-center gap-3 rounded-xl border border-dashed p-6 text-center"
+    >
       <p class="text-muted-foreground text-xs font-medium">
         Este paciente aún no tiene una Historia Médica completa registrada.
       </p>

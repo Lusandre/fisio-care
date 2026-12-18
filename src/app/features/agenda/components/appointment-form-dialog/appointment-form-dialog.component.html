@@ -11,7 +11,7 @@
   </p>
 </hlm-dialog-header>
 
-<form (ngSubmit)="submit()" class="flex min-w-0 flex-col gap-4 pt-3">
+<form (ngSubmit)="submit()" autocomplete="off" class="flex min-w-0 flex-col gap-4 pt-3">
   <!-- Bloque 1: Fisioterapeuta y Horario -->
   <div class="flex min-w-0 flex-col gap-3">
     <div class="flex min-w-0 flex-col gap-1.5">
@@ -140,6 +140,7 @@
         [sideOffset]="6"
       >
         <button
+          #patientTrigger
           hlmPopoverTrigger
           hlmBtn
           id="apt-patient"
@@ -158,7 +159,11 @@
           <ng-icon name="lucideChevronsUpDown" size="15" class="text-muted-foreground shrink-0" aria-hidden="true" />
         </button>
 
-        <hlm-popover-content *hlmPopoverPortal class="w-[min(calc(100vw-2.5rem),29rem)] p-2">
+        <hlm-popover-content
+          *hlmPopoverPortal
+          [style.width.px]="patientTrigger.offsetWidth"
+          class="max-w-[calc(100vw-3rem)] p-2"
+        >
           <div class="flex flex-col gap-2">
             <!-- Buscador universal -->
             <div class="relative">
@@ -327,9 +332,12 @@
         <input
           hlmInput
           type="text"
+          autocomplete="off"
+          data-lpignore="true"
+          data-form-type="other"
           [ngModel]="quickName()"
           (ngModelChange)="quickName.set($event)"
-          name="quickName"
+          name="quickPatientFullName"
           placeholder="Nombre completo del paciente"
           aria-label="Nombre completo del nuevo paciente"
         />
@@ -353,11 +361,14 @@
               hlmInput
               type="text"
               inputmode="numeric"
+              autocomplete="off"
+              data-lpignore="true"
+              data-form-type="other"
               [ngModel]="quickDocNumber()"
               (ngModelChange)="onDigitsInput(quickDocNumber, $event)"
-              name="quickDocNumber"
+              name="quickPatientCedula"
               placeholder="Cédula (solo números, ej. 22123456)"
-              aria-label="Número de cédula del paciente"
+              aria-label="Cédula de identidad del paciente"
             />
           </div>
         } @else {
@@ -368,9 +379,12 @@
             <input
               hlmInput
               type="text"
+              autocomplete="off"
+              data-lpignore="true"
+              data-form-type="other"
               [ngModel]="quickRepName()"
               (ngModelChange)="quickRepName.set($event)"
-              name="quickRepName"
+              name="quickRepresentativeFullName"
               placeholder="Nombre del padre / madre / tutor"
               aria-label="Nombre completo del representante legal"
             />
@@ -392,11 +406,14 @@
                 hlmInput
                 type="text"
                 inputmode="numeric"
+                autocomplete="off"
+                data-lpignore="true"
+                data-form-type="other"
                 [ngModel]="quickRepDocNumber()"
                 (ngModelChange)="onDigitsInput(quickRepDocNumber, $event)"
-                name="quickRepDocNumber"
+                name="quickRepresentativeCedula"
                 placeholder="Cédula del representante (solo números)"
-                aria-label="Número de cédula del representante"
+                aria-label="Cédula de identidad del representante"
               />
             </div>
           </div>

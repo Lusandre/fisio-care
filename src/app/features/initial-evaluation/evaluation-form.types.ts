@@ -72,6 +72,7 @@ export type SpecialTestRowFormGroup = FormGroup<{
 export type Step4FormGroup = FormGroup<{
   paraclinicalTags: FormControl<string[]>;
   paraclinicalNotes: FormControl<string>;
+  paraclinicalDetails: FormControl<Record<string, string>>;
   gaitPostureTags: FormControl<string[]>;
   gaitPostureNotes: FormControl<string>;
   amaConserved: FormControl<boolean>;

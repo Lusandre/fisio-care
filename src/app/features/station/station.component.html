@@ -11,7 +11,7 @@
         </h1>
         <p class="text-xs text-muted-foreground sm:text-sm">
           @if (stationService.isAdminView()) {
-            Supervisión de las 8 camillas y pacientes confirmados de hoy
+            Supervisión de las 6 camillas y pacientes confirmados de hoy
           } @else {
             Tus pacientes confirmados de hoy y atención en camilla
           }
@@ -22,7 +22,7 @@
     <div class="flex items-center gap-2">
       <span hlmBadge variant="outline" class="gap-1.5 px-2.5 py-1 text-xs">
         <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
-        {{ stationService.occupiedStations().length }}/8 ocupadas
+        {{ stationService.occupiedStations().length }}/6 ocupadas
       </span>
       <span hlmBadge variant="secondary" class="px-2.5 py-1 text-xs">
         {{ stationService.waitingPatients().length }} en espera
@@ -103,7 +103,7 @@
     </div>
   }
 
-  <!-- Barra de 8 camillas -->
+  <!-- Barra de 6 camillas -->
   <app-station-beds-bar
     [stations]="stationService.stations()"
     [selectedStationId]="stationService.selectedStationId()"

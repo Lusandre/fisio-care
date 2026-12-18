@@ -9,7 +9,7 @@
 ---
 
 ## 2. Estación en Sala (`/estacion`)
-- Gestiona las **8 camillas (`C1`–`C8`)** y los pacientes con cita **Confirmada** de hoy.
+- Gestiona las **6 camillas (`C1`–`C6`)** y los pacientes con cita **Confirmada** de hoy.
 - Al finalizar una sesión, el fisioterapeuta registra **Equipos y Técnicas Aplicadas** (incluyendo tratamientos `+Plus`), **EVA (1–10)**, **Movilidad** y notas clínicas.
 - La cita pasa automáticamente a **Completada** y se libera la camilla.
 

@@ -7,9 +7,7 @@ export type StationId =
   | 'camilla-3'
   | 'camilla-4'
   | 'camilla-5'
-  | 'camilla-6'
-  | 'camilla-7'
-  | 'camilla-8';
+  | 'camilla-6';
 
 export type StationStatus = 'Libre' | 'Ocupada';
 

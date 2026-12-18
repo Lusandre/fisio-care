@@ -28,15 +28,29 @@
         noneOption="No aporta"
         placeholder="Buscar o agregar estudio paraclínico..."
       />
-      @if (!hideParaclinicalNotes()) {
-        <input
-          hlmInput
-          type="text"
-          formControlName="paraclinicalNotes"
-          placeholder="Descripción de hallazgos relevantes en estudios (opcional)..."
-          aria-label="Hallazgos paraclínicos"
-          class="min-h-11 w-full sm:min-h-10"
-        />
+      @if (!hideParaclinicalNotes() && selectedParaclinicalStudies().length > 0) {
+        <div class="flex flex-col gap-2 pt-1">
+          @for (study of selectedParaclinicalStudies(); track study) {
+            <div class="border-border bg-muted/20 flex flex-col gap-1 rounded-lg border p-2.5 sm:flex-row sm:items-center sm:gap-3">
+              <label
+                [for]="'paraclinical-detail-' + $index"
+                class="text-foreground shrink-0 text-xs font-semibold sm:w-40"
+              >
+                {{ study }}
+              </label>
+              <input
+                hlmInput
+                [id]="'paraclinical-detail-' + $index"
+                type="text"
+                [value]="getParaclinicalDetail(study)"
+                (input)="onParaclinicalDetailInput(study, $any($event.target).value)"
+                [placeholder]="'Detalles o hallazgos de ' + study + ' (opcional)...'"
+                [attr.aria-label]="'Detalles de ' + study"
+                class="min-h-11 w-full sm:min-h-9"
+              />
+            </div>
+          }
+        </div>
       }
     </div>
 

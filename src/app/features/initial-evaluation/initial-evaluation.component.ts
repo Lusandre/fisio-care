@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   effect,
   inject,
@@ -89,6 +90,7 @@ import { SHOULDER_BATTERY_TEST_SET } from './shoulder-tests-battery.component';
 })
 export class InitialEvaluationComponent {
   private readonly fb = inject(FormBuilder);
+  private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly dialogService = inject(HlmDialogService);
   private readonly historiesService = inject(MedicalHistoriesService);
   private readonly clinicalTestCatalog = inject(ClinicalTestCatalogService);
@@ -181,6 +183,7 @@ export class InitialEvaluationComponent {
   protected readonly step4Form: Step4FormGroup = this.fb.nonNullable.group({
     paraclinicalTags: [[] as string[]],
     paraclinicalNotes: [''],
+    paraclinicalDetails: this.fb.nonNullable.control<Record<string, string>>({}),
     gaitPostureTags: [[] as string[]],
     gaitPostureNotes: [''],
     amaConserved: [true],
@@ -366,6 +369,7 @@ export class InitialEvaluationComponent {
         if (!ok) return;
       }
       this.currentStep.set(target);
+      this.scrollToTop();
       return;
     }
 
@@ -373,6 +377,7 @@ export class InitialEvaluationComponent {
       const ok = await this.persistCurrentProgress(this.currentStep());
       if (!ok) return;
       this.currentStep.set(target);
+      this.scrollToTop();
       return;
     }
 
@@ -380,6 +385,7 @@ export class InitialEvaluationComponent {
       const ok = await this.persistCurrentProgress(this.currentStep());
       if (!ok) return;
       this.currentStep.set(target);
+      this.scrollToTop();
     }
   }
 
@@ -389,6 +395,7 @@ export class InitialEvaluationComponent {
     const ok = await this.persistCurrentProgress(this.currentStep());
     if (!ok) return;
     this.currentStep.update((s) => Math.min(5, s + 1));
+    this.scrollToTop();
   }
 
   protected async prevStep(): Promise<void> {
@@ -398,6 +405,26 @@ export class InitialEvaluationComponent {
       if (!ok) return;
     }
     this.currentStep.update((s) => Math.max(1, s - 1));
+    this.scrollToTop();
+  }
+
+  private scrollToTop(): void {
+    if (typeof window === 'undefined') return;
+    requestAnimationFrame(() => {
+      let parent: HTMLElement | null = this.elementRef.nativeElement.parentElement;
+      while (parent) {
+        const style = window.getComputedStyle(parent);
+        if (
+          (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
+          parent.scrollHeight > parent.clientHeight
+        ) {
+          parent.scrollTo({ top: 0, behavior: 'smooth' });
+          break;
+        }
+        parent = parent.parentElement;
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
   }
 
   protected onPrefillFromPatient(patient: Patient): void {
@@ -422,6 +449,7 @@ export class InitialEvaluationComponent {
     this.step4Form.patchValue({
       paraclinicalTags: ['No aporta'],
       paraclinicalNotes: '',
+      paraclinicalDetails: {},
       gaitPostureTags: ['Sin alteraciones'],
       gaitPostureNotes: '',
       amaConserved: true,
@@ -503,9 +531,12 @@ export class InitialEvaluationComponent {
   }
 
   protected finalizeEvaluation(): void {
+    this.stepSaveError.set(null);
     for (let step = 1; step <= 5; step++) {
       if (!this.validateStep(step)) {
         this.currentStep.set(step);
+        this.stepSaveError.set(this.getStepValidationMessage(step));
+        this.scrollToTop();
         return;
       }
     }
@@ -523,7 +554,7 @@ export class InitialEvaluationComponent {
           : 'Confirmar y Guardar Historia',
       },
       contentClass:
-        'w-[calc(100vw-1.5rem)] max-w-4xl max-h-[92dvh] overflow-hidden p-4 sm:p-6',
+        'w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] sm:max-w-4xl max-h-[92dvh] overflow-hidden p-4 sm:p-6',
     });
 
     dialogRef.closed$.subscribe((result) => {
@@ -610,6 +641,72 @@ export class InitialEvaluationComponent {
     return true;
   }
 
+  private getStepValidationMessage(step: number): string {
+    const missing: string[] = [];
+    if (step === 1) {
+      const c = this.step1Form.controls;
+      if (c.fullName.invalid) missing.push('Nombre completo');
+      if (c.cedulaNumber.invalid) missing.push('Cédula');
+      if (c.birthDate.invalid) missing.push('Fecha de nacimiento');
+      if (c.occupation.invalid) missing.push('Ocupación');
+      if (c.mobilePhone.invalid) missing.push('Teléfono móvil');
+      if (c.address.invalid) missing.push('Dirección');
+      if (c.email.invalid) missing.push('Correo electrónico válido');
+    } else if (step === 2) {
+      const c = this.step2Form.controls;
+      if (c.medicalDiagnosis.invalid) missing.push('Diagnóstico médico (mín. 5 caracteres)');
+      if (c.anamnesis.invalid) missing.push('Anamnesis (mín. 15 caracteres)');
+    } else if (step === 3) {
+      if (this.step3Form.controls.evaIntensity.invalid) missing.push('Intensidad del dolor (EVA)');
+    } else if (step === 4) {
+      if (this.step4Form.controls.amaMeasurements.invalid) {
+        missing.push('Articulación / Movimiento en valoración AMA (o elimina la fila vacía)');
+      }
+      if (this.step4Form.controls.specialTests.invalid) {
+        missing.push('Nombre de prueba especial (o elimina la fila vacía)');
+      }
+    } else if (step === 5) {
+      const c = this.step5Form.controls;
+      if (c.functionalDiagnosis.invalid) missing.push('Diagnóstico funcional (mín. 10 caracteres)');
+      if (c.suggestedTherapies.invalid) missing.push('al menos 1 terapia sugerida');
+      if (c.recommendedSessions.invalid) missing.push('sesiones recomendadas (1–60)');
+    }
+
+    return missing.length > 0
+      ? `Faltan campos obligatorios en el Paso ${step}: ${missing.join(', ')}.`
+      : `Completa los campos obligatorios del Paso ${step} antes de guardar.`;
+  }
+
+  private buildParaclinicalFields(
+    tags: string[],
+    rawDetails: Record<string, string>,
+    fallbackNotes: string,
+  ): { paraclinicalNotes: string; paraclinicalDetails?: Record<string, string> } {
+    if (this.hideParaclinicalNotes()) {
+      return { paraclinicalNotes: '', paraclinicalDetails: undefined };
+    }
+    const cleaned: Record<string, string> = {};
+    const summaryParts: string[] = [];
+    for (const tag of tags) {
+      if (tag === 'No aporta') continue;
+      const val = (rawDetails?.[tag] ?? '').trim();
+      if (val) {
+        cleaned[tag] = val;
+        summaryParts.push(`${tag}: ${val}`);
+      }
+    }
+    if (Object.keys(cleaned).length > 0) {
+      return {
+        paraclinicalNotes: summaryParts.join(' · '),
+        paraclinicalDetails: cleaned,
+      };
+    }
+    return {
+      paraclinicalNotes: fallbackNotes.trim(),
+      paraclinicalDetails: undefined,
+    };
+  }
+
   private buildRecordFromForms(
     status: HistoryStatus = 'en_progreso',
     lastCompletedStep = 1,
@@ -672,7 +769,7 @@ export class InitialEvaluationComponent {
       functionalLimitations: s3.functionalLimitations,
 
       paraclinicalTags: s4.paraclinicalTags,
-      paraclinicalNotes: this.hideParaclinicalNotes() ? '' : s4.paraclinicalNotes.trim(),
+      ...this.buildParaclinicalFields(s4.paraclinicalTags, s4.paraclinicalDetails, s4.paraclinicalNotes),
       gaitPostureTags: s4.gaitPostureTags,
       gaitPostureNotes: this.hideGaitPostureNotes() ? '' : s4.gaitPostureNotes.trim(),
       amaMeasurements: s4.amaConserved
@@ -795,9 +892,22 @@ export class InitialEvaluationComponent {
       );
     }
 
+    const loadedParaclinicalDetails: Record<string, string> = {
+      ...(rec.paraclinicalDetails ?? {}),
+    };
+    const activeStudies = rec.paraclinicalTags.filter((t) => t !== 'No aporta');
+    if (
+      Object.keys(loadedParaclinicalDetails).length === 0 &&
+      activeStudies.length === 1 &&
+      rec.paraclinicalNotes.trim()
+    ) {
+      loadedParaclinicalDetails[activeStudies[0]] = rec.paraclinicalNotes.trim();
+    }
+
     this.step4Form.patchValue({
       paraclinicalTags: [...rec.paraclinicalTags],
       paraclinicalNotes: rec.paraclinicalNotes,
+      paraclinicalDetails: loadedParaclinicalDetails,
       gaitPostureTags: [...rec.gaitPostureTags],
       gaitPostureNotes: rec.gaitPostureNotes,
       amaConserved: rec.amaMeasurements.length === 0,
@@ -874,6 +984,7 @@ export class InitialEvaluationComponent {
     this.step4Form.reset({
       paraclinicalTags: [],
       paraclinicalNotes: '',
+      paraclinicalDetails: {},
       gaitPostureTags: [],
       gaitPostureNotes: '',
       amaConserved: true,

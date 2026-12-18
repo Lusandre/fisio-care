@@ -59,7 +59,7 @@ const HELP_SECTIONS: readonly HelpGuideSection[] = [
   },
   {
     id: 'estacion',
-    title: '2. Estación en Sala (8 Camillas)',
+    title: '2. Estación en Sala (6 Camillas)',
     roleFilter: 'fisioterapeuta',
     roleLabel: 'Fisioterapeuta / Pasante',
     route: '/estacion',
@@ -76,7 +76,7 @@ const HELP_SECTIONS: readonly HelpGuideSection[] = [
       'La vista móvil usa pestañas ("En Espera" y "Atención") para trabajar cómodo con una mano.',
     ],
     imageSrc: '/manual-assets/02-estacion-desktop.png',
-    imageAlt: 'Captura de la Estación en Sala con 8 camillas',
+    imageAlt: 'Captura de la Estación en Sala con 6 camillas',
   },
   {
     id: 'pacientes',

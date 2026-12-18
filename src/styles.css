@@ -180,8 +180,8 @@
 }
 
 @page {
-  size: A4 portrait;
-  margin: 14mm 15mm;
+  size: letter portrait;
+  margin: 14mm 16mm;
 }
 
 @media print {
@@ -189,9 +189,88 @@
     display: none !important;
   }
 
+  html,
   body {
+    height: auto !important;
+    overflow: visible !important;
     background: #ffffff !important;
+    color: #0f172a !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+
+  body.printing-clinical-sheet app-root,
+  body.printing-clinical-sheet .cdk-overlay-backdrop,
+  body.printing-clinical-sheet hlm-dialog-content > button {
+    display: none !important;
+  }
+
+  body.printing-clinical-sheet .cdk-overlay-container,
+  body.printing-clinical-sheet .cdk-global-overlay-wrapper,
+  body.printing-clinical-sheet .cdk-overlay-pane,
+  body.printing-clinical-sheet hlm-dialog-content,
+  body.printing-clinical-sheet app-evaluation-summary-modal {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    transform: none !important;
+  }
+
+  body.printing-clinical-sheet .print-sheet {
+    display: block !important;
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    color: #0f172a !important;
+    background: #ffffff !important;
+  }
+
+  body.printing-clinical-sheet .print-sheet > * + * {
+    margin-top: 14px !important;
+  }
+
+  body.printing-clinical-sheet .print-sheet section {
+    display: block !important;
+  }
+
+  body.printing-clinical-sheet .print-sheet section > * + * {
+    margin-top: 6px !important;
+  }
+
+  body.printing-clinical-sheet .print-sheet h3 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  body.printing-clinical-sheet .print-sheet .overflow-x-auto {
+    overflow: visible !important;
+  }
+
+  body.printing-clinical-sheet .print-sheet table {
+    width: 100% !important;
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+
+  body.printing-clinical-sheet .print-sheet thead {
+    display: table-header-group;
+  }
+
+  body.printing-clinical-sheet .print-sheet tr,
+  body.printing-clinical-sheet .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }
