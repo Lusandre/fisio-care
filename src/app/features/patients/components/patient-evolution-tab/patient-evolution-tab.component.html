@@ -1,80 +1,148 @@
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-4">
+  <!-- Resumen rápido de evolución -->
+  @if (latestEvolution(); as latest) {
+    <div class="grid grid-cols-3 gap-2">
+      <div class="border-border bg-card flex flex-col gap-0.5 rounded-xl border px-3 py-2.5">
+        <span class="text-muted-foreground text-[10px] font-semibold uppercase tracking-wide">
+          Sesiones
+        </span>
+        <span class="text-foreground text-base font-bold tabular-nums">
+          {{ timelineItems().length }}
+        </span>
+      </div>
+
+      <div class="border-border bg-card flex flex-col gap-0.5 rounded-xl border px-3 py-2.5">
+        <span class="text-muted-foreground text-[10px] font-semibold uppercase tracking-wide">
+          Último EVA
+        </span>
+        <div class="flex items-baseline gap-1.5">
+          <span class="text-foreground text-base font-bold tabular-nums">
+            {{ latest.painScale }}/10
+          </span>
+          @if (evaDelta(); as delta) {
+            @if (delta < 0) {
+              <span class="text-[11px] font-bold text-emerald-700">{{ delta }}</span>
+            } @else if (delta > 0) {
+              <span class="text-[11px] font-bold text-rose-700">+{{ delta }}</span>
+            }
+          }
+        </div>
+      </div>
+
+      <div class="border-border bg-card flex flex-col gap-0.5 rounded-xl border px-3 py-2.5">
+        <span class="text-muted-foreground text-[10px] font-semibold uppercase tracking-wide">
+          Movilidad
+        </span>
+        <span class="text-foreground truncate text-sm font-bold">
+          {{ latest.mobilityLevel }}
+        </span>
+      </div>
+    </div>
+  }
+
   @defer (on viewport) {
     <app-pain-chart [evolutions]="evolutions()" />
   } @placeholder {
-    <hlm-skeleton class="h-56 w-full rounded-2xl" />
+    <hlm-skeleton class="h-52 w-full rounded-2xl" />
   }
 
+  <!-- Línea de Tiempo Clínica -->
   <div class="flex flex-col gap-3">
-    <h3 class="text-foreground text-sm font-semibold">Línea de Tiempo Clínica</h3>
+    <div class="flex items-center justify-between gap-2">
+      <h3 class="text-foreground text-sm font-bold">Línea de Tiempo Clínica</h3>
+      @if (timelineItems().length > 0) {
+        <span class="text-muted-foreground text-xs">
+          Más reciente primero
+        </span>
+      }
+    </div>
 
-    @for (item of timelineItems(); track item.evolution.id) {
-      @let ev = item.evolution;
-      <article hlmCard class="bg-muted/25 py-4 shadow-none">
-        <div hlmCardContent class="flex flex-col gap-2.5 px-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-2">
-              <span hlmBadge variant="secondary" class="bg-primary/10 text-primary text-[11px] font-bold">
-                Sesión #{{ item.sessionNumber }}
-              </span>
-              <span class="bg-muted text-foreground rounded-md px-2 py-0.5 text-xs font-semibold">
-                {{ item.formattedDate }}
-              </span>
-              <span class="text-muted-foreground text-xs font-medium">
-                {{ item.therapistName }}
-              </span>
-            </div>
+    @if (timelineItems().length > 0) {
+      <ol class="border-primary/20 relative ms-1.5 flex flex-col gap-3 border-l-2 ps-4">
+        @for (item of timelineItems(); track item.evolution.id) {
+          @let ev = item.evolution;
+          <li class="relative">
+            <span
+              class="bg-primary ring-background absolute -left-[21px] top-4 size-2.5 rounded-full ring-4"
+              aria-hidden="true"
+            ></span>
 
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="border-primary/25 bg-primary/5 text-primary rounded-full border px-2.5 py-0.5 text-xs font-medium">
-                Movilidad: {{ ev.mobilityLevel }}
-              </span>
-              <span
-                [class]="evaBadgeClass(ev.painScale)"
-                class="rounded-full border px-2.5 py-0.5 text-xs font-semibold"
-              >
-                EVA {{ ev.painScale }}/10
-              </span>
-            </div>
-          </div>
+            <article hlmCard class="bg-card py-3.5 shadow-none">
+              <div hlmCardContent class="flex flex-col gap-2.5 px-3.5 sm:px-4">
+                <!-- Cabecera limpia: Sesión + Fecha a la izquierda, EVA a la derecha -->
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex min-w-0 flex-col gap-0.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span hlmBadge variant="secondary" class="bg-primary/10 text-primary text-[11px] font-bold">
+                        Sesión #{{ item.sessionNumber }}
+                      </span>
+                      <span class="text-foreground text-xs font-semibold tabular-nums">
+                        {{ item.formattedDate }}
+                      </span>
+                    </div>
+                    <p class="text-muted-foreground truncate text-xs">
+                      {{ item.therapistName }} ·
+                      <span class="text-foreground/80 font-medium">Movilidad {{ ev.mobilityLevel }}</span>
+                    </p>
+                  </div>
 
-          @if (ev.clinicalNotes) {
-            <p class="text-foreground text-sm">{{ ev.clinicalNotes }}</p>
-          }
-          @if (ev.mobilityNotes) {
-            <p class="text-muted-foreground text-xs">
-              <strong>Movilidad:</strong> {{ ev.mobilityNotes }}
-            </p>
-          }
+                  <span
+                    [class]="evaBadgeClass(ev.painScale)"
+                    class="shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-bold tabular-nums"
+                  >
+                    EVA {{ ev.painScale }}/10
+                  </span>
+                </div>
 
-          @if ((ev.appliedTherapies ?? []).length > 0) {
-            <div class="border-border flex flex-wrap items-center gap-1.5 border-t pt-2.5">
-              <span class="text-muted-foreground text-[11px] font-semibold">Aplicado:</span>
-              @for (therapy of ev.appliedTherapies ?? []; track therapy.name + (therapy.zone ?? '') + $index) {
-                <span
-                  [class]="
-                    therapy.hasAdditionalCharge
-                      ? 'border-amber-200 bg-amber-50 text-amber-900 font-semibold'
-                      : 'border-border bg-card text-foreground font-medium'
-                  "
-                  class="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px]"
-                >
-                  <span>{{ therapy.name }}</span>
-                  @if (therapy.zone) {
-                    <span class="text-[10px] opacity-75">· {{ therapy.zone }}</span>
-                  }
-                  @if (therapy.hasAdditionalCharge) {
-                    <span class="rounded bg-amber-200/70 px-1 py-0.2 text-[9px] font-bold text-amber-900">
-                      +Plus
-                    </span>
-                  }
-                </span>
-              }
-            </div>
-          }
-        </div>
-      </article>
-    } @empty {
+                <!-- Notas clínicas (atenuando nota genérica automática) -->
+                @if (ev.clinicalNotes) {
+                  <p
+                    [class]="
+                      isGenericClinicalNote(ev.clinicalNotes)
+                        ? 'text-muted-foreground text-xs italic'
+                        : 'text-foreground text-sm leading-relaxed'
+                    "
+                  >
+                    {{ ev.clinicalNotes }}
+                  </p>
+                }
+                @if (ev.mobilityNotes) {
+                  <p class="text-muted-foreground text-xs">
+                    <strong>Movilidad:</strong> {{ ev.mobilityNotes }}
+                  </p>
+                }
+
+                <!-- Terapias aplicadas (sin ruido de "Por definir") -->
+                @if ((ev.appliedTherapies ?? []).length > 0) {
+                  <div class="border-border flex flex-wrap items-center gap-1.5 border-t pt-2">
+                    @for (therapy of ev.appliedTherapies ?? []; track therapy.name + (therapy.zone ?? '') + $index) {
+                      <span
+                        [class]="
+                          therapy.hasAdditionalCharge
+                            ? 'border-amber-200 bg-amber-50 text-amber-900 font-semibold'
+                            : 'border-border bg-muted/40 text-foreground font-medium'
+                        "
+                        class="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px]"
+                      >
+                        <span>{{ therapy.name }}</span>
+                        @if (isMeaningfulZone(therapy.zone)) {
+                          <span class="text-[10px] opacity-75">· {{ therapy.zone }}</span>
+                        }
+                        @if (therapy.hasAdditionalCharge) {
+                          <span class="rounded bg-amber-200/70 px-1 text-[9px] font-bold text-amber-900">
+                            +Plus
+                          </span>
+                        }
+                      </span>
+                    }
+                  </div>
+                }
+              </div>
+            </article>
+          </li>
+        }
+      </ol>
+    } @else {
       <p class="border-border text-muted-foreground rounded-xl border border-dashed py-6 text-center text-xs">
         No hay evoluciones registradas para este paciente.
       </p>

@@ -1,83 +1,55 @@
 <div class="flex flex-col gap-4">
-  <div class="flex flex-wrap items-center justify-between gap-2">
-    <div class="flex flex-col gap-0.5">
-      <h3 class="text-foreground text-sm font-bold">Historias Médicas Registradas</h3>
-      <p class="text-muted-foreground text-xs">
-        Resumen clínico completo (filiación, anamnesis, mapa, examen físico y plan) de
-        {{ patient().fullName }}
-      </p>
-    </div>
+  <div class="flex items-center justify-between gap-2">
+    <h3 class="text-foreground text-sm font-bold">Historias Médicas</h3>
     @if (canManageHistories()) {
       <button
         hlmBtn
         type="button"
         variant="outline"
         size="sm"
-        class="border-primary/40 bg-primary/5 text-primary hover:bg-primary/10 min-h-11 gap-1.5 text-xs sm:min-h-9"
+        class="border-primary/40 bg-primary/5 text-primary hover:bg-primary/10 min-h-10 shrink-0 gap-1.5 text-xs sm:min-h-9"
         (click)="createHistory.emit()"
       >
         <ng-icon name="lucidePlus" size="14" aria-hidden="true" />
-        <span>Historia</span>
+        <span>Nueva historia</span>
       </button>
     }
   </div>
 
   <!-- Documentos y Récipes Adjuntos -->
-  <section hlmCard class="py-4 shadow-none">
-    <div hlmCardContent class="flex flex-col gap-3 px-4 sm:px-5">
-      <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex items-center gap-2">
+  <section hlmCard class="py-3.5 shadow-none">
+    <div hlmCardContent class="flex flex-col gap-3 px-3.5 sm:px-5">
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex min-w-0 items-center gap-2">
           <span
             class="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center rounded-lg"
           >
-            <ng-icon name="lucidePaperclip" size="16" aria-hidden="true" />
+            <ng-icon name="lucidePaperclip" size="15" aria-hidden="true" />
           </span>
           <div class="min-w-0">
             <h4 class="text-foreground text-xs font-bold uppercase tracking-wide">
-              Documentos y Récipes Adjuntos
+              Documentos y Récipes
             </h4>
             <p class="text-muted-foreground text-[11px]">
-              Fotos de récipes, órdenes médicas o estudios (máx. 1.5 MB por archivo optimizado).
+              El archivo se descarga solo al pulsar Ver (máx. 1.5 MB).
             </p>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <button
-            hlmBtn
-            type="button"
-            variant="outline"
-            size="sm"
-            class="min-h-11 gap-1.5 text-xs sm:min-h-9"
-            [disabled]="loadingDocuments()"
-            (click)="loadPatientDocuments()"
+        @if (canManageDocuments()) {
+          <label
+            class="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors sm:min-h-9"
           >
-            @if (loadingDocuments()) {
-              <hlm-spinner />
-              <span>Cargando...</span>
-            } @else {
-              <ng-icon name="lucideFolderOpen" size="14" aria-hidden="true" />
-              <span>{{
-                documentsVisible() ? 'Actualizar adjuntos' : 'Ver archivos adjuntos'
-              }}</span>
-            }
-          </button>
-
-          @if (canManageDocuments()) {
-            <label
-              class="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors sm:min-h-9"
-            >
-              <ng-icon name="lucideUpload" size="14" aria-hidden="true" />
-              <span>Subir archivo / foto</span>
-              <input
-                type="file"
-                accept="image/*,application/pdf"
-                class="sr-only"
-                (change)="onFileSelected($event)"
-              />
-            </label>
-          }
-        </div>
+            <ng-icon name="lucideUpload" size="14" aria-hidden="true" />
+            <span>Subir archivo / foto</span>
+            <input
+              type="file"
+              accept="image/*,application/pdf"
+              class="sr-only"
+              (change)="onFileSelected($event)"
+            />
+          </label>
+        }
       </div>
 
       @if (documentsService.errorMessage(); as docErr) {
@@ -85,49 +57,36 @@
       }
 
       @if (loadingDocuments() && patientDocuments().length === 0) {
-        <div class="text-muted-foreground flex items-center gap-2 py-3 text-xs">
+        <div class="text-muted-foreground flex items-center gap-2 py-2 text-xs">
           <hlm-spinner />
-          <span>Cargando documentos adjuntos...</span>
+          <span>Cargando lista de adjuntos...</span>
         </div>
       } @else if (patientDocuments().length === 0) {
         <p
-          class="border-border bg-muted/20 text-muted-foreground rounded-lg border border-dashed px-3 py-4 text-center text-xs"
+          class="border-border bg-muted/20 text-muted-foreground rounded-lg border border-dashed px-3 py-3 text-center text-xs"
         >
-          No hay récipes o documentos adjuntos para este paciente.
+          Sin récipes o documentos adjuntos.
         </p>
       } @else {
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           @for (doc of patientDocuments(); track doc.id) {
             <article
-              class="border-border bg-muted/20 flex flex-col justify-between gap-2.5 rounded-xl border p-3"
+              class="border-border bg-muted/20 flex flex-col justify-between gap-2 rounded-xl border p-3"
             >
               <div class="flex items-start gap-2.5">
-                <button
-                  type="button"
-                  (click)="openViewer(doc)"
-                  class="border-border bg-card hover:border-primary/50 flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border transition-colors"
-                  [attr.aria-label]="'Ver ' + doc.title"
+                <span
+                  class="border-border bg-card text-primary flex size-10 shrink-0 items-center justify-center rounded-lg border"
+                  aria-hidden="true"
                 >
                   @if (doc.mimeType.startsWith('image/')) {
-                    <ng-icon name="lucideImage" size="20" class="text-primary" aria-hidden="true" />
+                    <ng-icon name="lucideImage" size="18" />
                   } @else {
-                    <ng-icon
-                      name="lucideFileText"
-                      size="20"
-                      class="text-primary"
-                      aria-hidden="true"
-                    />
+                    <ng-icon name="lucideFileText" size="18" />
                   }
-                </button>
+                </span>
 
                 <div class="flex min-w-0 flex-1 flex-col gap-1">
-                  <button
-                    type="button"
-                    (click)="openViewer(doc)"
-                    class="text-foreground hover:text-primary truncate text-left text-xs font-semibold"
-                  >
-                    {{ doc.title }}
-                  </button>
+                  <p class="text-foreground truncate text-xs font-semibold">{{ doc.title }}</p>
                   <div class="flex flex-wrap items-center gap-1">
                     <span hlmBadge variant="secondary" class="px-1.5 py-0 text-[10px]">
                       {{ getCategoryLabel(doc.category) }}
@@ -144,17 +103,17 @@
                 </div>
               </div>
 
-              <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1">
+              <div class="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
                 <button
                   hlmBtn
                   type="button"
                   variant="outline"
                   size="sm"
-                  class="min-h-9 gap-1 text-xs"
+                  class="min-h-9 flex-1 gap-1.5 text-xs sm:flex-none"
                   (click)="openViewer(doc)"
                 >
                   <ng-icon name="lucideEye" size="13" aria-hidden="true" />
-                  <span>Ver / Zoom</span>
+                  <span>Ver archivo</span>
                 </button>
 
                 @if (canManageDocuments()) {
@@ -192,12 +151,11 @@
                       type="button"
                       variant="ghost"
                       size="sm"
-                      class="text-muted-foreground hover:text-destructive min-h-9 gap-1 text-xs"
+                      class="text-muted-foreground hover:text-destructive min-h-9 px-2 text-xs"
                       (click)="requestDeleteDocument(doc.id)"
                       [attr.aria-label]="'Eliminar ' + doc.title"
                     >
-                      <ng-icon name="lucideTrash2" size="13" aria-hidden="true" />
-                      <span>Eliminar</span>
+                      <ng-icon name="lucideTrash2" size="14" aria-hidden="true" />
                     </button>
                   }
                 }
@@ -280,39 +238,46 @@
             }
           </div>
 
-          <div class="flex shrink-0 flex-wrap items-center gap-2">
+          <div
+            [class]="canManageHistories() ? 'grid-cols-3' : 'grid-cols-2'"
+            class="grid w-full gap-2 sm:flex sm:w-auto sm:shrink-0 sm:items-center"
+          >
             <a
               hlmBtn
               variant="outline"
               size="sm"
               [routerLink]="['/presupuestos']"
               [queryParams]="{ historyNumber: hist.historyNumber }"
-              class="border-primary/30 bg-primary/5 text-primary hover:bg-primary/10 min-h-11 gap-1.5 text-xs sm:min-h-9"
+              class="border-primary/30 bg-primary/5 text-primary hover:bg-primary/10 min-h-10 min-w-0 gap-1.5 px-2 text-xs sm:min-h-9 sm:px-3"
             >
-              <ng-icon name="lucideFileText" size="14" aria-hidden="true" />
-              <span>Crear presupuesto</span>
+              <ng-icon name="lucideFileText" size="14" class="shrink-0" aria-hidden="true" />
+              <span class="truncate sm:hidden">Presupuesto</span>
+              <span class="hidden sm:inline">Crear presupuesto</span>
             </a>
             <button
               hlmBtn
               type="button"
               variant="outline"
               size="sm"
-              class="min-h-11 gap-1.5 text-xs sm:min-h-9"
+              class="min-h-10 min-w-0 gap-1.5 px-2 text-xs sm:min-h-9 sm:px-3"
               (click)="previewHistory.emit(hist)"
             >
-              <ng-icon name="lucidePrinter" size="14" aria-hidden="true" />
-              <span>Ver / Imprimir</span>
+              <ng-icon name="lucidePrinter" size="14" class="shrink-0" aria-hidden="true" />
+              <span class="truncate sm:hidden">Ver / PDF</span>
+              <span class="hidden sm:inline">Ver / Imprimir</span>
             </button>
             @if (canManageHistories()) {
               <button
                 hlmBtn
                 type="button"
                 size="sm"
-                class="min-h-11 gap-1.5 text-xs sm:min-h-9"
+                class="min-h-10 min-w-0 gap-1.5 px-2 text-xs sm:min-h-9 sm:px-3"
                 (click)="editHistory.emit(hist)"
               >
-                <ng-icon name="lucidePencil" size="14" aria-hidden="true" />
-                <span>{{ hist.status === 'en_progreso' ? 'Continuar' : 'Editar' }}</span>
+                <ng-icon name="lucidePencil" size="14" class="shrink-0" aria-hidden="true" />
+                <span class="truncate">{{
+                  hist.status === 'en_progreso' ? 'Continuar' : 'Editar'
+                }}</span>
               </button>
             }
           </div>
@@ -440,34 +405,45 @@
             }
 
             @if (hist.specialTests.length > 0 || (hist.examResults ?? []).length > 0) {
-              <div class="flex flex-wrap gap-1.5 pt-0.5">
-                @for (res of hist.examResults ?? []; track res.testKey) {
-                  <span
-                    [class]="examResultBadgeClass(res)"
-                    class="rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+              @let examList = hist.examResults ?? [];
+              @let expanded = isTestsExpanded(hist.historyNumber);
+              @let visibleExams = expanded ? examList : examList.slice(0, 4);
+              <div class="flex flex-col gap-1.5 pt-0.5">
+                <div class="flex flex-wrap gap-1.5">
+                  @for (res of visibleExams; track res.testKey) {
+                    <span
+                      [class]="examResultBadgeClass(res)"
+                      class="rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                    >
+                      {{ res.label }}@if (res.laterality && !hasPerSideSummary(res)) { ({{ res.laterality }}) }: {{ formatExamResult(res) }}
+                    </span>
+                  }
+                  @for (test of hist.specialTests; track test.name) {
+                    <span
+                      [class]="
+                        test.result === 'Positivo (+)'
+                          ? 'border-rose-200 bg-rose-50 text-rose-800'
+                          : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                      "
+                      class="rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                    >
+                      {{ test.name }}@if (test.laterality) { ({{ test.laterality }}) }: {{ test.result === 'Positivo (+)' ? '+' : '−' }}
+                    </span>
+                  }
+                </div>
+
+                @if (examList.length > 4) {
+                  <button
+                    type="button"
+                    (click)="toggleExpandTests(hist.historyNumber)"
+                    class="text-primary hover:underline w-fit text-[11px] font-semibold"
                   >
-                    {{ res.label }}
-                    @if (res.laterality) {
-                      ({{ res.laterality }})
-                    }
-                    : {{ formatExamResult(res) }}
-                  </span>
-                }
-                @for (test of hist.specialTests; track test.name) {
-                  <span
-                    [class]="
-                      test.result === 'Positivo (+)'
-                        ? 'border-rose-200 bg-rose-50 text-rose-800'
-                        : 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                    "
-                    class="rounded-md border px-2 py-0.5 text-[11px] font-semibold"
-                  >
-                    {{ test.name }}
-                    @if (test.laterality) {
-                      ({{ test.laterality }})
-                    }
-                    : {{ test.result === 'Positivo (+)' ? '+' : '−' }}
-                  </span>
+                    {{
+                      expanded
+                        ? 'Mostrar menos pruebas'
+                        : 'Ver todas las pruebas (' + examList.length + ')'
+                    }}
+                  </button>
                 }
               </div>
             }

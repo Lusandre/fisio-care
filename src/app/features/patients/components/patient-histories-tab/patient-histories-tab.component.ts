@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -12,7 +13,6 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideEye,
   lucideFileText,
-  lucideFolderOpen,
   lucideImage,
   lucidePaperclip,
   lucidePencil,
@@ -60,7 +60,6 @@ import {
       lucidePencil,
       lucideUpload,
       lucidePaperclip,
-      lucideFolderOpen,
       lucideImage,
       lucideEye,
       lucideTrash2,
@@ -85,16 +84,12 @@ export class PatientHistoriesTabComponent {
   readonly openReferencedHistory = output<string>();
 
   protected readonly confirmDeleteDocId = signal<string | null>(null);
-  protected readonly loadedPatients = signal<Record<string, boolean>>({});
+  protected readonly expandedTests = signal<Record<string, boolean>>({});
 
   protected readonly canManageDocuments = computed(() => {
     const role = this.auth.role();
     return role === 'admin' || role === 'recepcion' || role === 'fisioterapeuta';
   });
-
-  protected readonly documentsVisible = computed(() =>
-    Boolean(this.loadedPatients()[this.patient().id]),
-  );
 
   protected readonly patientDocuments = computed(() =>
     this.documentsService.getDocumentsForPatient(this.patient().id),
@@ -104,11 +99,33 @@ export class PatientHistoriesTabComponent {
     () => this.documentsService.loadingPatientId() === this.patient().id,
   );
 
-  protected async loadPatientDocuments(): Promise<void> {
-    const pid = this.patient().id;
-    if (!pid) return;
-    this.loadedPatients.update((prev) => ({ ...prev, [pid]: true }));
-    await this.documentsService.loadForPatient(pid);
+  constructor() {
+    effect(() => {
+      const pid = this.patient().id;
+      if (pid) {
+        // Carga únicamente metadatos ligeros desde BD; el archivo en Storage solo se descarga al pulsar "Ver".
+        void this.documentsService.loadForPatient(pid);
+      }
+    });
+  }
+
+  protected isTestsExpanded(historyNumber: string): boolean {
+    return Boolean(this.expandedTests()[historyNumber]);
+  }
+
+  protected toggleExpandTests(historyNumber: string): void {
+    this.expandedTests.update((prev) => ({
+      ...prev,
+      [historyNumber]: !prev[historyNumber],
+    }));
+  }
+
+  protected hasPerSideSummary(res: ClinicalTestResult): boolean {
+    if (res.kind === 'bilateral') return true;
+    if (res.kind === 'binary' || res.kind === 'scale') {
+      return Boolean(res.leftValue || res.rightValue);
+    }
+    return false;
   }
 
   protected onFileSelected(event: Event): void {
@@ -117,7 +134,7 @@ export class PatientHistoriesTabComponent {
     if (inputEl) inputEl.value = '';
     if (!file) return;
 
-    const ref = this.dialogService.open(PatientDocumentUploadDialogComponent, {
+    this.dialogService.open(PatientDocumentUploadDialogComponent, {
       contentClass:
         'w-[calc(100vw-1.5rem)] max-w-[580px] max-h-[90dvh] overflow-y-auto p-4 sm:p-6',
       context: {
@@ -126,13 +143,6 @@ export class PatientHistoriesTabComponent {
         histories: this.histories(),
         initialFile: file,
       } satisfies PatientDocumentUploadDialogContext,
-    });
-
-    ref.closed$.subscribe((raw) => {
-      const res = raw as { uploaded?: PatientDocument } | undefined;
-      if (res?.uploaded) {
-        this.loadedPatients.update((prev) => ({ ...prev, [this.patient().id]: true }));
-      }
     });
   }
 

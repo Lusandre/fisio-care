@@ -1,83 +1,18 @@
-<div class="flex flex-col gap-5">
-  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-    <div hlmCard class="bg-muted/30 py-4 shadow-none">
-      <div hlmCardContent class="flex flex-col gap-2 px-4">
-        <h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-          Contacto del Paciente
-        </h3>
-        <dl class="flex flex-col gap-1.5 text-sm">
-          <div class="flex justify-between gap-2">
-            <dt class="text-muted-foreground">Cédula:</dt>
-            <dd class="text-foreground font-medium">{{ patient().cedula }}</dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-muted-foreground">Teléfono:</dt>
-            <dd class="text-foreground font-medium">{{ patient().phone }}</dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-muted-foreground">Correo:</dt>
-            <dd class="text-foreground truncate font-medium">
-              {{ patient().email ?? 'No registrado' }}
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </div>
-
-    <div hlmCard class="bg-muted/30 py-4 shadow-none">
-      <div hlmCardContent class="flex flex-col gap-2 px-4">
-        <h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-          {{ patient().isMinorWithoutId ? 'Representante Legal' : 'Estado de Ficha' }}
-        </h3>
-        <dl class="flex flex-col gap-1.5 text-sm">
-          @if (patient().isMinorWithoutId) {
-            <div class="flex justify-between gap-2">
-              <dt class="text-muted-foreground">Representante:</dt>
-              <dd class="text-foreground font-medium">
-                {{ patient().representativeName ?? 'Por registrar' }}
-              </dd>
-            </div>
-            <div class="flex justify-between gap-2">
-              <dt class="text-muted-foreground">Cédula Rep.:</dt>
-              <dd class="text-foreground font-medium">
-                {{ patient().representativeDocumentType ?? 'V' }}-{{ patient().representativeDocumentNumber ?? '—' }}
-              </dd>
-            </div>
-          } @else {
-            <div class="flex justify-between gap-2">
-              <dt class="text-muted-foreground">Perfil:</dt>
-              <dd class="text-foreground text-right font-medium">
-                {{
-                  patient().profileStatus === 'quick'
-                    ? 'Registro rápido (pendiente evaluación)'
-                    : 'Ficha completa'
-                }}
-              </dd>
-            </div>
-            <div class="flex justify-between gap-2">
-              <dt class="text-muted-foreground">Teléfono:</dt>
-              <dd class="text-foreground font-medium">{{ patient().phone }}</dd>
-            </div>
-          }
-        </dl>
-      </div>
-    </div>
-  </div>
-
-  <!-- Estado de cuenta: solo conceptos cobrables (Sesiones + Tratamientos +Plus) -->
+<div class="flex flex-col gap-4">
+  <!-- 1. Estado de cuenta primero (información más accionable en consulta y recepción) -->
   <section hlmCard class="py-4 shadow-none">
     <div hlmCardContent class="flex flex-col gap-4 px-4 sm:px-5">
       <div class="border-border flex flex-wrap items-center justify-between gap-2 border-b pb-3">
         <div class="flex flex-col gap-0.5">
           <h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-            Saldos de Sesiones y Tratamientos +Plus
+            Saldos de Sesiones y +Plus
           </h3>
           @if (treatmentStartDateFormatted(); as startDate) {
             <p class="text-muted-foreground text-xs">
               Inicio: <span class="text-foreground font-medium">{{ startDate }}</span>
               @if (treatmentWeeks() > 0) {
                 <span>
-                  · {{ treatmentWeeks() }} {{ treatmentWeeks() === 1 ? 'semana' : 'semanas' }} en tratamiento
+                  · {{ treatmentWeeks() }} {{ treatmentWeeks() === 1 ? 'semana' : 'semanas' }}
                 </span>
               }
             </p>
@@ -157,11 +92,11 @@
       </div>
 
       <!-- Móvil: tarjetas compactas por concepto cobrable -->
-      <div class="flex flex-col gap-2.5 sm:hidden">
+      <div class="flex flex-col gap-2 sm:hidden">
         @for (row of billableRows(); track row.key) {
-          <div class="border-border bg-muted/25 flex flex-col gap-2 rounded-xl border p-3">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex min-w-0 items-center gap-1.5">
+          <div class="border-border bg-muted/20 flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5">
+            <div class="flex min-w-0 flex-col gap-0.5">
+              <div class="flex items-center gap-1.5">
                 <span class="text-foreground truncate text-xs font-semibold">{{ row.label }}</span>
                 @if (row.isPlus) {
                   <span class="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
@@ -169,49 +104,101 @@
                   </span>
                 }
               </div>
-
-              @if (row.balance > 0) {
-                <span
-                  hlmBadge
-                  variant="outline"
-                  class="shrink-0 border-emerald-200 bg-emerald-50 text-[11px] font-semibold text-emerald-800 tabular-nums"
-                >
-                  A favor: +{{ row.balance }}
-                </span>
-              } @else if (row.balance < 0) {
-                <span
-                  hlmBadge
-                  variant="outline"
-                  class="shrink-0 border-amber-200 bg-amber-50 text-[11px] font-semibold text-amber-800 tabular-nums"
-                >
-                  Debe {{ -row.balance }}
-                </span>
-              } @else {
-                <span hlmBadge variant="secondary" class="shrink-0 text-[11px]">
-                  Al día
-                </span>
-              }
+              <span class="text-muted-foreground text-[11px] tabular-nums">
+                Pagadas: <strong class="text-foreground">{{ row.paid }}</strong> · Aplicadas:
+                <strong class="text-foreground">{{ row.used }}</strong>
+              </span>
             </div>
 
-            <div class="grid grid-cols-2 gap-2 text-xs">
-              <div class="bg-card border-border flex items-center justify-between rounded-lg border px-2.5 py-1.5">
-                <span class="text-muted-foreground">Pagadas</span>
-                <span class="text-foreground font-bold tabular-nums">{{ row.paid }}</span>
-              </div>
-              <div class="bg-card border-border flex items-center justify-between rounded-lg border px-2.5 py-1.5">
-                <span class="text-muted-foreground">Aplicadas</span>
-                <span class="text-foreground font-bold tabular-nums">{{ row.used }}</span>
-              </div>
-            </div>
+            @if (row.balance > 0) {
+              <span
+                hlmBadge
+                variant="outline"
+                class="shrink-0 border-emerald-200 bg-emerald-50 text-[11px] font-semibold text-emerald-800 tabular-nums"
+              >
+                +{{ row.balance }} a favor
+              </span>
+            } @else if (row.balance < 0) {
+              <span
+                hlmBadge
+                variant="outline"
+                class="shrink-0 border-amber-200 bg-amber-50 text-[11px] font-semibold text-amber-800 tabular-nums"
+              >
+                Debe {{ -row.balance }}
+              </span>
+            } @else {
+              <span hlmBadge variant="secondary" class="shrink-0 text-[11px]">
+                Al día
+              </span>
+            }
           </div>
         }
       </div>
 
       @if (balance().extras.length === 0) {
         <p class="text-muted-foreground text-xs">
-          Sin tratamientos adicionales (+Plus) pagados o aplicados. Los equipos y técnicas estándar aplicados en cada sesión están en el tab <strong>Historial de Evolución</strong>.
+          Sin tratamientos adicionales (+Plus) registrados. El detalle de cada sesión está en <strong>Evolución</strong>.
         </p>
       }
+    </div>
+  </section>
+
+  <!-- 2. Datos y Estado de Ficha consolidados (sin duplicar cédula ni teléfono) -->
+  <section hlmCard class="bg-muted/20 py-4 shadow-none">
+    <div hlmCardContent class="flex flex-col gap-3 px-4 sm:px-5">
+      <h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+        Datos y Estado de Ficha
+      </h3>
+      <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3">
+        <div class="col-span-2 min-w-0 sm:col-span-1">
+          <dt class="text-muted-foreground text-[11px] font-medium uppercase tracking-wide">
+            Estado del Perfil
+          </dt>
+          <dd class="text-foreground mt-0.5 font-semibold">
+            {{
+              patient().profileStatus === 'quick'
+                ? 'Registro rápido (pendiente evaluación)'
+                : 'Ficha completa'
+            }}
+          </dd>
+        </div>
+        <div class="col-span-2 min-w-0 sm:col-span-1">
+          <dt class="text-muted-foreground text-[11px] font-medium uppercase tracking-wide">
+            Correo
+          </dt>
+          <dd class="text-foreground mt-0.5 break-words font-semibold">
+            {{ patient().email || 'No registrado' }}
+          </dd>
+        </div>
+        @if (patient().address) {
+          <div class="col-span-2 min-w-0 sm:col-span-1">
+            <dt class="text-muted-foreground text-[11px] font-medium uppercase tracking-wide">
+              Dirección
+            </dt>
+            <dd class="text-foreground mt-0.5 break-words font-semibold">
+              {{ patient().address }}
+            </dd>
+          </div>
+        }
+        @if (patient().isMinorWithoutId) {
+          <div class="min-w-0">
+            <dt class="text-muted-foreground text-[11px] font-medium uppercase tracking-wide">
+              Representante
+            </dt>
+            <dd class="text-foreground mt-0.5 font-semibold">
+              {{ patient().representativeName ?? 'Por registrar' }}
+            </dd>
+          </div>
+          <div class="min-w-0">
+            <dt class="text-muted-foreground text-[11px] font-medium uppercase tracking-wide">
+              Cédula Rep.
+            </dt>
+            <dd class="text-foreground mt-0.5 font-semibold">
+              {{ patient().representativeDocumentType ?? 'V' }}-{{ patient().representativeDocumentNumber ?? '—' }}
+            </dd>
+          </div>
+        }
+      </dl>
     </div>
   </section>
 </div>

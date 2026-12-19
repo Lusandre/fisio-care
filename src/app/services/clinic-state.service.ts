@@ -729,7 +729,13 @@ export class ClinicStateService {
     fullName: string;
     cedula: string;
     phone: string;
+    homePhone?: string;
     email?: string;
+    birthDate?: string;
+    dominantHand?: 'Diestro' | 'Zurdo' | 'Ambidiestro';
+    occupation?: string;
+    address?: string;
+    referredBy?: string;
     medicalDiagnosis: string;
     mainSymptom: string;
     affectedZoneLabels: string[];
@@ -752,12 +758,23 @@ export class ClinicStateService {
           : 'Bilateral') as 'Izquierda' | 'Derecha' | 'Bilateral',
     }));
 
+    const hasCompleteFiliation = Boolean(
+      payload.birthDate?.trim() && payload.address?.trim() && payload.occupation?.trim(),
+    );
+
     if (existing) {
       const updated: Patient = {
         ...existing,
         fullName: payload.fullName.trim(),
         phone: payload.phone.trim(),
+        homePhone: payload.homePhone?.trim() || existing.homePhone,
         email: payload.email?.trim() || existing.email,
+        birthDate: payload.birthDate?.trim() || existing.birthDate,
+        dominantHand: payload.dominantHand ?? existing.dominantHand,
+        occupation: payload.occupation?.trim() || existing.occupation,
+        address: payload.address?.trim() || existing.address,
+        referredBy: payload.referredBy?.trim() || existing.referredBy,
+        profileStatus: hasCompleteFiliation ? 'complete' : existing.profileStatus,
         clinicalAssessment: {
           ...existing.clinicalAssessment,
           medicalDiagnosis:
@@ -776,6 +793,30 @@ export class ClinicStateService {
         patients: s.patients.map((p) => (p.id === existing.id ? updated : p)),
       }));
       this.selectedPatientId.set(existing.id);
+
+      if (
+        hasCompleteFiliation &&
+        environment.useSupabase &&
+        this.clinicRepo &&
+        this.auth.user()
+      ) {
+        void this.clinicRepo
+          .completePatientProfile(existing.id, {
+            fullName: updated.fullName,
+            phone: updated.phone,
+            homePhone: updated.homePhone,
+            email: updated.email,
+            birthDate: updated.birthDate ?? '',
+            dominantHand: updated.dominantHand ?? 'Diestro',
+            occupation: updated.occupation ?? '',
+            address: updated.address ?? '',
+            referredBy: updated.referredBy,
+          })
+          .catch(() => {
+            // No bloquear el guardado de la historia si falla la sincronización del perfil
+          });
+      }
+
       return updated;
     }
 

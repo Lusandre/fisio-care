@@ -328,12 +328,18 @@ export class MedicalHistoriesService {
         : [saved, ...list];
     });
 
-    // Sincronizar paciente y diagnóstico con ClinicStateService (Agenda / Estación En Sala)
+    // Sincronizar paciente, filiación completa y diagnóstico con ClinicStateService (Agenda / Estación En Sala)
     this.clinicState.upsertPatientFromHistory({
       fullName: saved.fullName,
       cedula: `${saved.cedulaPrefix}${saved.cedulaNumber}`,
       phone: saved.mobilePhone,
+      homePhone: saved.homePhone,
       email: saved.email,
+      birthDate: saved.birthDate,
+      dominantHand: saved.dominantHand,
+      occupation: saved.occupation,
+      address: saved.address,
+      referredBy: saved.referredBy,
       medicalDiagnosis: saved.medicalDiagnosis,
       mainSymptom: saved.anamnesis.slice(0, 140),
       affectedZoneLabels: saved.affectedZones,
