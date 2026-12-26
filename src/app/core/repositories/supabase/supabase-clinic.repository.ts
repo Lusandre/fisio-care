@@ -39,6 +39,19 @@ import {
 } from '../clinic.repository';
 import { SupabaseClientService } from './supabase-client.service';
 
+const PATIENTS_SELECT =
+  'id, profile_status, full_name, is_minor_without_id, document_type, document_number, representative_name, representative_document_type, representative_document_number, phone, home_phone, email, birth_date, dominant_hand, occupation, address, referred_by';
+const PACKAGES_SELECT =
+  'id, patient_id, name, total_sessions, remaining_sessions, price_usd, purchased_at';
+const ASSESSMENTS_SELECT =
+  'patient_id, weight_kg, height_cm, origin, medical_diagnosis, main_symptom, affected_zones, updated_at';
+const APPOINTMENTS_SELECT =
+  'id, patient_id, therapist_id, appointment_date, appointment_time, duration_minutes, appointment_type, therapy_type, status, notes, package_deducted';
+const EVOLUTIONS_SELECT =
+  'id, appointment_id, patient_id, therapist_id, evolution_date, pain_scale, mobility_level, mobility_notes, clinical_notes, applied_therapies, home_routine';
+const PAYMENTS_SELECT =
+  'id, payment_date, payment_time, patient_id, therapist_id, budget_id, concept, concept_type, sessions_count, line_items, payment_splits, appointment_id, method_name, currency, amount_usd, amount_bs, exchange_rate, reference, status, voided_at, voided_by, void_reason';
+
 @Injectable({
   providedIn: 'root',
 })
@@ -61,12 +74,15 @@ export class SupabaseClinicRepository implements ClinicRepository {
         .select('id, full_name, specialty, avatar_initials')
         .eq('role', 'fisioterapeuta')
         .eq('is_active', true),
-      this.supabase.from('patients').select('*').order('full_name'),
-      this.supabase.from('patient_packages').select('*').eq('is_active', true),
-      this.supabase.from('clinical_assessments').select('*'),
-      this.supabase.from('appointments').select('*').order('appointment_date'),
-      this.supabase.from('session_evolutions').select('*').order('created_at'),
-      this.supabase.from('payments').select('*').order('created_at', { ascending: false }),
+      this.supabase.from('patients').select(PATIENTS_SELECT).order('full_name'),
+      this.supabase.from('patient_packages').select(PACKAGES_SELECT).eq('is_active', true),
+      this.supabase.from('clinical_assessments').select(ASSESSMENTS_SELECT),
+      this.supabase.from('appointments').select(APPOINTMENTS_SELECT).order('appointment_date'),
+      this.supabase.from('session_evolutions').select(EVOLUTIONS_SELECT).order('created_at'),
+      this.supabase
+        .from('payments')
+        .select(PAYMENTS_SELECT)
+        .order('created_at', { ascending: false }),
       this.supabase
         .from('exchange_rates')
         .select('id, currency, rate, source, recorded_at')
@@ -371,7 +387,7 @@ export class SupabaseClinicRepository implements ClinicRepository {
   async getAppointmentsByRange(startDate: string, endDate: string): Promise<Appointment[]> {
     const { data, error } = await this.supabase
       .from('appointments')
-      .select('*')
+      .select(APPOINTMENTS_SELECT)
       .gte('appointment_date', startDate)
       .lte('appointment_date', endDate)
       .order('appointment_date')

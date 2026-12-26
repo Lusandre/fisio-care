@@ -76,7 +76,7 @@
       <ul
         class="flex flex-col gap-1.5 lg:max-h-[calc(100dvh-17rem)] lg:overflow-y-auto lg:pr-1 [scrollbar-gutter:stable]"
       >
-        @for (item of items(); track item.patient.id) {
+        @for (item of visibleItems(); track item.patient.id) {
           @let isSelected = selectedPatientId() === item.patient.id;
           <li>
             <button
@@ -114,6 +114,20 @@
                 class="text-muted-foreground shrink-0 lg:hidden"
                 aria-hidden="true"
               />
+            </button>
+          </li>
+        }
+        @if (remainingCount() > 0) {
+          <li class="pt-1">
+            <button
+              hlmBtn
+              type="button"
+              variant="outline"
+              size="sm"
+              class="min-h-11 w-full text-xs lg:min-h-9"
+              (click)="showMore()"
+            >
+              Mostrar más pacientes ({{ remainingCount() }} restantes)
             </button>
           </li>
         }

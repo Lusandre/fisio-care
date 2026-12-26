@@ -2,7 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  computed,
   input,
+  linkedSignal,
   output,
   viewChild,
 } from '@angular/core';
@@ -54,6 +56,35 @@ export class PatientListComponent {
   readonly searchQueryChange = output<string>();
   readonly quickFilterChange = output<PatientQuickFilter>();
   readonly selectPatient = output<string>();
+
+  private static readonly PAGE_SIZE = 40;
+
+  protected readonly visibleLimit = linkedSignal<number>(() => {
+    this.searchQuery();
+    this.quickFilter();
+    return PatientListComponent.PAGE_SIZE;
+  });
+
+  protected readonly visibleItems = computed<PatientListItem[]>(() => {
+    const all = this.items();
+    let limit = this.visibleLimit();
+    const selectedId = this.selectedPatientId();
+    if (selectedId && all.length > limit) {
+      const selectedIdx = all.findIndex((item) => item.patient.id === selectedId);
+      if (selectedIdx >= limit) {
+        limit = selectedIdx + 1;
+      }
+    }
+    return all.slice(0, limit);
+  });
+
+  protected readonly remainingCount = computed(() =>
+    Math.max(0, this.items().length - this.visibleItems().length),
+  );
+
+  protected showMore(): void {
+    this.visibleLimit.update((current) => current + PatientListComponent.PAGE_SIZE);
+  }
 
   protected readonly filterOptions: {
     id: PatientQuickFilter;

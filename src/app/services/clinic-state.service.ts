@@ -42,6 +42,7 @@ export class ClinicStateService {
   private readonly clinicRepo = inject(CLINIC_REPOSITORY, { optional: true });
   private readonly auth = inject(AuthService);
   private readonly errorNotifications = inject(ErrorNotificationService);
+  private inFlightRefresh: Promise<void> | null = null;
 
   private readonly state = signal<ClinicPersistedState>(this.loadInitialState());
 
@@ -253,12 +254,23 @@ export class ClinicStateService {
   /** Carga el snapshot completo desde Supabase (pacientes, fisioterapeutas, citas, evoluciones, pagos y tasa BCV). */
   async refreshFromRepository(): Promise<void> {
     if (!environment.useSupabase || !this.clinicRepo) return;
-    try {
-      const snapshot = await this.clinicRepo.loadSnapshot();
-      this.state.set(snapshot);
-    } catch {
-      void this.refreshLatestBcvRate();
+    if (this.inFlightRefresh) {
+      return this.inFlightRefresh;
     }
+
+    const request = (async () => {
+      try {
+        const snapshot = await this.clinicRepo!.loadSnapshot();
+        this.state.set(snapshot);
+      } catch {
+        void this.refreshLatestBcvRate();
+      } finally {
+        this.inFlightRefresh = null;
+      }
+    })();
+
+    this.inFlightRefresh = request;
+    return request;
   }
 
   /** Consulta el último registro válido de USD_BCV (con fallback automático en fines de semana/feriados). */
