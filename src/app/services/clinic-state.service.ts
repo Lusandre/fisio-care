@@ -47,6 +47,12 @@ export class ClinicStateService {
 
   readonly patients = computed(() => this.state().patients);
   readonly therapists = computed(() => this.state().therapists);
+  private readonly patientsById = computed(
+    () => new Map(this.patients().map((p) => [p.id, p])),
+  );
+  private readonly therapistsById = computed(
+    () => new Map(this.therapists().map((t) => [t.id, t])),
+  );
   readonly appointments = computed(() => this.state().appointments);
   readonly evolutions = computed(() => this.state().evolutions);
   readonly payments = computed(() => this.state().payments);
@@ -299,11 +305,11 @@ export class ClinicStateService {
   }
 
   getPatientById(id: string): Patient | undefined {
-    return this.patients().find((p) => p.id === id);
+    return this.patientsById().get(id);
   }
 
   getTherapistById(id: string) {
-    return this.therapists().find((t) => t.id === id);
+    return this.therapistsById().get(id);
   }
 
   setBcvRate(rate: number): void {

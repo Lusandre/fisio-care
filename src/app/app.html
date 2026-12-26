@@ -70,11 +70,15 @@
   }
 
   @if (showAppShell()) {
-    <app-topbar
-      class="print:hidden"
-      [mobileMenuOpen]="mobileMenuOpen()"
-      (openMobileMenu)="mobileMenuOpen.set(true)"
-    />
+    @defer (when showAppShell()) {
+      <app-topbar
+        class="print:hidden"
+        [mobileMenuOpen]="mobileMenuOpen()"
+        (openMobileMenu)="mobileMenuOpen.set(true)"
+      />
+    } @placeholder {
+      <div class="border-border bg-card h-14 shrink-0 border-b print:hidden" aria-hidden="true"></div>
+    }
   }
 
   <div
@@ -85,11 +89,18 @@
     "
   >
     @if (showAppShell()) {
-      <app-sidebar
-        class="shrink-0 print:hidden"
-        [mobileOpen]="mobileMenuOpen()"
-        (closeMobile)="mobileMenuOpen.set(false)"
-      />
+      @defer (when showAppShell()) {
+        <app-sidebar
+          class="shrink-0 print:hidden"
+          [mobileOpen]="mobileMenuOpen()"
+          (closeMobile)="mobileMenuOpen.set(false)"
+        />
+      } @placeholder {
+        <div
+          class="border-border bg-card hidden w-64 shrink-0 border-r lg:block print:hidden"
+          aria-hidden="true"
+        ></div>
+      }
     }
 
     <main

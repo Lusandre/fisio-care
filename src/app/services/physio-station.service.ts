@@ -250,8 +250,12 @@ export class PhysioStationService {
   );
 
   constructor() {
-    const timer = setInterval(() => this.nowMs.set(Date.now()), 1000);
-    this.destroyRef.onDestroy(() => clearInterval(timer));
+    effect((onCleanup) => {
+      if (this.occupiedStations().length === 0) return;
+      this.nowMs.set(Date.now());
+      const timer = setInterval(() => this.nowMs.set(Date.now()), 15_000);
+      onCleanup(() => clearInterval(timer));
+    });
 
     this.loadLocalDrafts();
 

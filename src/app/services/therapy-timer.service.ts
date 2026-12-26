@@ -22,6 +22,7 @@ const STORAGE_KEY = 'fisio_station_timers_v1';
 export class TherapyTimerService {
   private readonly destroyRef = inject(DestroyRef);
   private audioCtx: AudioContext | null = null;
+  private tickIntervalId: ReturnType<typeof setInterval> | null = null;
 
   private readonly timersSignal = signal<TherapyTimer[]>(this.loadFromStorage());
   private readonly nowMsSignal = signal<number>(Date.now());
@@ -35,19 +36,35 @@ export class TherapyTimerService {
 
   constructor() {
     this.checkExpiredTimers(Date.now());
-    const interval = setInterval(() => {
-      const now = Date.now();
-      this.nowMsSignal.set(now);
-      this.checkExpiredTimers(now);
-    }, 1000);
+    this.syncTickLoop();
 
     this.destroyRef.onDestroy(() => {
-      clearInterval(interval);
+      this.stopTickLoop();
       if (this.audioCtx) {
         void this.audioCtx.close().catch(() => undefined);
         this.audioCtx = null;
       }
     });
+  }
+
+  private syncTickLoop(): void {
+    const hasRunning = this.timersSignal().some((t) => t.status === 'running');
+    if (hasRunning && !this.tickIntervalId) {
+      this.tickIntervalId = setInterval(() => {
+        const now = Date.now();
+        this.nowMsSignal.set(now);
+        this.checkExpiredTimers(now);
+      }, 1000);
+    } else if (!hasRunning && this.tickIntervalId) {
+      this.stopTickLoop();
+    }
+  }
+
+  private stopTickLoop(): void {
+    if (this.tickIntervalId) {
+      clearInterval(this.tickIntervalId);
+      this.tickIntervalId = null;
+    }
   }
 
   getNotificationPermission(): NotificationPermission | 'unsupported' {
@@ -100,6 +117,7 @@ export class TherapyTimerService {
     this.nowMsSignal.set(now);
     this.timersSignal.update((prev) => [...prev.filter((t) => t.id !== id), timer]);
     this.saveToStorage();
+    this.syncTickLoop();
   }
 
   restoreTimer(timer: TherapyTimer): void {
@@ -111,17 +129,20 @@ export class TherapyTimerService {
     this.nowMsSignal.set(now);
     this.timersSignal.update((prev) => [...prev.filter((t) => t.id !== restored.id), restored]);
     this.saveToStorage();
+    this.syncTickLoop();
   }
 
   cancelTimer(patientId: string, optionId: string): void {
     const id = `${patientId}:${optionId}`;
     this.timersSignal.update((prev) => prev.filter((t) => t.id !== id));
     this.saveToStorage();
+    this.syncTickLoop();
   }
 
   clearPatientTimers(patientId: string): void {
     this.timersSignal.update((prev) => prev.filter((t) => t.patientId !== patientId));
     this.saveToStorage();
+    this.syncTickLoop();
   }
 
   dismissAlert(timerId: string): void {
@@ -175,6 +196,7 @@ export class TherapyTimerService {
       ),
     );
     this.saveToStorage();
+    this.syncTickLoop();
 
     for (const timer of expired) {
       void this.triggerAlert(timer);

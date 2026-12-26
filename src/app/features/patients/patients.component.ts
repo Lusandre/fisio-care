@@ -215,32 +215,43 @@ export class PatientsComponent implements OnDestroy {
     () => Boolean(this.searchQuery().trim()) || this.quickFilter() !== 'all',
   );
 
+  private readonly indexedPatients = computed(() =>
+    this.state.patients().map((patient) => ({
+      patient,
+      normName: normalizeSearchText(patient.fullName),
+      normCedula: normalizeSearchText(patient.cedula),
+      compactCedula: normalizeCompactId(patient.cedula),
+      compactPhone: normalizeCompactId(patient.phone),
+      upperCedula: patient.cedula.trim().toUpperCase(),
+    })),
+  );
+
   protected readonly filteredPatientItems = computed<PatientListItem[]>(() => {
     const q = normalizeSearchText(this.searchQuery());
     const qCompact = normalizeCompactId(this.searchQuery());
     const filter = this.quickFilter();
     const histCounts = this.historyCountByCedula();
 
-    return this.state
-      .patients()
-      .filter((p) => {
+    return this.indexedPatients()
+      .filter((entry) => {
+        const { patient } = entry;
         if (q) {
-          const matchesName = normalizeSearchText(p.fullName).includes(q);
+          const matchesName = entry.normName.includes(q);
           const matchesCedula =
-            normalizeSearchText(p.cedula).includes(q) ||
-            (qCompact.length > 0 && normalizeCompactId(p.cedula).includes(qCompact));
+            entry.normCedula.includes(q) ||
+            (qCompact.length > 0 && entry.compactCedula.includes(qCompact));
           const matchesPhone =
-            qCompact.length > 0 && normalizeCompactId(p.phone).includes(qCompact);
+            qCompact.length > 0 && entry.compactPhone.includes(qCompact);
           if (!matchesName && !matchesCedula && !matchesPhone) return false;
         }
-        if (filter === 'pending') return this.hasPendingBalance(p.id);
+        if (filter === 'pending') return this.hasPendingBalance(patient.id);
         if (filter === 'no_history') {
-          return (histCounts.get(p.cedula.trim().toUpperCase()) ?? 0) === 0;
+          return (histCounts.get(entry.upperCedula) ?? 0) === 0;
         }
-        if (filter === 'quick_profile') return p.profileStatus === 'quick';
+        if (filter === 'quick_profile') return patient.profileStatus === 'quick';
         return true;
       })
-      .map((patient) => ({
+      .map(({ patient }) => ({
         patient,
         badge: this.buildPatientBadge(patient),
       }));
