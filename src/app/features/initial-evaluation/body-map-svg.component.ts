@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideX } from '@ng-icons/lucide';
 import { BodyView } from './initial-evaluation.models';
 
 export interface SvgBodyRegion {
@@ -356,6 +358,8 @@ const POSTERIOR_REGIONS: SvgBodyRegion[] = [
 
 @Component({
   selector: 'app-body-map-svg',
+  imports: [NgIcon],
+  providers: [provideIcons({ lucideX })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './body-map-svg.component.html',
 })

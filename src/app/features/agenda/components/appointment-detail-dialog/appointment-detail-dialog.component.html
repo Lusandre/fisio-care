@@ -3,9 +3,11 @@
   <hlm-dialog-header class="min-w-0">
     <div class="flex min-w-0 flex-wrap items-start justify-between gap-2 pe-7">
       <div class="min-w-0 flex-1">
-        <h3 hlmDialogTitle class="text-foreground truncate text-lg font-bold">
+        <h2 hlmDialogTitle class="text-foreground line-clamp-2 break-words text-lg font-bold">
           {{ patient()?.fullName ?? 'Paciente' }}
-        </h3>
+        </h2>
+
+        <span class="sr-only" role="status" aria-live="polite">{{ copyAnnouncement() }}</span>
 
         @if (patientSubtitle()) {
           <div hlmDialogDescription class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
@@ -15,13 +17,13 @@
                 (click)="copyField('cedula', cedula)"
                 [title]="copiedField() === 'cedula' ? 'Cédula copiada' : 'Copiar cédula'"
                 aria-label="Copiar cédula del paciente"
-                class="hover:text-foreground inline-flex items-center gap-1 rounded transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                class="hover:text-foreground inline-flex min-h-11 items-center gap-1 rounded px-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary lg:min-h-7"
               >
                 <span class="truncate">{{ cedula }}</span>
                 @if (copiedField() === 'cedula') {
-                  <ng-icon name="lucideCheck" size="11" class="text-emerald-600" aria-hidden="true" />
+                  <ng-icon name="lucideCheck" size="12" class="text-emerald-600" aria-hidden="true" />
                 } @else {
-                  <ng-icon name="lucideCopy" size="11" class="opacity-45" aria-hidden="true" />
+                  <ng-icon name="lucideCopy" size="12" class="text-muted-foreground" aria-hidden="true" />
                 }
               </button>
             }
@@ -36,13 +38,13 @@
                 (click)="copyField('phone', phone)"
                 [title]="copiedField() === 'phone' ? 'Teléfono copiado' : 'Copiar teléfono'"
                 aria-label="Copiar teléfono del paciente"
-                class="hover:text-foreground inline-flex items-center gap-1 rounded transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                class="hover:text-foreground inline-flex min-h-11 items-center gap-1 rounded px-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary lg:min-h-7"
               >
                 <span class="truncate">{{ phone }}</span>
                 @if (copiedField() === 'phone') {
-                  <ng-icon name="lucideCheck" size="11" class="text-emerald-600" aria-hidden="true" />
+                  <ng-icon name="lucideCheck" size="12" class="text-emerald-600" aria-hidden="true" />
                 } @else {
-                  <ng-icon name="lucideCopy" size="11" class="opacity-45" aria-hidden="true" />
+                  <ng-icon name="lucideCopy" size="12" class="text-muted-foreground" aria-hidden="true" />
                 }
               </button>
             }
@@ -54,6 +56,16 @@
   </hlm-dialog-header>
 
   <div class="flex min-w-0 flex-col gap-3 pt-2">
+    @if (statusFeedback(); as fb) {
+      <div
+        role="status"
+        aria-live="polite"
+        class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-100"
+      >
+        {{ fb }}
+      </div>
+    }
+
     @if (statusError(); as err) {
       <div
         role="alert"
@@ -106,7 +118,7 @@
           <span
             hlmBadge
             variant="outline"
-            class="border-emerald-200 bg-emerald-50 text-[11px] font-semibold text-emerald-800"
+            class="border-emerald-200 bg-emerald-50 text-[11px] font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200"
           >
             A favor: +{{ bal.sessionsBalance }} {{ bal.sessionsBalance === 1 ? 'sesión' : 'sesiones' }}
           </span>
@@ -114,7 +126,7 @@
           <span
             hlmBadge
             variant="outline"
-            class="border-amber-200 bg-amber-50 text-[11px] font-semibold text-amber-800"
+            class="border-amber-200 bg-amber-50 text-[11px] font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
           >
             Debe {{ -bal.sessionsBalance }} {{ -bal.sessionsBalance === 1 ? 'sesión' : 'sesiones' }}
           </span>
@@ -129,7 +141,7 @@
             <span
               hlmBadge
               variant="outline"
-              class="border-emerald-200 bg-emerald-50 text-[11px] font-medium text-emerald-800"
+              class="border-emerald-200 bg-emerald-50 text-[11px] font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200"
             >
               A favor: +{{ ex.balance }} {{ ex.label }}
             </span>
@@ -137,7 +149,7 @@
             <span
               hlmBadge
               variant="outline"
-              class="border-amber-200 bg-amber-50 text-[11px] font-medium text-amber-800"
+              class="border-amber-200 bg-amber-50 text-[11px] font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
             >
               Debe {{ -ex.balance }} {{ ex.label }}
             </span>
@@ -148,7 +160,7 @@
           <button
             type="button"
             (click)="extrasExpanded.set(true)"
-            class="border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold transition-colors"
+            class="border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none lg:min-h-7 lg:text-[11px]"
             [attr.aria-expanded]="extrasExpanded()"
           >
             +{{ hiddenExtrasCount() }} más
@@ -157,7 +169,7 @@
           <button
             type="button"
             (click)="extrasExpanded.set(false)"
-            class="text-muted-foreground hover:text-foreground inline-flex items-center px-1.5 py-0.5 text-[11px] font-medium underline-offset-2 hover:underline"
+            class="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center rounded px-2 py-1 text-xs font-medium underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none lg:min-h-7 lg:text-[11px]"
             [attr.aria-expanded]="extrasExpanded()"
           >
             Ver menos
@@ -176,7 +188,7 @@
                 hlmBtn
                 type="button"
                 [variant]="canStartSession() ? 'outline' : 'default'"
-                class="min-h-11 w-full flex-1 gap-1.5 sm:min-h-10"
+                class="min-h-11 w-full flex-1 gap-1.5 lg:min-h-10"
                 [disabled]="updatingStatus()"
                 (click)="applyStatus('Confirmada')"
               >
@@ -193,7 +205,7 @@
               <button
                 hlmBtn
                 type="button"
-                class="min-h-11 w-full flex-1 gap-1.5 sm:min-h-10"
+                class="min-h-11 w-full flex-1 gap-1.5 lg:min-h-10"
                 [disabled]="updatingStatus()"
                 (click)="startSession()"
               >
@@ -207,7 +219,7 @@
             <button
               hlmBtn
               type="button"
-              class="min-h-11 w-full gap-1.5 sm:min-h-10"
+              class="min-h-11 w-full gap-1.5 lg:min-h-10"
               [disabled]="updatingStatus()"
               (click)="startSession()"
             >
@@ -216,38 +228,18 @@
             </button>
           }
         } @else if (apt.status === 'En sala') {
-          <div class="flex flex-col gap-2 sm:flex-row">
-            @if (canStartSession()) {
-              <button
-                hlmBtn
-                type="button"
-                class="min-h-11 w-full flex-1 gap-1.5 sm:min-h-10"
-                [disabled]="updatingStatus()"
-                (click)="startSession()"
-              >
-                <ng-icon name="lucidePlay" size="16" aria-hidden="true" />
-                <span>Continuar en Estación</span>
-              </button>
-            }
-            @if (canStartSession() || canEditSchedule()) {
-              <button
-                hlmBtn
-                type="button"
-                variant="outline"
-                class="min-h-11 w-full flex-1 gap-1.5 sm:min-h-10"
-                [disabled]="updatingStatus()"
-                (click)="applyStatus('Completada')"
-              >
-                @if (updatingStatus() && updatingTargetStatus() === 'Completada') {
-                  <hlm-spinner class="size-4" aria-label="Completando cita" />
-                  <span>Guardando...</span>
-                } @else {
-                  <ng-icon name="lucideCheckCircle2" size="16" aria-hidden="true" />
-                  <span>Marcar Completada</span>
-                }
-              </button>
-            }
-          </div>
+          @if (canStartSession()) {
+            <button
+              hlmBtn
+              type="button"
+              class="min-h-11 w-full gap-1.5 lg:min-h-10"
+              [disabled]="updatingStatus()"
+              (click)="startSession()"
+            >
+              <ng-icon name="lucidePlay" size="16" aria-hidden="true" />
+              <span>Continuar en Estación</span>
+            </button>
+          }
         } @else {
           <div class="border-border bg-muted/50 rounded-lg border px-3 py-2 text-xs">
             <span class="text-foreground font-semibold">Estado final: {{ apt.status }}</span>
@@ -263,7 +255,7 @@
         type="button"
         variant="outline"
         size="sm"
-        class="min-h-10 w-full gap-1.5 text-xs sm:min-h-9"
+        class="min-h-11 w-full gap-1.5 text-xs lg:min-h-9"
         [disabled]="updatingStatus()"
         (click)="viewPatient()"
       >
@@ -277,7 +269,7 @@
           type="button"
           variant="outline"
           size="sm"
-          class="min-h-10 w-full gap-1.5 text-xs sm:min-h-9"
+          class="min-h-11 w-full gap-1.5 text-xs lg:min-h-9"
           [disabled]="updatingStatus()"
           (click)="openCashier()"
         >
@@ -287,8 +279,9 @@
             <span
               class="size-2 shrink-0 rounded-full bg-amber-500"
               title="Paciente con saldo pendiente"
-              aria-label="Saldo pendiente"
+              aria-hidden="true"
             ></span>
+            <span class="sr-only">(con saldo pendiente)</span>
           }
         </button>
       }
@@ -301,7 +294,7 @@
             variant="outline"
             size="sm"
             [class]="thirdActionColSpanClass()"
-            class="border-primary/40 bg-primary/5 text-primary hover:bg-primary/10 min-h-10 w-full gap-1.5 text-xs sm:min-h-9"
+            class="border-primary/40 bg-primary/5 text-primary hover:bg-primary/10 min-h-11 w-full gap-1.5 text-xs lg:min-h-9"
             [disabled]="updatingStatus()"
             (click)="scheduleFollowUp()"
           >
@@ -317,12 +310,12 @@
             variant="outline"
             size="sm"
             [class]="thirdActionColSpanClass()"
-            class="min-h-10 w-full gap-1.5 text-xs sm:min-h-9"
+            class="min-h-11 w-full gap-1.5 text-xs lg:min-h-9"
             [disabled]="updatingStatus()"
             (click)="editAppointment()"
           >
             <ng-icon name="lucidePencil" size="14" aria-hidden="true" />
-            <span class="truncate">Editar / Reprog.</span>
+            <span class="truncate">Editar cita</span>
           </button>
         }
       }
@@ -341,7 +334,7 @@
             [href]="url"
             target="_blank"
             rel="noopener noreferrer"
-            class="min-h-10 flex-1 gap-1.5 border border-emerald-200 bg-emerald-50 text-xs text-emerald-800 hover:bg-emerald-100 sm:min-h-9"
+            class="min-h-11 flex-1 gap-1.5 border border-emerald-200 bg-emerald-50 text-xs text-emerald-800 hover:bg-emerald-100 lg:min-h-9 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200 dark:hover:bg-emerald-900/50"
           >
             <ng-icon name="lucideMessageCircle" size="15" aria-hidden="true" />
             <span>Enviar WhatsApp</span>
@@ -352,7 +345,7 @@
             type="button"
             variant="outline"
             size="sm"
-            class="min-h-10 gap-1 text-xs sm:min-h-9"
+            class="min-h-11 gap-1 text-xs lg:min-h-9"
             [attr.aria-expanded]="whatsAppExpanded()"
             (click)="toggleWhatsAppOptions()"
           >
@@ -388,7 +381,7 @@
                 (valueChange)="onTemplateSelect($event)"
               >
                 <hlm-select-trigger
-                  class="min-h-10 w-full text-xs sm:min-h-9"
+                  class="min-h-11 w-full text-xs lg:min-h-9"
                   aria-label="Seleccionar plantilla de mensaje para WhatsApp"
                 >
                   <hlm-select-value class="min-w-0 flex-1 truncate text-left" placeholder="Plantilla de mensaje" />
@@ -410,7 +403,7 @@
               type="button"
               variant="outline"
               size="sm"
-              class="min-h-10 w-full gap-1.5 text-xs sm:min-h-8"
+              class="min-h-11 w-full gap-1.5 text-xs lg:min-h-9"
               (click)="openMessagePreview()"
             >
               <ng-icon name="lucideEye" size="14" aria-hidden="true" />
@@ -421,19 +414,35 @@
       </div>
     }
 
-    <!-- 6. Zona de excepciones en el footer (Acciones críticas + Corrección manual) -->
+    <!-- 6. Zona de excepciones colapsable (Acciones críticas + Corrección manual) -->
     @if (canEditSchedule()) {
       <div class="border-border flex min-w-0 flex-col gap-2 border-t pt-3">
         @if (pendingCriticalAction(); as critical) {
           <div
             role="alert"
-            class="border-destructive/30 bg-destructive/10 flex flex-col gap-2.5 rounded-lg border p-3 text-xs"
+            [class]="
+              isDestructiveCriticalAction()
+                ? 'border-destructive/30 bg-destructive/10'
+                : 'border-amber-400/50 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/40'
+            "
+            class="flex flex-col gap-2.5 rounded-lg border p-3 text-xs"
           >
-            <p class="text-destructive font-medium">
+            <p
+              [class]="
+                isDestructiveCriticalAction()
+                  ? 'text-destructive'
+                  : 'text-amber-950 dark:text-amber-100'
+              "
+              class="font-medium"
+            >
               @if (critical === 'No asistió') {
                 ¿Confirmar <strong>No asistió</strong>? La cita quedará registrada como inasistencia.
-              } @else {
+              } @else if (critical === 'Cancelada') {
                 ¿Confirmar <strong>Cancelar cita</strong>? El horario quedará libre en la agenda.
+              } @else if (critical === 'Completada') {
+                ¿Marcar <strong>Completada</strong> sin pasar por Estación en Sala? No se registrará evolución clínica ni equipos +Plus para Caja.
+              } @else {
+                ¿Reactivar esta cita al estado <strong>{{ critical }}</strong>?
               }
             </p>
             <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
@@ -442,7 +451,7 @@
                 type="button"
                 variant="outline"
                 size="sm"
-                class="min-h-10 sm:min-h-8"
+                class="min-h-11 lg:min-h-9"
                 [disabled]="updatingStatus()"
                 (click)="pendingCriticalAction.set(null)"
               >
@@ -451,9 +460,9 @@
               <button
                 hlmBtn
                 type="button"
-                variant="destructive"
+                [variant]="isDestructiveCriticalAction() ? 'destructive' : 'default'"
                 size="sm"
-                class="min-h-10 gap-1.5 sm:min-h-8"
+                class="min-h-11 gap-1.5 lg:min-h-9"
                 [disabled]="updatingStatus()"
                 (click)="confirmCriticalAction()"
               >
@@ -467,46 +476,81 @@
             </div>
           </div>
         } @else {
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            @if (!isTerminalStatus()) {
-              <div class="flex flex-wrap items-center gap-1">
-                <button
-                  hlmBtn
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  class="text-muted-foreground hover:text-destructive min-h-10 gap-1 sm:min-h-8"
-                  [disabled]="updatingStatus()"
-                  (click)="pendingCriticalAction.set('No asistió')"
-                >
-                  <ng-icon name="lucideUserX" size="13" aria-hidden="true" />
-                  <span>No asistió</span>
-                </button>
-                <button
-                  hlmBtn
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  class="text-muted-foreground hover:text-destructive min-h-10 gap-1 sm:min-h-8"
-                  [disabled]="updatingStatus()"
-                  (click)="pendingCriticalAction.set('Cancelada')"
-                >
-                  <ng-icon name="lucideBan" size="13" aria-hidden="true" />
-                  <span>Cancelar cita</span>
-                </button>
-              </div>
-            }
+          <button
+            hlmBtn
+            type="button"
+            variant="ghost"
+            size="sm"
+            class="text-muted-foreground hover:text-foreground min-h-11 w-full justify-between px-2 text-xs font-medium lg:min-h-9"
+            [attr.aria-expanded]="exceptionsExpanded()"
+            [disabled]="updatingStatus()"
+            (click)="toggleExceptions()"
+          >
+            <span class="inline-flex items-center gap-1.5">
+              <ng-icon name="lucideSlidersHorizontal" size="14" aria-hidden="true" />
+              <span>Más opciones y excepciones</span>
+            </span>
+            <ng-icon
+              [name]="exceptionsExpanded() ? 'lucideChevronUp' : 'lucideChevronDown'"
+              size="14"
+              aria-hidden="true"
+            />
+          </button>
 
-            @if (manualStatusOpen()) {
-              <div class="flex w-full items-center gap-1.5 sm:ms-auto sm:w-auto">
+          @if (exceptionsExpanded()) {
+            <div class="flex flex-col gap-2 pt-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                @if (!isTerminalStatus()) {
+                  <button
+                    hlmBtn
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    class="text-muted-foreground hover:text-destructive min-h-11 flex-1 gap-1.5 text-xs lg:min-h-9"
+                    [disabled]="updatingStatus()"
+                    (click)="pendingCriticalAction.set('No asistió')"
+                  >
+                    <ng-icon name="lucideUserX" size="14" aria-hidden="true" />
+                    <span>No asistió</span>
+                  </button>
+                  <button
+                    hlmBtn
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    class="text-muted-foreground hover:text-destructive min-h-11 flex-1 gap-1.5 text-xs lg:min-h-9"
+                    [disabled]="updatingStatus()"
+                    (click)="pendingCriticalAction.set('Cancelada')"
+                  >
+                    <ng-icon name="lucideBan" size="14" aria-hidden="true" />
+                    <span>Cancelar cita</span>
+                  </button>
+                }
+                @if (apt.status === 'En sala') {
+                  <button
+                    hlmBtn
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    class="text-muted-foreground hover:text-foreground min-h-11 w-full gap-1.5 text-xs lg:min-h-9"
+                    [disabled]="updatingStatus()"
+                    (click)="pendingCriticalAction.set('Completada')"
+                  >
+                    <ng-icon name="lucideCheckCircle2" size="14" aria-hidden="true" />
+                    <span>Marcar Completada (sin Estación)</span>
+                  </button>
+                }
+              </div>
+
+              <div class="flex items-center gap-2">
                 <hlm-select
-                  class="min-w-0 flex-1 sm:w-44 sm:flex-none"
+                  class="min-w-0 flex-1"
                   [value]="apt.status"
                   [disabled]="updatingStatus()"
                   (valueChange)="onManualStatusSelect($event)"
                 >
-                  <hlm-select-trigger class="min-h-10 w-full text-xs sm:min-h-8" aria-label="Cambiar estado manualmente">
-                    <hlm-select-value placeholder="Estado" />
+                  <hlm-select-trigger class="min-h-11 w-full text-xs lg:min-h-9" aria-label="Corregir estado manualmente">
+                    <hlm-select-value placeholder="Corregir estado" />
                   </hlm-select-trigger>
                   <hlm-select-content *hlmSelectPortal>
                     @for (st of allStatuses; track st) {
@@ -514,37 +558,24 @@
                     }
                   </hlm-select-content>
                 </hlm-select>
-                <button
-                  hlmBtn
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  class="text-muted-foreground min-h-10 min-w-10 sm:min-h-8 sm:min-w-8"
-                  aria-label="Cerrar corrección de estado"
-                  [disabled]="updatingStatus()"
-                  (click)="manualStatusOpen.set(false)"
-                >
-                  <ng-icon name="lucideX" size="14" aria-hidden="true" />
-                </button>
               </div>
-            } @else {
-              <button
-                hlmBtn
-                type="button"
-                variant="ghost"
-                size="xs"
-                class="text-muted-foreground hover:text-foreground ms-auto min-h-10 gap-1.5 sm:min-h-8"
-                [attr.aria-expanded]="manualStatusOpen()"
-                [disabled]="updatingStatus()"
-                (click)="toggleManualStatus()"
-              >
-                <ng-icon name="lucideSlidersHorizontal" size="13" aria-hidden="true" />
-                <span>Corregir estado</span>
-              </button>
-            }
-          </div>
+            </div>
+          }
         }
       </div>
     }
+  </div>
+} @else {
+  <div class="flex flex-col items-center gap-3 py-6 text-center">
+    <p class="text-muted-foreground text-sm">Esta cita ya no está disponible.</p>
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      class="min-h-11 lg:min-h-9"
+      (click)="closeDialog()"
+    >
+      Cerrar
+    </button>
   </div>
 }

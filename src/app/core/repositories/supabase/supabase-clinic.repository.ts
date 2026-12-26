@@ -300,8 +300,21 @@ export class SupabaseClinicRepository implements ClinicRepository {
       email: dto.email?.trim() || null,
     };
 
+    if (dto.address !== undefined) {
+      patch['address'] = dto.address?.trim() || null;
+    }
+
     if (dto.representativeName !== undefined) {
       patch['representative_name'] = dto.representativeName?.trim() || null;
+    }
+
+    if (dto.representativeDocumentType !== undefined) {
+      patch['representative_document_type'] = dto.representativeDocumentType || null;
+    }
+
+    if (dto.representativeDocumentNumber !== undefined) {
+      patch['representative_document_number'] =
+        dto.representativeDocumentNumber?.trim() || null;
     }
 
     const { data, error } = await this.supabase

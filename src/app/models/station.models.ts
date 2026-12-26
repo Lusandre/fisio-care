@@ -57,6 +57,7 @@ export interface TherapyOption {
   category: TherapyCategory;
   hasAdditionalCharge: boolean;
   defaultParamHint: string;
+  requiresTimer?: boolean;
 }
 
 export interface AppliedTherapy {
@@ -66,19 +67,14 @@ export interface AppliedTherapy {
   hasAdditionalCharge: boolean;
   zone: string;
   parameters: string;
+  paramValues?: Record<string, string>;
+  extraNote?: string;
 }
 
 export interface StationSessionDraft {
   patientId: string;
-  painScale: number; // 1 - 10
+  painScale: number | null; // 0 - 10 (null = sin evaluar)
   mobilityLevel: MobilityLevel;
   clinicalNotes: string;
   appliedTherapies: AppliedTherapy[];
-}
-
-export interface StationPersistedState {
-  stations: Station[];
-  patients: WaitingRoomPatient[];
-  selectedPatientId: string | null;
-  drafts: Record<string, StationSessionDraft>;
 }

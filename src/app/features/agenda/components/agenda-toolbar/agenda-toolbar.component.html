@@ -7,7 +7,9 @@
         type="button"
         variant="outline"
         size="sm"
-        class="min-h-10 sm:min-h-9"
+        title="Ir a hoy (tecla T)"
+        aria-keyshortcuts="t"
+        class="min-h-11 lg:min-h-9"
         (click)="goToday.emit()"
       >
         Hoy
@@ -19,7 +21,9 @@
           type="button"
           variant="outline"
           size="icon-sm"
-          class="min-h-10 min-w-10 sm:min-h-9 sm:min-w-9"
+          title="Período anterior (←)"
+          aria-keyshortcuts="ArrowLeft"
+          class="min-h-11 min-w-11 lg:min-h-9 lg:min-w-9"
           aria-label="Período anterior"
           (click)="goPrev.emit()"
         >
@@ -30,7 +34,9 @@
           type="button"
           variant="outline"
           size="icon-sm"
-          class="min-h-10 min-w-10 sm:min-h-9 sm:min-w-9"
+          title="Período siguiente (→)"
+          aria-keyshortcuts="ArrowRight"
+          class="min-h-11 min-w-11 lg:min-h-9 lg:min-w-9"
           aria-label="Período siguiente"
           (click)="goNext.emit()"
         >
@@ -44,7 +50,7 @@
     </div>
 
     <div class="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
-      <!-- Segmented control de vistas -->
+      <!-- Segmented control de vistas (44px en móvil y tablet) -->
       <div
         role="group"
         aria-label="Cambiar vista del calendario"
@@ -61,7 +67,7 @@
             [class.shadow-xs]="currentView() === view.id"
             [class.text-muted-foreground]="currentView() !== view.id"
             [class.hover:text-foreground]="currentView() !== view.id"
-            class="min-h-9 flex-1 rounded-sm px-2.5 text-xs font-medium transition-colors sm:min-h-7 sm:flex-initial"
+            class="focus-visible:ring-ring min-h-11 flex-1 rounded-sm px-2.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none sm:flex-initial lg:min-h-8"
           >
             {{ view.label }}
           </button>
@@ -73,7 +79,9 @@
           hlmBtn
           type="button"
           size="sm"
-          class="hidden min-h-9 gap-1.5 sm:inline-flex"
+          title="Nueva cita (tecla N)"
+          aria-keyshortcuts="n"
+          class="hidden min-h-11 gap-1.5 sm:inline-flex lg:min-h-9"
           (click)="newAppointment.emit()"
         >
           <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
@@ -83,10 +91,187 @@
     </div>
   </div>
 
-  <!-- Nivel 2: Barra de filtros unificada (Fisioterapeuta en >= sm + Pastillas de estado) -->
-  <div class="border-border flex flex-col gap-2.5 border-t pt-3 sm:flex-row sm:items-center sm:gap-3">
+  <!-- Nivel 2: Móvil (< sm) — Buscador + Botón de filtro (popover) + Camillas -->
+  <div class="border-border flex items-center gap-2 border-t pt-3 sm:hidden">
+    <div class="relative min-w-0 flex-1">
+      <ng-icon
+        name="lucideSearch"
+        size="15"
+        class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2"
+        aria-hidden="true"
+      />
+      <input
+        hlmInput
+        type="search"
+        [value]="searchQuery()"
+        (input)="onSearchInput($event)"
+        placeholder="Buscar paciente o cédula..."
+        aria-label="Buscar citas por paciente o cédula"
+        class="min-h-11 w-full pr-11 pl-8 text-xs"
+      />
+      @if (searchQuery().trim()) {
+        <button
+          type="button"
+          (click)="clearSearch()"
+          aria-label="Limpiar búsqueda de paciente"
+          class="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1/2 right-0 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-sm transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        >
+          <ng-icon name="lucideX" size="15" aria-hidden="true" />
+        </button>
+      }
+    </div>
+
+    <hlm-popover align="end" [sideOffset]="6">
+      <button
+        hlmPopoverTrigger
+        hlmBtn
+        type="button"
+        variant="outline"
+        size="icon-sm"
+        [attr.aria-label]="
+          activePopoverFilterCount() > 0
+            ? 'Filtros de agenda (' + activePopoverFilterCount() + ' activos)'
+            : 'Filtros de agenda'
+        "
+        [class.border-primary]="activePopoverFilterCount() > 0"
+        [class.bg-primary/10]="activePopoverFilterCount() > 0"
+        [class.text-primary]="activePopoverFilterCount() > 0"
+        class="relative min-h-11 min-w-11 shrink-0"
+      >
+        <ng-icon name="lucideSlidersHorizontal" size="16" aria-hidden="true" />
+        @if (activePopoverFilterCount() > 0) {
+          <span
+            aria-hidden="true"
+            class="bg-primary text-primary-foreground absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full text-[10px] font-bold tabular-nums"
+          >
+            {{ activePopoverFilterCount() }}
+          </span>
+        }
+      </button>
+
+      <hlm-popover-content *hlmPopoverPortal class="w-[min(20rem,calc(100vw-2rem))] p-3.5">
+        <div class="flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-foreground text-xs font-semibold">Filtros de agenda</span>
+            @if (activePopoverFilterCount() > 0) {
+              <button
+                hlmBtn
+                type="button"
+                variant="ghost"
+                size="sm"
+                class="min-h-9 px-2 text-xs"
+                (click)="clearFilters.emit()"
+              >
+                Limpiar
+              </button>
+            }
+          </div>
+
+          @if (!readOnly()) {
+            <div class="flex flex-col gap-1.5">
+              <label hlmLabel for="mobile-agenda-therapist" class="text-xs">Fisioterapeuta</label>
+              <hlm-select
+                class="w-full"
+                [value]="selectedTherapistId()"
+                [itemToString]="therapistItemToString"
+                (valueChange)="onSelectTherapist($event)"
+              >
+                <hlm-select-trigger
+                  buttonId="mobile-agenda-therapist"
+                  class="min-h-11 w-full text-xs"
+                >
+                  <span class="flex min-w-0 items-center gap-2">
+                    @if (selectedTherapistColor(); as dotColor) {
+                      <span
+                        class="size-2 shrink-0 rounded-full"
+                        [style.backgroundColor]="dotColor"
+                        aria-hidden="true"
+                      ></span>
+                    }
+                    <hlm-select-value placeholder="Todos los fisios" />
+                  </span>
+                </hlm-select-trigger>
+                <hlm-select-content *hlmSelectPortal>
+                  <hlm-select-item value="all">Todos los fisios</hlm-select-item>
+                  @for (t of therapists(); track t.id) {
+                    <hlm-select-item [value]="t.id">
+                      <span class="flex items-center gap-2">
+                        <span
+                          class="size-2 shrink-0 rounded-full"
+                          [style.backgroundColor]="therapistColor(t.id)"
+                          aria-hidden="true"
+                        ></span>
+                        <span class="truncate">{{ t.fullName }}</span>
+                      </span>
+                    </hlm-select-item>
+                  }
+                </hlm-select-content>
+              </hlm-select>
+            </div>
+          }
+
+          <div class="flex flex-col gap-1.5">
+            <label hlmLabel for="mobile-agenda-status" class="text-xs">Estado de cita</label>
+            <hlm-select
+              class="w-full"
+              [value]="statusSelectValue()"
+              [itemToString]="statusItemToString"
+              (valueChange)="onSelectStatus($event)"
+            >
+              <hlm-select-trigger
+                buttonId="mobile-agenda-status"
+                class="min-h-11 w-full text-xs"
+              >
+                <hlm-select-value placeholder="Todos los estados" />
+              </hlm-select-trigger>
+              <hlm-select-content *hlmSelectPortal>
+                @for (opt of statusOptions(); track opt.value) {
+                  <hlm-select-item [value]="opt.value">
+                    {{ opt.label }} ({{ opt.count }})
+                  </hlm-select-item>
+                }
+              </hlm-select-content>
+            </hlm-select>
+          </div>
+        </div>
+      </hlm-popover-content>
+    </hlm-popover>
+
+    <div
+      role="status"
+      aria-live="polite"
+      [attr.title]="'Camillas ocupadas en sala hoy: ' + activeBedsCount() + ' de ' + totalBeds()"
+      [class]="
+        activeBedsCount() >= totalBeds()
+          ? 'border-destructive/40 bg-destructive/10 text-destructive'
+          : activeBedsCount() >= totalBeds() - 1
+            ? 'border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-600 dark:bg-amber-950/60 dark:text-amber-100'
+            : 'border-teal-300 bg-teal-50 text-teal-900 dark:border-teal-700 dark:bg-teal-950/50 dark:text-teal-100'
+      "
+      class="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium"
+    >
+      <span
+        class="size-2 shrink-0 rounded-full"
+        [class]="
+          activeBedsCount() >= totalBeds()
+            ? 'bg-destructive'
+            : activeBedsCount() >= totalBeds() - 1
+              ? 'bg-amber-500'
+              : 'bg-teal-600 dark:bg-teal-400'
+        "
+        aria-hidden="true"
+      ></span>
+      <span class="tabular-nums">
+        <strong>{{ activeBedsCount() }}/{{ totalBeds() }}</strong>
+      </span>
+      <span class="sr-only">camillas ocupadas hoy</span>
+    </div>
+  </div>
+
+  <!-- Nivel 2: Tablet y Escritorio (sm+) — Filtros completos + Buscador + Camillas -->
+  <div class="border-border hidden flex-wrap items-center gap-2.5 border-t pt-3 sm:flex">
     @if (!readOnly()) {
-      <div class="hidden w-56 shrink-0 sm:block">
+      <div class="w-52 shrink-0">
         <hlm-select
           class="w-full"
           [value]="selectedTherapistId()"
@@ -94,7 +279,7 @@
           (valueChange)="onSelectTherapist($event)"
         >
           <hlm-select-trigger
-            class="min-h-10 w-full sm:min-h-9"
+            class="min-h-11 w-full lg:min-h-9"
             aria-label="Filtrar por fisioterapeuta"
           >
             <span class="flex min-w-0 items-center gap-2">
@@ -126,14 +311,14 @@
         </hlm-select>
       </div>
 
-      <div class="bg-border hidden h-5 w-px shrink-0 sm:block" aria-hidden="true"></div>
+      <div class="bg-border h-5 w-px shrink-0" aria-hidden="true"></div>
     }
 
-    <!-- Pastillas compactas de estado (conteo real del período visible filtrado por fisio) -->
+    <!-- Accesos rápidos prioritarios + Select completo de estado -->
     <div
       role="group"
-      aria-label="Filtrar citas por estado"
-      class="flex w-full items-center justify-start gap-1.5 overflow-x-auto pb-1 sm:w-auto sm:flex-1 sm:flex-wrap sm:overflow-visible sm:pb-0"
+      aria-label="Filtros rápidos de estado"
+      class="flex flex-wrap items-center gap-1.5"
     >
       <button
         type="button"
@@ -144,10 +329,10 @@
             ? 'border-foreground/50 bg-accent text-foreground'
             : 'border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground'
         "
-        class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors sm:min-h-8"
+        class="focus-visible:ring-ring inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none lg:min-h-9"
       >
         <span>Todas</span>
-        <span class="text-foreground font-bold">{{ statusCounts().total }}</span>
+        <span class="text-foreground font-bold tabular-nums">{{ statusCounts().total }}</span>
       </button>
 
       <button
@@ -156,28 +341,15 @@
         [attr.aria-pressed]="selectedStatusFilter() === 'Pendiente'"
         [class]="
           selectedStatusFilter() === 'Pendiente'
-            ? 'border-amber-500 bg-amber-50/80 text-amber-900 ring-1 ring-amber-500/30'
-            : 'border-border bg-card text-muted-foreground hover:border-amber-400 hover:bg-amber-50/40'
+            ? 'border-amber-500 bg-amber-50 text-amber-900 ring-1 ring-amber-500/30 dark:border-amber-600 dark:bg-amber-950/60 dark:text-amber-100'
+            : 'border-border bg-card text-muted-foreground hover:border-amber-400 hover:bg-amber-50/40 dark:hover:bg-amber-950/30'
         "
-        class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors sm:min-h-8"
+        class="focus-visible:ring-ring inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none lg:min-h-9"
       >
         <span>Pendiente</span>
-        <span class="font-bold text-amber-700">{{ statusCounts().pending }}</span>
-      </button>
-
-      <button
-        type="button"
-        (click)="statusFilterChange.emit('Confirmada')"
-        [attr.aria-pressed]="selectedStatusFilter() === 'Confirmada'"
-        [class]="
-          selectedStatusFilter() === 'Confirmada'
-            ? 'border-sky-600 bg-sky-50/80 text-sky-900 ring-1 ring-sky-600/30'
-            : 'border-border bg-card text-muted-foreground hover:border-sky-400 hover:bg-sky-50/40'
-        "
-        class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors sm:min-h-8"
-      >
-        <span>Confirmada</span>
-        <span class="font-bold text-sky-700">{{ statusCounts().confirmed }}</span>
+        <span class="font-bold text-amber-700 tabular-nums dark:text-amber-300">
+          {{ statusCounts().pending }}
+        </span>
       </button>
 
       <button
@@ -186,73 +358,96 @@
         [attr.aria-pressed]="selectedStatusFilter() === 'En sala'"
         [class]="
           selectedStatusFilter() === 'En sala'
-            ? 'border-[#0F766E] bg-teal-50/80 text-[#0F766E] ring-1 ring-[#0F766E]/30'
-            : 'border-border bg-card text-muted-foreground hover:border-[#0F766E]/60 hover:bg-teal-50/40'
+            ? 'border-primary bg-primary/10 text-primary ring-primary/30 ring-1'
+            : 'border-border bg-card text-muted-foreground hover:border-primary/50 hover:bg-primary/5'
         "
-        class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors sm:min-h-8"
+        class="focus-visible:ring-ring inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none lg:min-h-9"
       >
         <span>En sala</span>
-        <span class="font-bold text-[#0F766E]">{{ statusCounts().inRoom }}</span>
+        <span class="text-primary font-bold tabular-nums">{{ statusCounts().inRoom }}</span>
       </button>
 
-      <button
-        type="button"
-        (click)="statusFilterChange.emit('Completada')"
-        [attr.aria-pressed]="selectedStatusFilter() === 'Completada'"
-        [class]="
-          selectedStatusFilter() === 'Completada'
-            ? 'border-emerald-600 bg-emerald-50/80 text-emerald-900 ring-1 ring-emerald-600/30'
-            : 'border-border bg-card text-muted-foreground hover:border-emerald-400 hover:bg-emerald-50/40'
-        "
-        class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors sm:min-h-8"
-      >
-        <span>Completada</span>
-        <span class="font-bold text-emerald-700">{{ statusCounts().completed }}</span>
-      </button>
-
-      <button
-        type="button"
-        (click)="statusFilterChange.emit('No asistió')"
-        [attr.aria-pressed]="selectedStatusFilter() === 'No asistió'"
-        [class]="
-          selectedStatusFilter() === 'No asistió'
-            ? 'border-orange-500 bg-orange-50/80 text-orange-900 ring-1 ring-orange-500/30'
-            : 'border-border bg-card text-muted-foreground hover:border-orange-400 hover:bg-orange-50/40'
-        "
-        class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors sm:min-h-8"
-      >
-        <span>No asistió</span>
-        <span class="font-bold text-orange-700">{{ statusCounts().noShow }}</span>
-      </button>
-
-      <button
-        type="button"
-        (click)="statusFilterChange.emit('Cancelada')"
-        [attr.aria-pressed]="selectedStatusFilter() === 'Cancelada'"
-        [class]="
-          selectedStatusFilter() === 'Cancelada'
-            ? 'border-rose-500 bg-rose-50/80 text-rose-900 ring-1 ring-rose-500/30'
-            : 'border-border bg-card text-muted-foreground hover:border-rose-400 hover:bg-rose-50/40'
-        "
-        class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors sm:min-h-8"
-      >
-        <span>Cancelada</span>
-        <span class="font-bold text-rose-700">{{ statusCounts().canceled }}</span>
-      </button>
-
-      @if (selectedStatusFilter() !== null) {
-        <button
-          hlmBtn
-          type="button"
-          variant="ghost"
-          size="sm"
-          class="text-muted-foreground hover:text-foreground min-h-9 shrink-0 gap-1 px-2 text-xs font-semibold sm:min-h-8"
-          (click)="statusFilterChange.emit(null)"
+      <div class="w-44 shrink-0 sm:w-48">
+        <hlm-select
+          class="w-full"
+          [value]="statusSelectValue()"
+          [itemToString]="statusItemToString"
+          (valueChange)="onSelectStatus($event)"
         >
-          <ng-icon name="lucideX" size="13" aria-hidden="true" />
-          Limpiar
+          <hlm-select-trigger
+            class="min-h-11 w-full text-xs lg:min-h-9"
+            aria-label="Filtrar por estado de cita"
+          >
+            <hlm-select-value placeholder="Estado" />
+          </hlm-select-trigger>
+          <hlm-select-content *hlmSelectPortal>
+            @for (opt of statusOptions(); track opt.value) {
+              <hlm-select-item [value]="opt.value">
+                {{ opt.label }} ({{ opt.count }})
+              </hlm-select-item>
+            }
+          </hlm-select-content>
+        </hlm-select>
+      </div>
+    </div>
+
+    <!-- Buscador rápido por paciente o cédula -->
+    <div class="relative min-w-[11rem] flex-1 sm:max-w-56">
+      <ng-icon
+        name="lucideSearch"
+        size="14"
+        class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2"
+        aria-hidden="true"
+      />
+      <input
+        hlmInput
+        type="search"
+        [value]="searchQuery()"
+        (input)="onSearchInput($event)"
+        placeholder="Buscar paciente o cédula..."
+        aria-label="Buscar citas por paciente o cédula"
+        class="min-h-11 w-full pr-11 pl-8 text-xs lg:min-h-9 lg:pr-8"
+      />
+      @if (searchQuery().trim()) {
+        <button
+          type="button"
+          (click)="clearSearch()"
+          aria-label="Limpiar búsqueda de paciente"
+          class="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-1/2 right-0 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-sm transition-colors focus-visible:ring-2 focus-visible:outline-none lg:right-1 lg:size-8"
+        >
+          <ng-icon name="lucideX" size="14" aria-hidden="true" />
         </button>
       }
+    </div>
+
+    <!-- Indicador en vivo de ocupación de las 6 camillas físicas hoy (C1–C6) -->
+    <div
+      role="status"
+      aria-live="polite"
+      [attr.title]="'Camillas ocupadas en sala hoy: ' + activeBedsCount() + ' de ' + totalBeds()"
+      [class]="
+        activeBedsCount() >= totalBeds()
+          ? 'border-destructive/40 bg-destructive/10 text-destructive'
+          : activeBedsCount() >= totalBeds() - 1
+            ? 'border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-600 dark:bg-amber-950/60 dark:text-amber-100'
+            : 'border-teal-300 bg-teal-50 text-teal-900 dark:border-teal-700 dark:bg-teal-950/50 dark:text-teal-100'
+      "
+      class="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium lg:min-h-9"
+    >
+      <span
+        class="size-2 shrink-0 rounded-full"
+        [class]="
+          activeBedsCount() >= totalBeds()
+            ? 'bg-destructive'
+            : activeBedsCount() >= totalBeds() - 1
+              ? 'bg-amber-500'
+              : 'bg-teal-600 dark:bg-teal-400'
+        "
+        aria-hidden="true"
+      ></span>
+      <span class="tabular-nums">
+        Camillas hoy: <strong>{{ activeBedsCount() }}/{{ totalBeds() }}</strong>
+      </span>
     </div>
   </div>
 </div>

@@ -49,7 +49,10 @@ export interface UpdatePatientBasicInfoDto {
   fullName: string;
   phone: string;
   email?: string;
+  address?: string | null;
   representativeName?: string | null;
+  representativeDocumentType?: DocumentType | null;
+  representativeDocumentNumber?: string | null;
 }
 
 export interface CreateAppointmentDto {

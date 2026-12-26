@@ -2,19 +2,24 @@ import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   effect,
   inject,
   input,
   linkedSignal,
-  output,
   signal,
+  viewChild,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideAlertCircle,
+  lucideCheck,
   lucideCheckCircle2,
+  lucideChevronsUpDown,
   lucidePlus,
+  lucideSearch,
   lucideSparkles,
   lucideSplit,
   lucideTrash2,
@@ -25,10 +30,10 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
+import { HlmPopoverImports } from '@spartan-ng/helm/popover';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { BudgetDocument } from '../../../../models/budget.models';
-import { ServicePriceService } from '../../../../services/service-price.service';
 import {
   Appointment,
   CurrencyCode,
@@ -44,8 +49,15 @@ import {
   Therapist,
   normalizeExtraTreatment,
 } from '../../../../models/clinic.models';
+import { ServicePriceService } from '../../../../services/service-price.service';
 
 export type CashierChargeMode = 'sessions' | 'budget';
+
+export interface ExtraPreset {
+  label: string;
+  description: string;
+  priceUsd: number;
+}
 
 export interface ExtraChargeDraft {
   id: string;
@@ -80,35 +92,30 @@ export interface CashierSubmitPayload {
   reference?: string;
 }
 
-const EXTRA_TREATMENT_PRESETS: readonly {
-  label: string;
-  description: string;
-  priceUsd: number;
-}[] = [
-  { label: 'Onda de Choque ($80)', description: 'Aplicación de Onda de Choque', priceUsd: 80 },
-  {
-    label: 'Tecarterapia ($50)',
-    description: 'Tecarterapia Radiofrecuencia Selectiva',
-    priceUsd: 50,
-  },
-  { label: 'Láser Alta Potencia ($40)', description: 'Láser de Alta Potencia', priceUsd: 40 },
-  { label: 'Punción Seca ($35)', description: 'Punción Seca', priceUsd: 35 },
-];
-
 const EXTRA_PRICE_BY_OPTION_ID: Record<string, number> = {
   'ondas-choque': 80,
   tecarterapia: 50,
   'laser-alta': 40,
-  'puncion-seca': 35,
 };
+
+function normalizeSearch(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ');
+}
 
 @Component({
   selector: 'app-cashier-payment-form',
   imports: [
     DecimalPipe,
+    RouterLink,
     NgIcon,
     BrnSelectImports,
     HlmSelectImports,
+    HlmPopoverImports,
     HlmCardImports,
     HlmButtonImports,
     HlmBadgeImports,
@@ -124,6 +131,9 @@ const EXTRA_PRICE_BY_OPTION_ID: Record<string, number> = {
       lucideAlertCircle,
       lucideSplit,
       lucideSparkles,
+      lucideSearch,
+      lucideChevronsUpDown,
+      lucideCheck,
     }),
   ],
   templateUrl: './cashier-payment-form.component.html',
@@ -131,8 +141,11 @@ const EXTRA_PRICE_BY_OPTION_ID: Record<string, number> = {
 })
 export class CashierPaymentFormComponent {
   private readonly servicePriceService = inject(ServicePriceService);
+  private readonly patientSearchInput =
+    viewChild<ElementRef<HTMLInputElement>>('patientSearchInput');
 
   readonly patients = input.required<Patient[]>();
+  readonly initialPatientId = input<string | null>(null);
   readonly therapists = input.required<Therapist[]>();
   readonly appointments = input.required<Appointment[]>();
   readonly evolutions = input.required<SessionEvolution[]>();
@@ -145,20 +158,62 @@ export class CashierPaymentFormComponent {
   readonly todayIso = input.required<string>();
   readonly onSubmitPayment = input.required<(payload: CashierSubmitPayload) => Promise<boolean>>();
 
-  readonly paymentRecorded = output<string>();
-
-  readonly extraPresets = computed(() =>
-    this.servicePriceService.activeExtraServices().map((svc) => ({
-      label: `${svc.name} ($${svc.priceUsd})`,
-      description: svc.description || svc.name,
-      priceUsd: svc.priceUsd,
-    })),
+  readonly extraPresets = computed<ExtraPreset[]>(() =>
+    this.servicePriceService
+      .activeExtraServices()
+      .filter((svc) => svc.serviceKey !== 'puncion-seca')
+      .map((svc) => ({
+        label: `${svc.name} ($${svc.priceUsd.toFixed(2)})`,
+        description: svc.description || svc.name,
+        priceUsd: svc.priceUsd,
+      })),
   );
   readonly quickSessionCounts = [0, 1, 3, 5, 10];
 
-  readonly selectedPatientId = linkedSignal<string>(() => this.patients()[0]?.id ?? '');
+  readonly patientPopoverState = signal<'open' | 'closed'>('closed');
+  readonly patientSearchQuery = signal('');
+  readonly activePatientOptionIndex = signal(0);
+  readonly submitted = signal(false);
+
+  // Nunca autoseleccionar patients()[0]: solo preseleccionar si llega initialPatientId válido
+  readonly selectedPatientId = linkedSignal<string>(() => {
+    const requested = this.initialPatientId();
+    if (requested && this.patients().some((p) => p.id === requested)) {
+      return requested;
+    }
+    return '';
+  });
+
+  readonly selectedPatient = computed(
+    () => this.patients().find((p) => p.id === this.selectedPatientId()) ?? null,
+  );
+
+  readonly filteredPatients = computed<Patient[]>(() => {
+    const q = normalizeSearch(this.patientSearchQuery());
+    const all = this.patients();
+    if (!q) return all.slice(0, 15);
+    const digits = q.replace(/\D/g, '');
+    return all
+      .filter((p) => {
+        const nameMatch = normalizeSearch(p.fullName).includes(q);
+        const cedMatch = normalizeSearch(p.cedula).includes(q);
+        const digitMatch =
+          digits.length >= 2 &&
+          ((p.documentNumber ?? '').includes(digits) ||
+            (p.representativeDocumentNumber ?? '').includes(digits));
+        return nameMatch || cedMatch || digitMatch;
+      })
+      .slice(0, 15);
+  });
+
+  readonly activePatientOptionId = computed<string | null>(() => {
+    const chosen = this.filteredPatients()[this.activePatientOptionIndex()];
+    return chosen ? `cashier-pat-opt-${chosen.id}` : null;
+  });
+
   readonly selectedTherapistId = linkedSignal<string>(() => {
     const pid = this.selectedPatientId();
+    if (!pid) return this.therapists()[0]?.id ?? '';
     const today = this.todayIso();
     const appts = this.appointments().filter((a) => a.patientId === pid);
     const todayAppt = appts.find((a) => a.date === today);
@@ -174,24 +229,23 @@ export class CashierPaymentFormComponent {
   );
   readonly extraItems = signal<ExtraChargeDraft[]>([]);
 
+  // Estricto por paciente: jamás devolver presupuestos de otros pacientes
   readonly patientBudgets = computed(() => {
     const pid = this.selectedPatientId();
     const patient = this.patients().find((p) => p.id === pid);
-    const all = this.budgets();
-    if (!patient) return all;
+    if (!patient) return [];
     const normCed = patient.cedula.replace(/\./g, '').toUpperCase();
-    const matching = all.filter(
+    return this.budgets().filter(
       (b) =>
         b.patientId === pid ||
         b.patientDocument.replace(/\s+/g, '').replace(/\./g, '').toUpperCase() === normCed,
     );
-    return matching.length > 0 ? matching : all;
   });
 
   readonly selectedBudgetId = linkedSignal<string>(() => this.patientBudgets()[0]?.id ?? '');
 
   readonly selectedBudget = computed(
-    () => this.budgets().find((b) => b.id === this.selectedBudgetId()) ?? null,
+    () => this.patientBudgets().find((b) => b.id === this.selectedBudgetId()) ?? null,
   );
 
   readonly selectedBudgetPaidUsd = computed(() => {
@@ -206,14 +260,18 @@ export class CashierPaymentFormComponent {
     return Math.max(0, Number((b.totalUsd - this.selectedBudgetPaidUsd()).toFixed(2)));
   });
 
+  readonly isSelectedBudgetFullyPaid = computed(
+    () => Boolean(this.selectedBudget()) && this.selectedBudgetRemainingUsd() <= 0,
+  );
+
   readonly budgetPayAmountUsd = linkedSignal<number>(() => {
     const rem = this.selectedBudgetRemainingUsd();
-    if (rem > 0) return rem;
-    return this.selectedBudget()?.totalUsd ?? 0;
+    return rem > 0 ? rem : 0;
   });
 
   readonly totalChargeUsd = computed(() => {
     if (this.chargeMode() === 'budget') {
+      if (!this.selectedBudget() || this.selectedBudgetRemainingUsd() <= 0) return 0;
       return Math.max(0, Number(this.budgetPayAmountUsd().toFixed(2)));
     }
     const sessionsTotal =
@@ -275,14 +333,19 @@ export class CashierPaymentFormComponent {
     this.selectedPatientBalance().extras.filter((ex) => ex.balance !== 0),
   );
 
-  readonly pendingCompletedToday = computed(() => {
+  private readonly unpaidEvolutionsToday = computed(() => {
     const today = this.todayIso();
-    const todayPayments = this.payments().filter((p) => p.date === today);
+    // Excluir pagos anulados para que al anular un cobro de hoy la sesión vuelva a la cola
+    const todayActivePayments = this.payments().filter(
+      (p) => p.date === today && p.status !== 'voided',
+    );
     const paidAptIds = new Set(
-      todayPayments.map((p) => p.appointmentId).filter((id): id is string => Boolean(id)),
+      todayActivePayments
+        .map((p) => p.appointmentId)
+        .filter((id): id is string => Boolean(id)),
     );
     const paidPatientIdsWithoutApt = new Set(
-      todayPayments.filter((p) => !p.appointmentId).map((p) => p.patientId),
+      todayActivePayments.filter((p) => !p.appointmentId).map((p) => p.patientId),
     );
 
     return this.evolutions()
@@ -292,14 +355,35 @@ export class CashierPaymentFormComponent {
         if (!ev.appointmentId && paidPatientIdsWithoutApt.has(ev.patientId)) return false;
         return true;
       })
-      .map((ev) => ({
-        evolution: ev,
-        patientName:
-          this.patients().find((p) => p.id === ev.patientId)?.fullName ?? 'Paciente',
-        therapistName:
-          this.therapists().find((t) => t.id === ev.therapistId)?.fullName ?? 'Fisioterapeuta',
-      }));
+      .map((ev) => {
+        const balance = this.patientBalances().get(ev.patientId);
+        const sessionCovered = (balance?.sessionsBalance ?? -1) >= 0;
+        const appliedExtras = (ev.appliedTherapies ?? []).filter((t) => t.hasAdditionalCharge);
+        const hasUncoveredExtra = appliedExtras.some((t) => {
+          const { key } = normalizeExtraTreatment(t.name);
+          const exBal = balance?.extras.find((e) => e.key === key);
+          return !(exBal && exBal.balance >= 0);
+        });
+        const fullyCoveredByBalance = sessionCovered && !hasUncoveredExtra;
+
+        return {
+          evolution: ev,
+          patientName:
+            this.patients().find((p) => p.id === ev.patientId)?.fullName ?? 'Paciente',
+          therapistName:
+            this.therapists().find((t) => t.id === ev.therapistId)?.fullName ?? 'Fisioterapeuta',
+          fullyCoveredByBalance,
+        };
+      });
   });
+
+  readonly pendingCompletedToday = computed(() =>
+    this.unpaidEvolutionsToday().filter((item) => !item.fullyCoveredByBalance),
+  );
+
+  readonly coveredCompletedToday = computed(() =>
+    this.unpaidEvolutionsToday().filter((item) => item.fullyCoveredByBalance),
+  );
 
   constructor() {
     effect(() => {
@@ -312,6 +396,11 @@ export class CashierPaymentFormComponent {
 
     effect(() => {
       const pid = this.selectedPatientId();
+      if (!pid) {
+        this.linkedAppointmentId.set(null);
+        this.autoFilledSessionInfo.set(null);
+        return;
+      }
       const pending = this.pendingCompletedToday().find(
         (item) => item.evolution.patientId === pid,
       );
@@ -324,21 +413,18 @@ export class CashierPaymentFormComponent {
     });
   }
 
-  readonly patientItemToString = (id: string): string => {
-    const p = this.patients().find((pt) => pt.id === id);
-    return p ? `${p.fullName} (${p.cedula})` : 'Seleccionar paciente';
-  };
-
   readonly therapistItemToString = (id: string): string => {
     return this.therapists().find((t) => t.id === id)?.fullName ?? 'Seleccionar fisioterapeuta';
   };
 
   readonly budgetItemToString = (id: string): string => {
-    const b = this.budgets().find((item) => item.id === id);
+    const b = this.patientBudgets().find((item) => item.id === id);
     if (!b) return 'Seleccionar presupuesto';
     const paid = this.paidByBudgetId().get(b.id) ?? 0;
     const rem = Math.max(0, b.totalUsd - paid);
-    return `${b.budgetCode} · ${b.patientName} ($${rem.toFixed(2)} pend.)`;
+    return rem <= 0
+      ? `${b.budgetCode} · Saldado`
+      : `${b.budgetCode} · $${rem.toFixed(2)} pend.`;
   };
 
   readonly methodItemToString = (id: string): string => {
@@ -352,12 +438,73 @@ export class CashierPaymentFormComponent {
     );
   }
 
+  onPatientPopoverChange(state: 'open' | 'closed'): void {
+    this.patientPopoverState.set(state);
+    if (state === 'open') {
+      this.activePatientOptionIndex.set(0);
+      queueMicrotask(() => {
+        this.patientSearchInput()?.nativeElement.focus();
+      });
+    }
+  }
+
+  onPatientSearchInput(event: Event): void {
+    const val = (event.target as HTMLInputElement | null)?.value ?? '';
+    this.patientSearchQuery.set(val);
+    this.activePatientOptionIndex.set(0);
+  }
+
+  onPatientSearchKeydown(event: KeyboardEvent): void {
+    const options = this.filteredPatients();
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      if (options.length > 0) {
+        this.activePatientOptionIndex.update((i) => (i + 1) % options.length);
+        this.scrollActivePatientOption();
+      }
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (options.length > 0) {
+        this.activePatientOptionIndex.update((i) => (i - 1 + options.length) % options.length);
+        this.scrollActivePatientOption();
+      }
+    } else if (event.key === 'Enter') {
+      if (options.length > 0) {
+        event.preventDefault();
+        const chosen = options[this.activePatientOptionIndex()] ?? options[0];
+        if (chosen) {
+          this.selectPatient(chosen);
+        }
+      }
+    }
+  }
+
+  private scrollActivePatientOption(): void {
+    queueMicrotask(() => {
+      const id = this.activePatientOptionId();
+      if (!id || typeof document === 'undefined') return;
+      document.getElementById(id)?.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  isHighlightedPatient(patientId: string): boolean {
+    return this.filteredPatients()[this.activePatientOptionIndex()]?.id === patientId;
+  }
+
+  selectPatient(patient: Patient): void {
+    this.selectedPatientId.set(patient.id);
+    this.patientPopoverState.set('closed');
+    this.patientSearchQuery.set('');
+    this.formError.set(null);
+  }
+
   selectPendingSession(evolution: SessionEvolution): void {
     this.selectedPatientId.set(evolution.patientId);
     const therapistName =
       this.therapists().find((t) => t.id === evolution.therapistId)?.fullName ??
       'Fisioterapeuta';
     this.applyEvolutionToCharge(evolution, therapistName);
+    this.formError.set(null);
   }
 
   private applyEvolutionToCharge(
@@ -412,10 +559,6 @@ export class CashierPaymentFormComponent {
     });
   }
 
-  onPatientChange(val: string | null | undefined): void {
-    if (val) this.selectedPatientId.set(val);
-  }
-
   onTherapistChange(val: string | null | undefined): void {
     if (val) this.selectedTherapistId.set(val);
   }
@@ -439,7 +582,7 @@ export class CashierPaymentFormComponent {
     this.budgetPayAmountUsd.set(Number.isFinite(val) ? Math.max(0, val) : 0);
   }
 
-  addExtraPreset(preset: (typeof EXTRA_TREATMENT_PRESETS)[number]): void {
+  addExtraPreset(preset: ExtraPreset): void {
     this.extraItems.update((list) => [
       ...list,
       {
@@ -506,6 +649,18 @@ export class CashierPaymentFormComponent {
     ]);
   }
 
+  applyRemainingToSplit(id: string): void {
+    const diff = this.splitDifferenceUsd();
+    if (Math.abs(diff) < 0.01) return;
+    this.splits.update((list) =>
+      list.map((sp) => {
+        if (sp.id !== id) return sp;
+        const nextAmt = Math.max(0, Number(((sp.amountUsd || 0) + diff).toFixed(2)));
+        return { ...sp, amountUsd: nextAmt };
+      }),
+    );
+  }
+
   removeSplit(id: string): void {
     if (this.splits().length <= 1) return;
     this.splits.update((list) => list.filter((sp) => sp.id !== id));
@@ -533,61 +688,99 @@ export class CashierPaymentFormComponent {
     );
   }
 
+  isSplitMissingReference(sp: PaymentSplitDraft): boolean {
+    if (!this.submitted()) return false;
+    const cfg = this.getMethodConfig(sp.methodId);
+    return cfg.requiresReference && !sp.reference.trim();
+  }
+
   async submit(): Promise<void> {
     if (this.isSubmitting()) return;
-    this.isSubmitting.set(true);
+    this.submitted.set(true);
     this.formError.set(null);
 
-    try {
-      const patientId = this.selectedPatientId();
-      const therapistId = this.selectedTherapistId();
-      const totalUsd = this.totalChargeUsd();
-      const rate = this.bcvRate();
+    const patientId = this.selectedPatientId();
+    const therapistId = this.selectedTherapistId();
+    const totalUsd = this.totalChargeUsd();
+    const totalBs = this.totalChargeBs();
+    const rate = this.bcvRate();
 
-      if (!patientId) {
-        this.formError.set('Selecciona un paciente.');
+    if (!patientId) {
+      this.formError.set('Selecciona un paciente para registrar el cobro.');
+      return;
+    }
+    if (!therapistId) {
+      this.formError.set('Selecciona el fisioterapeuta que atiende.');
+      return;
+    }
+
+    if (this.chargeMode() === 'budget') {
+      const budget = this.selectedBudget();
+      const remaining = this.selectedBudgetRemainingUsd();
+      if (!budget) {
+        this.formError.set('Este paciente no tiene un presupuesto seleccionado.');
         return;
       }
-      if (!therapistId) {
-        this.formError.set('Selecciona el fisioterapeuta que atiende.');
+      if (remaining <= 0) {
+        this.formError.set('Este presupuesto ya está completamente saldado.');
         return;
       }
-      if (totalUsd <= 0) {
-        this.formError.set('El monto total a cobrar debe ser mayor a $0.00.');
-        return;
-      }
-      if (!this.isSplitBalanced()) {
+      if (totalUsd > remaining + 0.01) {
         this.formError.set(
-          'La suma de los métodos de pago debe coincidir exactamente con el total a cobrar.',
+          `El monto a pagar ($${totalUsd.toFixed(2)}) excede el saldo pendiente del presupuesto ($${remaining.toFixed(2)}).`,
         );
         return;
       }
+    }
 
-      const builtSplits: PaymentSplitItem[] = [];
-      for (const sp of this.splits()) {
-        if (sp.amountUsd <= 0) {
-          this.formError.set('Cada método de pago debe tener un monto mayor a $0.00.');
-          return;
-        }
-        const cfg = this.getMethodConfig(sp.methodId);
-        if (cfg.requiresReference && !sp.reference.trim()) {
-          this.formError.set(
-            `El método ${cfg.name} requiere número de referencia.`,
-          );
-          return;
-        }
-        const usd = Number(sp.amountUsd.toFixed(2));
-        builtSplits.push({
-          id: sp.id,
-          methodId: cfg.id,
-          methodName: cfg.name as PaymentMethodName,
-          currency: cfg.currency,
-          amountUsd: usd,
-          amountBs: Number((usd * rate).toFixed(2)),
-          reference: cfg.requiresReference ? sp.reference.trim() : undefined,
-        });
+    if (totalUsd <= 0) {
+      this.formError.set('El monto total a cobrar debe ser mayor a $0.00.');
+      return;
+    }
+    if (!this.isSplitBalanced()) {
+      this.formError.set(
+        'La suma de los métodos de pago debe coincidir exactamente con el total a cobrar.',
+      );
+      return;
+    }
+
+    const builtSplits: PaymentSplitItem[] = [];
+    for (const sp of this.splits()) {
+      if (sp.amountUsd <= 0) {
+        this.formError.set('Cada método de pago debe tener un monto mayor a $0.00.');
+        return;
       }
+      const cfg = this.getMethodConfig(sp.methodId);
+      if (cfg.requiresReference && !sp.reference.trim()) {
+        this.formError.set(`El método ${cfg.name} requiere número de referencia.`);
+        return;
+      }
+      const usd = Number(sp.amountUsd.toFixed(2));
+      builtSplits.push({
+        id: sp.id,
+        methodId: cfg.id,
+        methodName: cfg.name as PaymentMethodName,
+        currency: cfg.currency,
+        amountUsd: usd,
+        amountBs: Number((usd * rate).toFixed(2)),
+        reference: cfg.requiresReference ? sp.reference.trim() : undefined,
+      });
+    }
 
+    // Reconciliar deriva de ±0.01 Bs en pagos mixtos para que suma(splits.amountBs) === totalBs
+    if (builtSplits.length > 1) {
+      const sumBs = Number(
+        builtSplits.reduce((acc, s) => acc + s.amountBs, 0).toFixed(2),
+      );
+      const bsDiff = Number((totalBs - sumBs).toFixed(2));
+      if (Math.abs(bsDiff) > 0 && Math.abs(bsDiff) <= 0.05) {
+        const last = builtSplits[builtSplits.length - 1];
+        last.amountBs = Number((last.amountBs + bsDiff).toFixed(2));
+      }
+    }
+
+    this.isSubmitting.set(true);
+    try {
       const currencies = new Set(builtSplits.map((s) => s.currency));
       const summaryCurrency: CurrencyCode =
         currencies.size > 1 ? 'Mixto' : (builtSplits[0]?.currency ?? 'USD');
@@ -617,14 +810,13 @@ export class CashierPaymentFormComponent {
         methodName: summaryMethodName,
         currency: summaryCurrency,
         amountUsd: totalUsd,
-        amountBs: this.totalChargeBs(),
+        amountBs: totalBs,
         exchangeRate: rate,
         reference: summaryRef || undefined,
       });
 
       if (ok) {
         this.resetAfterSubmit();
-        this.paymentRecorded.emit(concept);
       }
     } finally {
       this.isSubmitting.set(false);
@@ -728,6 +920,7 @@ export class CashierPaymentFormComponent {
   }
 
   private resetAfterSubmit(): void {
+    this.submitted.set(false);
     this.extraItems.set([]);
     this.sessionsCount.set(1);
     this.splits.set([

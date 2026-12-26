@@ -1,10 +1,10 @@
 <hlm-dialog-header>
   <div class="flex flex-wrap items-center gap-2 pr-6">
-    <h3 hlmDialogTitle class="text-foreground text-lg font-bold">
+    <h2 hlmDialogTitle class="text-foreground text-lg font-bold">
       {{ ctx.option.name }}
-    </h3>
+    </h2>
     @if (ctx.option.hasAdditionalCharge) {
-      <span hlmBadge variant="outline" class="border-amber-300 bg-amber-50 text-[11px] text-amber-800">
+      <span hlmBadge variant="outline" class="border-amber-300 bg-amber-50 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200">
         +Plus Tecnología
       </span>
     }
@@ -14,69 +14,133 @@
   </p>
 </hlm-dialog-header>
 
-<form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pt-2">
-  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-    <div hlmField>
-      <label hlmFieldLabel for="therapy-zone">Zona aplicada</label>
-      <input
-        hlmInput
-        id="therapy-zone"
-        type="text"
-        formControlName="zone"
-        placeholder="Ej. Lumbar, Hombro der."
-        class="min-h-11 sm:min-h-9"
-      />
-    </div>
-
-    <div hlmField>
-      <label hlmFieldLabel for="therapy-params">Parámetros</label>
-      <input
-        hlmInput
-        id="therapy-params"
-        type="text"
-        formControlName="parameters"
-        placeholder="Ej. 15 min · 100 Hz"
-        class="min-h-11 sm:min-h-9"
-      />
-    </div>
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate class="flex flex-col gap-4 pt-2">
+  <!-- Zona aplicada -->
+  <div hlmField>
+    <label hlmFieldLabel for="therapy-zone">Zona aplicada</label>
+    <input
+      hlmInput
+      id="therapy-zone"
+      type="text"
+      formControlName="zone"
+      placeholder="Ej. Lumbar, Hombro der."
+      [attr.aria-invalid]="(form.controls.zone.touched || submitted()) && form.controls.zone.invalid"
+      [attr.aria-describedby]="(form.controls.zone.touched || submitted()) && form.controls.zone.invalid ? 'therapy-zone-error' : null"
+      class="min-h-11 xl:min-h-9"
+    />
+    @if ((form.controls.zone.touched || submitted()) && form.controls.zone.invalid) {
+      <hlm-field-error id="therapy-zone-error">Máximo 100 caracteres.</hlm-field-error>
+    }
   </div>
 
-  <!-- Configuración de temporizador PWA -->
+  <!-- Parámetros clínicos estructurados (chips + numéricos con unidad fija) -->
+  @if (paramFields.length > 0) {
+    <div class="flex flex-col gap-3 rounded-xl border border-border bg-muted/20 p-3.5">
+      <span class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        Parámetros del equipo
+      </span>
+
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        @for (field of paramFields; track field.key) {
+          @if (field.type === 'chips') {
+            <div class="flex flex-col gap-1.5 sm:col-span-2">
+              <span [id]="'param-label-' + field.key" class="text-xs font-medium text-foreground">
+                {{ field.label }}
+              </span>
+              <div
+                role="group"
+                [attr.aria-labelledby]="'param-label-' + field.key"
+                class="flex flex-wrap gap-1.5"
+              >
+                @for (opt of field.options; track opt) {
+                  @let selected = paramValues()[field.key] === opt;
+                  <button
+                    type="button"
+                    (click)="setParamValue(field.key, opt)"
+                    [attr.aria-pressed]="selected"
+                    [class]="
+                      selected
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border bg-card text-foreground hover:border-primary/40 hover:bg-primary/5'
+                    "
+                    class="focus-visible:ring-ring min-h-11 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none lg:min-h-9"
+                  >
+                    {{ opt }}
+                  </button>
+                }
+              </div>
+            </div>
+          } @else {
+            <div hlmField>
+              <label hlmFieldLabel [for]="'param-input-' + field.key" class="text-xs">
+                {{ field.label }}
+              </label>
+              <div class="flex items-center gap-2">
+                <input
+                  hlmInput
+                  [id]="'param-input-' + field.key"
+                  type="number"
+                  [attr.inputmode]="field.inputMode"
+                  [attr.step]="field.step ?? '1'"
+                  [attr.min]="field.min"
+                  [attr.max]="field.max"
+                  [value]="paramValues()[field.key]"
+                  (input)="onNumberParamInput(field.key, $event)"
+                  [placeholder]="field.placeholder"
+                  class="min-h-11 flex-1 font-semibold tabular-nums lg:min-h-9"
+                />
+                <span class="shrink-0 rounded-md border border-border bg-background px-2.5 py-2 text-xs font-semibold text-muted-foreground">
+                  {{ field.unit }}
+                </span>
+              </div>
+            </div>
+          }
+        }
+      </div>
+    </div>
+  }
+
+  <!-- Configuración de temporizador -->
   <div class="border-border bg-muted/30 flex flex-col gap-3 rounded-xl border p-3.5">
-    <label class="flex min-h-11 cursor-pointer items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5">
+    <div class="flex min-h-11 items-center justify-between gap-3">
+      <label
+        for="therapy-timer-switch"
+        class="flex min-h-11 flex-1 cursor-pointer items-center gap-2.5"
+      >
         <span class="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center rounded-lg">
           <ng-icon name="lucideBell" size="16" aria-hidden="true" />
         </span>
-        <div class="flex flex-col gap-0.5">
-          <span class="text-foreground text-xs font-semibold">
-            Activar temporizador con notificación PWA
+        <span class="flex flex-col gap-0.5">
+          <span id="therapy-timer-switch-label" class="text-foreground text-xs font-semibold">
+            Activar temporizador con aviso en pantalla y sonido
           </span>
-          <span class="text-muted-foreground text-[11px]">
-            Te avisará con notificación y sonido al cumplirse el tiempo.
+          <span class="text-muted-foreground text-xs">
+            Te avisará al cumplirse el tiempo del equipo.
           </span>
-        </div>
-      </div>
+        </span>
+      </label>
       <hlm-switch
-        [checked]="form.controls.enableTimer.value"
+        id="therapy-timer-switch"
+        [checked]="enableTimerValue()"
         (checkedChange)="form.controls.enableTimer.setValue($event)"
-        aria-label="Activar temporizador con notificación"
+        aria-labelledby="therapy-timer-switch-label"
       />
-    </label>
+    </div>
 
-    @if (form.controls.enableTimer.value) {
+    @if (enableTimerValue()) {
       <div class="flex flex-col gap-2.5 border-t border-border pt-3">
         <div class="flex flex-wrap gap-1.5" role="group" aria-label="Duraciones rápidas en minutos">
           @for (mins of quickMinutes; track mins) {
             <button
               type="button"
               (click)="selectQuickMinutes(mins)"
+              [attr.aria-pressed]="durationMinutesValue() === mins"
               [class]="
-                form.controls.durationMinutes.value === mins
+                durationMinutesValue() === mins
                   ? 'border-primary bg-primary text-primary-foreground'
                   : 'border-border bg-card text-foreground hover:border-primary/40 hover:bg-primary/5'
               "
-              class="min-h-10 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors sm:min-h-8"
+              class="focus-visible:ring-ring min-h-11 rounded-lg border px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors focus-visible:ring-2 focus-visible:outline-none xl:min-h-9"
             >
               {{ mins }} min
             </button>
@@ -93,24 +157,55 @@
               hlmInput
               id="therapy-duration"
               type="number"
+              inputmode="numeric"
               min="1"
               max="180"
               formControlName="durationMinutes"
-              class="min-h-11 w-32 font-semibold sm:min-h-9"
+              [attr.aria-invalid]="(form.controls.durationMinutes.touched || submitted()) && form.controls.durationMinutes.invalid"
+              [attr.aria-describedby]="(form.controls.durationMinutes.touched || submitted()) && form.controls.durationMinutes.invalid ? 'therapy-duration-error' : null"
+              class="min-h-11 w-32 font-semibold tabular-nums lg:min-h-9"
             />
             <span class="text-muted-foreground text-xs">minutos</span>
           </div>
           @if ((form.controls.durationMinutes.touched || submitted()) && form.controls.durationMinutes.invalid) {
-            <hlm-field-error>Ingresa una duración entre 1 y 180 minutos.</hlm-field-error>
+            <hlm-field-error id="therapy-duration-error">Ingresa una duración entre 1 y 180 minutos.</hlm-field-error>
           }
         </div>
 
         @if (notificationPermission === 'denied') {
-          <p class="text-amber-700 dark:text-amber-300 text-[11px] font-medium">
+          <p class="text-xs font-medium text-amber-800 dark:text-amber-300">
             Las notificaciones del navegador están bloqueadas; aun así verás la alerta visual y escucharás el aviso en pantalla.
           </p>
         }
       </div>
+    }
+  </div>
+
+  <!-- Observación opcional + Vista previa estandarizada -->
+  <div class="flex flex-col gap-2">
+    <div hlmField>
+      <label hlmFieldLabel for="therapy-extra-note" class="text-xs">
+        Observación adicional (opcional)
+      </label>
+      <input
+        hlmInput
+        id="therapy-extra-note"
+        type="text"
+        formControlName="extraNote"
+        placeholder="Ej. Buena tolerancia, cabezal pequeño..."
+        [attr.aria-invalid]="(form.controls.extraNote.touched || submitted()) && form.controls.extraNote.invalid"
+        [attr.aria-describedby]="(form.controls.extraNote.touched || submitted()) && form.controls.extraNote.invalid ? 'therapy-extra-note-error' : null"
+        class="min-h-11 text-xs xl:min-h-9"
+      />
+      @if ((form.controls.extraNote.touched || submitted()) && form.controls.extraNote.invalid) {
+        <hlm-field-error id="therapy-extra-note-error">Máximo 80 caracteres.</hlm-field-error>
+      }
+    </div>
+
+    @if (formattedPreview(); as preview) {
+      <p class="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+        Se guardará: <strong class="text-foreground">{{ preview }}</strong>
+      </p>
     }
   </div>
 
@@ -119,7 +214,8 @@
       hlmBtn
       type="button"
       variant="outline"
-      class="min-h-11 sm:min-h-9"
+      class="min-h-11 xl:min-h-9"
+      [disabled]="submitting()"
       (click)="cancel()"
     >
       Cancelar
@@ -127,13 +223,22 @@
     <button
       hlmBtn
       type="submit"
-      class="min-h-11 gap-1.5 sm:min-h-9"
+      class="min-h-11 gap-1.5 xl:min-h-9"
+      [disabled]="submitting()"
     >
-      <ng-icon name="lucidePlus" size="15" aria-hidden="true" />
-      @if (form.controls.enableTimer.value) {
-        <span>Agregar e iniciar ({{ form.controls.durationMinutes.value }} min)</span>
+      @if (submitting()) {
+        <hlm-spinner class="size-4" aria-label="Guardando tratamiento" />
+        <span>Guardando...</span>
+      } @else if (ctx.isEditing) {
+        <ng-icon name="lucideCheck" size="15" aria-hidden="true" />
+        <span>Guardar ajustes</span>
       } @else {
-        <span>Agregar tratamiento</span>
+        <ng-icon name="lucidePlus" size="15" aria-hidden="true" />
+        @if (enableTimerValue()) {
+          <span>Agregar e iniciar ({{ durationMinutesValue() }} min)</span>
+        } @else {
+          <span>Agregar tratamiento</span>
+        }
       }
     </button>
   </hlm-dialog-footer>

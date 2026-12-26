@@ -7,17 +7,28 @@
         type="button"
         variant="outline"
         size="sm"
-        class="border-primary/40 bg-primary/5 text-primary hover:bg-primary/10 min-h-10 shrink-0 gap-1.5 text-xs sm:min-h-9"
+        class="border-primary/40 bg-primary/5 text-primary hover:bg-primary/10 min-h-11 shrink-0 gap-1.5 text-xs lg:min-h-9"
         (click)="createHistory.emit()"
       >
         <ng-icon name="lucidePlus" size="14" aria-hidden="true" />
-        <span>Nueva historia</span>
+        <span>Nueva evaluación</span>
       </button>
     }
   </div>
 
   <!-- Documentos y Récipes Adjuntos -->
-  <section hlmCard class="py-3.5 shadow-none">
+  <section
+    hlmCard
+    class="relative py-3.5 shadow-none transition-colors"
+    [class.border-primary]="isDraggingFile()"
+    [class.bg-primary/5]="isDraggingFile()"
+    [class.ring-2]="isDraggingFile()"
+    [class.ring-primary/20]="isDraggingFile()"
+    (dragenter)="onDragEnter($event)"
+    (dragover)="onDragOver($event)"
+    (dragleave)="onDragLeave($event)"
+    (drop)="onFileDrop($event)"
+  >
     <div hlmCardContent class="flex flex-col gap-3 px-3.5 sm:px-5">
       <div class="flex flex-wrap items-center justify-between gap-2.5">
         <div class="flex min-w-0 items-center gap-2">
@@ -30,15 +41,15 @@
             <h4 class="text-foreground text-xs font-bold uppercase tracking-wide">
               Documentos y Récipes
             </h4>
-            <p class="text-muted-foreground text-[11px]">
-              El archivo se descarga solo al pulsar Ver (máx. 1.5 MB).
+            <p class="text-muted-foreground text-xs">
+              Récipes, órdenes médicas y estudios del paciente (máx. 1.5 MB).
             </p>
           </div>
         </div>
 
         @if (canManageDocuments()) {
           <label
-            class="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors sm:min-h-9"
+            class="border-primary/40 bg-primary/5 text-primary hover:bg-primary/10 focus-within:ring-ring inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-xs font-semibold transition-colors focus-within:ring-2 focus-within:ring-offset-2 lg:min-h-9"
           >
             <ng-icon name="lucideUpload" size="14" aria-hidden="true" />
             <span>Subir archivo / foto</span>
@@ -53,19 +64,50 @@
       </div>
 
       @if (documentsService.errorMessage(); as docErr) {
-        <p role="alert" class="text-destructive text-xs font-medium">{{ docErr }}</p>
+        <div
+          role="alert"
+          class="border-destructive/30 bg-destructive/10 text-destructive flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-medium"
+        >
+          <span>{{ docErr }}</span>
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            size="sm"
+            class="min-h-11 gap-1.5 text-xs lg:min-h-8"
+            (click)="retryLoadDocuments()"
+          >
+            <ng-icon name="lucideRefreshCw" size="13" aria-hidden="true" />
+            <span>Reintentar</span>
+          </button>
+        </div>
       }
 
-      @if (loadingDocuments() && patientDocuments().length === 0) {
-        <div class="text-muted-foreground flex items-center gap-2 py-2 text-xs">
+      @if (isDraggingFile()) {
+        <div
+          class="border-primary bg-primary/10 text-primary pointer-events-none flex items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center text-xs font-semibold"
+        >
+          <ng-icon name="lucideUpload" size="18" aria-hidden="true" />
+          <span>Suelta el archivo o imagen aquí para adjuntarlo</span>
+        </div>
+      } @else if (loadingDocuments() && patientDocuments().length === 0) {
+        <div
+          role="status"
+          aria-live="polite"
+          class="text-muted-foreground flex items-center gap-2 py-2 text-xs"
+        >
           <hlm-spinner />
           <span>Cargando lista de adjuntos...</span>
         </div>
       } @else if (patientDocuments().length === 0) {
         <p
-          class="border-border bg-muted/20 text-muted-foreground rounded-lg border border-dashed px-3 py-3 text-center text-xs"
+          class="border-border bg-muted/20 text-muted-foreground rounded-lg border border-dashed px-3 py-4 text-center text-xs"
         >
-          Sin récipes o documentos adjuntos.
+          @if (canManageDocuments()) {
+            Sin récipes o documentos adjuntos. Arrastra un archivo aquí o usa «Subir archivo / foto».
+          } @else {
+            Sin récipes o documentos adjuntos.
+          }
         </p>
       } @else {
         <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -109,7 +151,7 @@
                   type="button"
                   variant="outline"
                   size="sm"
-                  class="min-h-9 flex-1 gap-1.5 text-xs sm:flex-none"
+                  class="min-h-11 flex-1 gap-1.5 text-xs sm:flex-none lg:min-h-9"
                   (click)="openViewer(doc)"
                 >
                   <ng-icon name="lucideEye" size="13" aria-hidden="true" />
@@ -118,28 +160,34 @@
 
                 @if (canManageDocuments()) {
                   @if (confirmDeleteDocId() === doc.id) {
-                    <div class="flex items-center gap-1">
+                    <div
+                      class="flex flex-wrap items-center gap-1.5"
+                      (keydown.escape)="cancelDeleteDocument()"
+                    >
                       <button
                         hlmBtn
                         type="button"
                         variant="destructive"
                         size="sm"
-                        class="min-h-9 text-xs"
+                        class="min-h-11 text-xs lg:min-h-9"
                         [disabled]="documentsService.deletingId() === doc.id"
                         (click)="confirmDeleteDocument(doc)"
                       >
                         @if (documentsService.deletingId() === doc.id) {
-                          <hlm-spinner />
+                          <hlm-spinner aria-hidden="true" />
+                          <span class="sr-only">Eliminando {{ doc.title }}...</span>
                         } @else {
                           Confirmar
                         }
                       </button>
                       <button
+                        #cancelDeleteBtn
                         hlmBtn
                         type="button"
                         variant="ghost"
                         size="sm"
-                        class="min-h-9 text-xs"
+                        class="min-h-11 text-xs lg:min-h-9"
+                        [disabled]="documentsService.deletingId() === doc.id"
                         (click)="cancelDeleteDocument()"
                       >
                         Cancelar
@@ -151,7 +199,7 @@
                       type="button"
                       variant="ghost"
                       size="sm"
-                      class="text-muted-foreground hover:text-destructive min-h-9 px-2 text-xs"
+                      class="text-muted-foreground hover:text-destructive min-h-11 min-w-11 px-2 text-xs lg:min-h-9 lg:min-w-9"
                       (click)="requestDeleteDocument(doc.id)"
                       [attr.aria-label]="'Eliminar ' + doc.title"
                     >
@@ -160,6 +208,12 @@
                   }
                 }
               </div>
+
+              @if (deleteErrorByDocId()[doc.id]; as cardErr) {
+                <p role="alert" class="text-destructive text-xs font-medium">
+                  {{ cardErr }}
+                </p>
+              }
             </article>
           }
         </div>
@@ -168,11 +222,14 @@
   </section>
 
   @for (hist of histories(); track hist.historyNumber) {
+    @let histExpanded = isHistoryExpanded(hist);
     <article hlmCard class="py-4 shadow-none">
       <div hlmCardContent class="flex flex-col gap-4 px-4 sm:px-5">
         <!-- Cabecera de la Historia -->
         <div
-          class="border-border flex flex-col gap-3 border-b pb-3 sm:flex-row sm:items-start sm:justify-between"
+          [class.border-b]="histExpanded"
+          [class.pb-3]="histExpanded"
+          class="border-border flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
         >
           <div class="flex flex-col gap-1.5">
             <div class="flex flex-wrap items-center gap-2">
@@ -183,16 +240,18 @@
                 <span
                   hlmBadge
                   variant="outline"
-                  class="border-amber-300 bg-amber-50 text-[11px] font-bold text-amber-800"
+                  [class]="badgeClasses.amber"
+                  class="text-[11px] font-bold"
                 >
-                  En progreso · Paso {{ hist.lastCompletedStep ?? 1 }}/5
+                  {{ formatProgressLabel(hist) }}
                 </span>
               }
               @if (hist.historyKind === 'hombro') {
                 <span
                   hlmBadge
                   variant="outline"
-                  class="border-sky-200 bg-sky-50 text-[11px] font-bold text-sky-800"
+                  [class]="badgeClasses.sky"
+                  class="text-[11px] font-bold"
                 >
                   Hombro
                 </span>
@@ -201,65 +260,75 @@
                   General
                 </span>
               }
-              <span class="text-muted-foreground text-xs font-medium">
-                Ingreso: {{ formatEsDate(hist.admissionDate) }}
-              </span>
-              <span
-                [class]="evaBadgeClass(hist.evaIntensity)"
-                class="rounded-full border px-2.5 py-0.5 text-[11px] font-bold"
-              >
-                EVA {{ hist.evaIntensity }}/10
-              </span>
-              @if (hist.painPhase || hist.painDepth) {
+              @if (isStepCompleted(hist, 3) && hist.evaIntensity !== null) {
                 <span
-                  class="border-border bg-muted/40 text-foreground rounded-full border px-2.5 py-0.5 text-[11px] font-medium"
+                  [class]="evaBadgeClass(hist.evaIntensity)"
+                  class="rounded-full border px-2.5 py-0.5 text-[11px] font-bold tabular-nums"
                 >
-                  {{ formatPainMeta(hist) }}
-                </span>
-              }
-              @if (hist.interruptsSleep) {
-                <span
-                  class="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700"
-                >
-                  Interrumpe sueño
+                  EVA {{ hist.evaIntensity }}/10
                 </span>
               }
             </div>
 
             <h4 class="text-foreground text-base font-bold">
               {{
-                hist.medicalDiagnosis || 'Pendiente de evaluación clínica (Filiación registrada)'
+                (isStepCompleted(hist, 2) && hist.medicalDiagnosis) ||
+                  'Pendiente de evaluación clínica (Filiación registrada)'
               }}
             </h4>
-            @if (hist.referredBy) {
-              <p class="text-muted-foreground text-xs">
-                <strong>Referido por:</strong> {{ hist.referredBy }}
-              </p>
-            }
+
+            <div class="text-muted-foreground flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+              <span>Ingreso: <strong class="text-foreground font-medium">{{ formatEsDate(hist.admissionDate) }}</strong></span>
+              @if (isStepCompleted(hist, 3) && (hist.painPhase || hist.painDepth)) {
+                <span>· {{ formatPainMeta(hist) }}</span>
+              }
+              @if (isStepCompleted(hist, 3) && hist.interruptsSleep) {
+                <span
+                  [class]="badgeClasses.rose"
+                  class="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                >
+                  Interrumpe sueño
+                </span>
+              }
+              @if (hist.referredBy) {
+                <span>· Referido por: <strong class="text-foreground font-medium">{{ hist.referredBy }}</strong></span>
+              }
+            </div>
           </div>
 
-          <div
-            [class]="canManageHistories() ? 'grid-cols-3' : 'grid-cols-2'"
-            class="grid w-full gap-2 sm:flex sm:w-auto sm:shrink-0 sm:items-center"
-          >
-            <a
-              hlmBtn
-              variant="outline"
-              size="sm"
-              [routerLink]="['/presupuestos']"
-              [queryParams]="{ historyNumber: hist.historyNumber }"
-              class="border-primary/30 bg-primary/5 text-primary hover:bg-primary/10 min-h-10 min-w-0 gap-1.5 px-2 text-xs sm:min-h-9 sm:px-3"
-            >
-              <ng-icon name="lucideFileText" size="14" class="shrink-0" aria-hidden="true" />
-              <span class="truncate sm:hidden">Presupuesto</span>
-              <span class="hidden sm:inline">Crear presupuesto</span>
-            </a>
+          <div class="flex flex-wrap items-center gap-2 sm:shrink-0">
+            @if (isStepCompleted(hist, 5)) {
+              <a
+                hlmBtn
+                variant="outline"
+                size="sm"
+                [routerLink]="['/presupuestos']"
+                [queryParams]="{ historyNumber: hist.historyNumber }"
+                class="border-primary/30 bg-primary/5 text-primary hover:bg-primary/10 min-h-11 min-w-0 flex-1 gap-1.5 px-3 text-xs sm:flex-none lg:min-h-9"
+              >
+                <ng-icon name="lucideFileText" size="14" class="shrink-0" aria-hidden="true" />
+                <span class="truncate sm:hidden">Presupuesto</span>
+                <span class="hidden sm:inline">Crear presupuesto</span>
+              </a>
+            } @else if (canManageHistories()) {
+              <button
+                hlmBtn
+                type="button"
+                variant="outline"
+                size="sm"
+                class="min-h-11 min-w-0 flex-1 gap-1.5 border-amber-300 bg-amber-50/70 px-3 text-xs text-amber-900 hover:bg-amber-100 sm:flex-none lg:min-h-9 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100"
+                (click)="editHistory.emit(hist)"
+              >
+                <ng-icon name="lucideFileText" size="14" class="shrink-0" aria-hidden="true" />
+                <span class="truncate">Completar plan</span>
+              </button>
+            }
             <button
               hlmBtn
               type="button"
               variant="outline"
               size="sm"
-              class="min-h-10 min-w-0 gap-1.5 px-2 text-xs sm:min-h-9 sm:px-3"
+              class="min-h-11 min-w-0 flex-1 gap-1.5 px-3 text-xs sm:flex-none lg:min-h-9"
               (click)="previewHistory.emit(hist)"
             >
               <ng-icon name="lucidePrinter" size="14" class="shrink-0" aria-hidden="true" />
@@ -270,8 +339,9 @@
               <button
                 hlmBtn
                 type="button"
+                [variant]="hist.status === 'en_progreso' ? 'default' : 'outline'"
                 size="sm"
-                class="min-h-10 min-w-0 gap-1.5 px-2 text-xs sm:min-h-9 sm:px-3"
+                class="min-h-11 min-w-0 flex-1 gap-1.5 px-3 text-xs sm:flex-none lg:min-h-9"
                 (click)="editHistory.emit(hist)"
               >
                 <ng-icon name="lucidePencil" size="14" class="shrink-0" aria-hidden="true" />
@@ -280,9 +350,32 @@
                 }}</span>
               </button>
             }
+            <button
+              hlmBtn
+              type="button"
+              variant="ghost"
+              size="sm"
+              [attr.aria-expanded]="histExpanded"
+              [attr.aria-label]="
+                histExpanded
+                  ? 'Ocultar detalle de ' + hist.historyNumber
+                  : 'Ver detalle de ' + hist.historyNumber
+              "
+              class="min-h-11 min-w-11 px-2 text-xs lg:min-h-9 lg:min-w-9"
+              (click)="toggleHistoryExpanded(hist)"
+            >
+              <ng-icon
+                name="lucideChevronDown"
+                size="16"
+                [class.rotate-180]="histExpanded"
+                class="transition-transform"
+                aria-hidden="true"
+              />
+            </button>
           </div>
         </div>
 
+        @if (histExpanded) {
         <!-- Cuerpo Clínico -->
         <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
           <!-- Subjetivo y Antecedentes -->
@@ -290,74 +383,80 @@
             <p class="text-primary text-[11px] font-bold tracking-wide uppercase">
               Anamnesis y Antecedentes
             </p>
-            @if (hist.anamnesis) {
-              <p class="text-foreground text-xs leading-relaxed">
-                {{ hist.anamnesis }}
+            @if (!isStepCompleted(hist, 2)) {
+              <p class="text-muted-foreground text-xs italic">
+                Pendiente de anamnesis y antecedentes (Paso 2).
               </p>
-            }
-            @if (hist.personalHistoryTags.length > 0) {
-              <div class="flex flex-wrap gap-1.5 pt-0.5">
-                @for (tag of hist.personalHistoryTags; track tag) {
-                  <span
-                    [class]="
-                      isAlertHistoryTag(tag)
-                        ? 'border-amber-300 bg-amber-50 text-amber-900 font-semibold'
-                        : 'border-border bg-card text-foreground'
-                    "
-                    class="rounded-md border px-2 py-0.5 text-[11px]"
-                  >
-                    {{ tag }}
-                  </span>
-                }
-              </div>
-            }
-            @if (hist.referencedHistoryNumber; as refNum) {
-              <div class="text-primary flex flex-wrap items-center gap-1 text-[11px] font-medium">
-                <strong>Ref. historia previa:</strong>
-                @if (hasReferenced(refNum)) {
-                  <button
-                    type="button"
-                    (click)="openReferencedHistory.emit(refNum)"
-                    class="decoration-primary/50 cursor-pointer underline underline-offset-2 hover:opacity-80"
-                  >
-                    {{ refNum }} (ver)
-                  </button>
-                } @else {
-                  <span>{{ refNum }}</span>
-                }
-              </div>
-            }
-            @if (hist.personalHistoryNotes) {
-              <p class="text-muted-foreground text-[11px]">
-                <strong>Ant. Personales:</strong> {{ hist.personalHistoryNotes }}
-              </p>
-            }
-            @if ((hist.familyHistoryTags ?? []).length > 0 || hist.familyHistoryNotes) {
-              <p class="text-muted-foreground text-[11px]">
-                <strong>Ant. Familiares:</strong>
-                {{ (hist.familyHistoryTags ?? []).join(', ') }}
-                @if (hist.familyHistoryNotes) {
-                  <span>— {{ hist.familyHistoryNotes }}</span>
-                }
-              </p>
-            }
-            @if ((hist.previousTreatmentsTags ?? []).length > 0 || hist.previousTreatmentsNotes) {
-              <p class="text-muted-foreground text-[11px]">
-                <strong>Tratamientos previos:</strong>
-                {{ (hist.previousTreatmentsTags ?? []).join(', ') }}
-                @if (hist.previousTreatmentsNotes) {
-                  <span>— {{ hist.previousTreatmentsNotes }}</span>
-                }
-              </p>
-            }
-            @if (hist.pharmacologicalTags.length > 0 || hist.pharmacologicalNotes) {
-              <p class="text-muted-foreground text-[11px]">
-                <strong>Fármacos:</strong>
-                {{ hist.pharmacologicalTags.join(', ') }}
-                @if (hist.pharmacologicalNotes) {
-                  <span>— {{ hist.pharmacologicalNotes }}</span>
-                }
-              </p>
+            } @else {
+              @if (hist.anamnesis) {
+                <p class="text-foreground text-xs leading-relaxed">
+                  {{ hist.anamnesis }}
+                </p>
+              }
+              @if (hist.personalHistoryTags.length > 0) {
+                <div class="flex flex-wrap gap-1.5 pt-0.5">
+                  @for (tag of hist.personalHistoryTags; track tag) {
+                    <span
+                      [class]="
+                        isAlertHistoryTag(tag)
+                          ? badgeClasses.amber + ' font-semibold'
+                          : 'border-border bg-card text-foreground'
+                      "
+                      class="rounded-md border px-2 py-0.5 text-xs"
+                    >
+                      {{ tag }}
+                    </span>
+                  }
+                </div>
+              }
+              @if (hist.referencedHistoryNumber; as refNum) {
+                <div class="text-primary flex flex-wrap items-center gap-1 text-[11px] font-medium">
+                  <strong>Ref. historia previa:</strong>
+                  @if (hasReferenced(refNum)) {
+                    <button
+                      type="button"
+                      (click)="openReferencedHistory.emit(refNum)"
+                      class="decoration-primary/50 focus-visible:ring-ring inline-flex min-h-11 cursor-pointer items-center rounded px-1 underline underline-offset-2 hover:opacity-80 focus-visible:ring-2 focus-visible:outline-none lg:min-h-7"
+                    >
+                      {{ refNum }} (ver)
+                    </button>
+                  } @else {
+                    <span>{{ refNum }}</span>
+                  }
+                </div>
+              }
+              @if (hist.personalHistoryNotes) {
+                <p class="text-muted-foreground text-xs">
+                  <strong>Ant. Personales:</strong> {{ hist.personalHistoryNotes }}
+                </p>
+              }
+              @if ((hist.familyHistoryTags ?? []).length > 0 || hist.familyHistoryNotes) {
+                <p class="text-muted-foreground text-xs">
+                  <strong>Ant. Familiares:</strong>
+                  {{ (hist.familyHistoryTags ?? []).join(', ') }}
+                  @if (hist.familyHistoryNotes) {
+                    <span>— {{ hist.familyHistoryNotes }}</span>
+                  }
+                </p>
+              }
+              @if ((hist.previousTreatmentsTags ?? []).length > 0 || hist.previousTreatmentsNotes) {
+                <p class="text-muted-foreground text-xs">
+                  <strong>Tratamientos previos:</strong>
+                  {{ (hist.previousTreatmentsTags ?? []).join(', ') }}
+                  @if (hist.previousTreatmentsNotes) {
+                    <span>— {{ hist.previousTreatmentsNotes }}</span>
+                  }
+                </p>
+              }
+              @if (hist.pharmacologicalTags.length > 0 || hist.pharmacologicalNotes) {
+                <p class="text-muted-foreground text-xs">
+                  <strong>Fármacos:</strong>
+                  {{ hist.pharmacologicalTags.join(', ') }}
+                  @if (hist.pharmacologicalNotes) {
+                    <span>— {{ hist.pharmacologicalNotes }}</span>
+                  }
+                </p>
+              }
             }
           </div>
 
@@ -367,99 +466,112 @@
               Zonas y Hallazgos Físicos
             </p>
 
-            @if (hist.affectedZones.length > 0) {
-              <div class="flex flex-wrap gap-1.5">
-                @for (zone of hist.affectedZones; track zone) {
-                  <span
-                    class="border-primary/30 bg-primary/5 text-primary rounded-md border px-2 py-0.5 text-[11px] font-semibold"
-                  >
-                    {{ zone }}
-                  </span>
-                }
-              </div>
-            }
-
-            @if (hist.amaMeasurements.length > 0) {
-              <div class="flex flex-col gap-1">
-                @for (m of hist.amaMeasurements; track m.joint) {
-                  <p class="text-foreground text-[11px]">
-                    <strong
-                      >{{ m.joint }}
-                      @if (m.laterality) {
-                        ({{ m.laterality }})
-                      }
-                      :</strong
-                    >
-                    Activo {{ m.activeRom }}° / Pasivo {{ m.passiveRom }}° · Daniels
-                    {{ m.danielsStrength }}/5
-                    @if (m.painOnMovement) {
-                      <span class="font-semibold text-rose-700">(con dolor)</span>
-                    }
-                  </p>
-                }
-              </div>
-            } @else {
-              <p class="text-muted-foreground text-[11px]">
-                Rangos articulares y fuerza muscular conservados.
+            @if (!isStepCompleted(hist, 3) && !isStepCompleted(hist, 4)) {
+              <p class="text-muted-foreground text-xs italic">
+                Pendiente de evaluación de dolor y examen físico (Pasos 3–4).
               </p>
-            }
-
-            @if (hist.specialTests.length > 0 || (hist.examResults ?? []).length > 0) {
-              @let examList = hist.examResults ?? [];
-              @let expanded = isTestsExpanded(hist.historyNumber);
-              @let visibleExams = expanded ? examList : examList.slice(0, 4);
-              <div class="flex flex-col gap-1.5 pt-0.5">
+            } @else {
+              @if (isStepCompleted(hist, 3) && hist.affectedZones.length > 0) {
                 <div class="flex flex-wrap gap-1.5">
-                  @for (res of visibleExams; track res.testKey) {
+                  @for (zone of hist.affectedZones; track zone) {
                     <span
-                      [class]="examResultBadgeClass(res)"
-                      class="rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                      class="border-primary/30 bg-primary/5 text-primary rounded-md border px-2 py-0.5 text-[11px] font-semibold"
                     >
-                      {{ res.label }}@if (res.laterality && !hasPerSideSummary(res)) { ({{ res.laterality }}) }: {{ formatExamResult(res) }}
-                    </span>
-                  }
-                  @for (test of hist.specialTests; track test.name) {
-                    <span
-                      [class]="
-                        test.result === 'Positivo (+)'
-                          ? 'border-rose-200 bg-rose-50 text-rose-800'
-                          : 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                      "
-                      class="rounded-md border px-2 py-0.5 text-[11px] font-semibold"
-                    >
-                      {{ test.name }}@if (test.laterality) { ({{ test.laterality }}) }: {{ test.result === 'Positivo (+)' ? '+' : '−' }}
+                      {{ zone }}
                     </span>
                   }
                 </div>
+              }
 
-                @if (examList.length > 4) {
-                  <button
-                    type="button"
-                    (click)="toggleExpandTests(hist.historyNumber)"
-                    class="text-primary hover:underline w-fit text-[11px] font-semibold"
-                  >
-                    {{
-                      expanded
-                        ? 'Mostrar menos pruebas'
-                        : 'Ver todas las pruebas (' + examList.length + ')'
-                    }}
-                  </button>
+              @if (!isStepCompleted(hist, 4)) {
+                <p class="text-muted-foreground text-xs italic">
+                  Pendiente de examen físico (Paso 4).
+                </p>
+              } @else {
+                @if (hist.amaMeasurements.length > 0) {
+                  <div class="flex flex-col gap-1">
+                    @for (m of hist.amaMeasurements; track m.joint) {
+                      <p class="text-foreground text-xs">
+                        <strong
+                          >{{ m.joint }}
+                          @if (m.laterality) {
+                            ({{ m.laterality }})
+                          }
+                          :</strong
+                        >
+                        Activo {{ m.activeRom }}° / Pasivo {{ m.passiveRom }}° · Daniels
+                        {{ m.danielsStrength }}/5
+                        @if (m.painOnMovement) {
+                          <span class="font-semibold text-rose-700 dark:text-rose-400">(con dolor)</span>
+                        }
+                      </p>
+                    }
+                  </div>
+                } @else {
+                  <p class="text-muted-foreground text-xs">
+                    Sin mediciones articulares ni de fuerza muscular registradas.
+                  </p>
                 }
-              </div>
-            }
 
-            @if (hist.paraclinicalTags.length > 0 || hist.palpationNotes) {
-              <p class="text-muted-foreground text-[11px]">
-                @if (hist.paraclinicalTags.length > 0) {
-                  <span><strong>Paraclínicos:</strong> {{ hist.paraclinicalTags.join(', ') }}</span>
+                @if (hist.specialTests.length > 0 || (hist.examResults ?? []).length > 0) {
+                  @let examList = hist.examResults ?? [];
+                  @let expanded = isTestsExpanded(hist.historyNumber);
+                  @let visibleExams = expanded ? examList : examList.slice(0, 4);
+                  <div class="flex flex-col gap-1.5 pt-0.5">
+                    <div class="flex flex-wrap gap-1.5">
+                      @for (res of visibleExams; track res.testKey) {
+                        <span
+                          [class]="examResultBadgeClass(res)"
+                          class="rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                        >
+                          {{ res.label }}@if (res.laterality && !hasPerSideSummary(res)) { ({{ res.laterality }}) }: {{ formatExamResult(res) }}
+                        </span>
+                      }
+                      @for (test of hist.specialTests; track test.name) {
+                        <span
+                          [class]="
+                            test.result === 'Positivo (+)'
+                              ? badgeClasses.rose
+                              : badgeClasses.emerald
+                          "
+                          class="rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                        >
+                          {{ test.name }}@if (test.laterality) { ({{ test.laterality }}) }: {{ test.result === 'Positivo (+)' ? '+' : '−' }}
+                        </span>
+                      }
+                    </div>
+
+                    @if (examList.length > 4) {
+                      <button
+                        type="button"
+                        [attr.aria-expanded]="expanded"
+                        (click)="toggleExpandTests(hist.historyNumber)"
+                        class="text-primary focus-visible:ring-ring inline-flex min-h-11 w-fit items-center rounded px-1 text-xs font-semibold hover:underline focus-visible:ring-2 focus-visible:outline-none lg:min-h-8"
+                      >
+                        {{
+                          expanded
+                            ? 'Mostrar menos pruebas'
+                            : 'Ver todas las pruebas (' + examList.length + ')'
+                        }}
+                      </button>
+                    }
+                  </div>
                 }
-                @if (hist.paraclinicalTags.length > 0 && hist.palpationNotes) {
-                  <span> · </span>
+
+                @if (hist.paraclinicalTags.length > 0 || hist.palpationNotes) {
+                  <p class="text-muted-foreground text-xs">
+                    @if (hist.paraclinicalTags.length > 0) {
+                      <span><strong>Paraclínicos:</strong> {{ hist.paraclinicalTags.join(', ') }}</span>
+                    }
+                    @if (hist.paraclinicalTags.length > 0 && hist.palpationNotes) {
+                      <span> · </span>
+                    }
+                    @if (hist.palpationNotes) {
+                      <span><strong>Palpación:</strong> {{ hist.palpationNotes }}</span>
+                    }
+                  </p>
                 }
-                @if (hist.palpationNotes) {
-                  <span><strong>Palpación:</strong> {{ hist.palpationNotes }}</span>
-                }
-              </p>
+              }
             }
           </div>
         </div>
@@ -470,27 +582,36 @@
             <span class="text-primary text-[11px] font-bold tracking-wide uppercase">
               Diagnóstico Funcional y Plan de Sala
             </span>
-            <span hlmBadge class="bg-primary text-primary-foreground text-[11px] font-bold">
-              {{ hist.recommendedSessions }} sesiones recomendadas
-            </span>
+            @if (isStepCompleted(hist, 5) && hist.recommendedSessions !== null) {
+              <span hlmBadge class="bg-primary text-primary-foreground text-[11px] font-bold">
+                {{ hist.recommendedSessions }} sesiones recomendadas
+              </span>
+            }
           </div>
-          @if (hist.functionalDiagnosis) {
-            <p class="text-foreground text-xs font-medium">
-              {{ hist.functionalDiagnosis }}
+          @if (!isStepCompleted(hist, 5)) {
+            <p class="text-muted-foreground text-xs italic">
+              Diagnóstico funcional y plan de sesiones pendientes (Paso 5).
             </p>
-          }
-          @if (hist.suggestedTherapies.length > 0) {
-            <div class="flex flex-wrap gap-1.5">
-              @for (therapy of hist.suggestedTherapies; track therapy) {
-                <span
-                  class="border-primary/25 bg-card text-primary rounded-md border px-2 py-0.5 text-[11px] font-semibold"
-                >
-                  {{ therapy }}
-                </span>
-              }
-            </div>
+          } @else {
+            @if (hist.functionalDiagnosis) {
+              <p class="text-foreground text-xs font-medium">
+                {{ hist.functionalDiagnosis }}
+              </p>
+            }
+            @if (hist.suggestedTherapies.length > 0) {
+              <div class="flex flex-wrap gap-1.5">
+                @for (therapy of hist.suggestedTherapies; track therapy) {
+                  <span
+                    class="border-primary/25 bg-card text-primary rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                  >
+                    {{ therapy }}
+                  </span>
+                }
+              </div>
+            }
           }
         </div>
+        }
       </div>
     </article>
   } @empty {

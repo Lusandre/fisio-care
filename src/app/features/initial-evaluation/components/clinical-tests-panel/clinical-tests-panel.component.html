@@ -12,14 +12,14 @@
       }
     </div>
 
-    @if (activeRegionCount() > 0) {
+    @if (activeRegionCount() > 0 && !confirmClearRegion()) {
       <button
         hlmBtn
         type="button"
         variant="ghost"
         size="sm"
-        class="text-muted-foreground hover:text-destructive h-9 gap-1 px-2 text-xs"
-        (click)="clearActiveRegion()"
+        class="text-muted-foreground hover:text-destructive min-h-11 gap-1 px-2.5 text-xs xl:min-h-9"
+        (click)="requestClearActiveRegion()"
       >
         <ng-icon name="lucideRotateCcw" size="13" aria-hidden="true" />
         Limpiar región
@@ -27,10 +27,44 @@
     }
   </div>
 
+  @if (confirmClearRegion()) {
+    <div
+      role="alertdialog"
+      aria-label="Confirmar limpieza de pruebas de la región"
+      class="border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-100 flex flex-col gap-2 rounded-xl border px-3.5 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between"
+    >
+      <p class="font-medium">
+        ¿Eliminar las {{ activeRegionCount() }} prueba{{ activeRegionCount() === 1 ? '' : 's' }} registrada{{ activeRegionCount() === 1 ? '' : 's' }} en esta región?
+      </p>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          size="sm"
+          class="min-h-11 xl:min-h-9"
+          (click)="cancelClearActiveRegion()"
+        >
+          Cancelar
+        </button>
+        <button
+          hlmBtn
+          type="button"
+          variant="destructive"
+          size="sm"
+          class="min-h-11 xl:min-h-9"
+          (click)="clearActiveRegion()"
+        >
+          Sí, limpiar
+        </button>
+      </div>
+    </div>
+  }
+
   <!-- Selector horizontal de regiones -->
   <div
     class="-mx-1 flex gap-2 overflow-x-auto px-2 pt-2.5 pb-1"
-    role="tablist"
+    role="group"
     aria-label="Regiones clínicas disponibles"
   >
     @for (reg of catalog.regions; track reg.id) {
@@ -38,11 +72,10 @@
       @let isSuggested = suggestedRegion() === reg.id;
       <button
         type="button"
-        role="tab"
-        [attr.aria-selected]="activeRegion() === reg.id"
+        [attr.aria-pressed]="activeRegion() === reg.id"
         (click)="selectRegion(reg.id)"
         [class]="regionTabClass(reg.id)"
-        class="relative inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors sm:h-9"
+        class="focus-visible:outline-primary relative inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 xl:min-h-9"
       >
         @if (isSuggested) {
           <ng-icon
@@ -104,10 +137,10 @@
                           [attr.aria-label]="def.label + ' Izquierda Positivo'"
                           [class]="
                             leftVal === 'Positivo (+)'
-                              ? 'border-rose-600 bg-rose-600 text-white'
+                              ? 'border-rose-700 bg-rose-700 text-white'
                               : 'border-border bg-background text-foreground hover:border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30'
                           "
-                          class="min-h-9 min-w-9 rounded-md border px-2 py-0.5 text-xs font-bold transition-colors sm:min-h-7 sm:min-w-7"
+                          class="focus-visible:outline-primary min-h-11 min-w-11 rounded-md border px-2 py-0.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 xl:min-h-9 xl:min-w-9"
                         >
                           +
                         </button>
@@ -118,10 +151,10 @@
                           [attr.aria-label]="def.label + ' Izquierda Negativo'"
                           [class]="
                             leftVal === 'Negativo (-)'
-                              ? 'border-emerald-600 bg-emerald-600 text-white'
+                              ? 'border-emerald-700 bg-emerald-700 text-white'
                               : 'border-border bg-background text-foreground hover:border-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30'
                           "
-                          class="min-h-9 min-w-9 rounded-md border px-2 py-0.5 text-xs font-bold transition-colors sm:min-h-7 sm:min-w-7"
+                          class="focus-visible:outline-primary min-h-11 min-w-11 rounded-md border px-2 py-0.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 xl:min-h-9 xl:min-w-9"
                         >
                           −
                         </button>
@@ -143,10 +176,10 @@
                           [attr.aria-label]="def.label + ' Derecha Positivo'"
                           [class]="
                             rightVal === 'Positivo (+)'
-                              ? 'border-rose-600 bg-rose-600 text-white'
+                              ? 'border-rose-700 bg-rose-700 text-white'
                               : 'border-border bg-background text-foreground hover:border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30'
                           "
-                          class="min-h-9 min-w-9 rounded-md border px-2 py-0.5 text-xs font-bold transition-colors sm:min-h-7 sm:min-w-7"
+                          class="focus-visible:outline-primary min-h-11 min-w-11 rounded-md border px-2 py-0.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 xl:min-h-9 xl:min-w-9"
                         >
                           +
                         </button>
@@ -157,10 +190,10 @@
                           [attr.aria-label]="def.label + ' Derecha Negativo'"
                           [class]="
                             rightVal === 'Negativo (-)'
-                              ? 'border-emerald-600 bg-emerald-600 text-white'
+                              ? 'border-emerald-700 bg-emerald-700 text-white'
                               : 'border-border bg-background text-foreground hover:border-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30'
                           "
-                          class="min-h-9 min-w-9 rounded-md border px-2 py-0.5 text-xs font-bold transition-colors sm:min-h-7 sm:min-w-7"
+                          class="focus-visible:outline-primary min-h-11 min-w-11 rounded-md border px-2 py-0.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 xl:min-h-9 xl:min-w-9"
                         >
                           −
                         </button>
@@ -179,10 +212,10 @@
                         [attr.aria-label]="def.label + ' Positivo'"
                         [class]="
                           res?.value === 'Positivo (+)'
-                            ? 'border-rose-600 bg-rose-600 text-white'
+                            ? 'border-rose-700 bg-rose-700 text-white'
                             : 'border-border bg-card text-foreground hover:border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30'
                         "
-                        class="min-h-9 min-w-9 rounded-md border px-2 py-1 text-xs font-bold transition-colors sm:min-h-7 sm:min-w-8"
+                        class="focus-visible:outline-primary min-h-11 min-w-11 rounded-md border px-2 py-1 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 xl:min-h-9 xl:min-w-9"
                       >
                         +
                       </button>
@@ -193,10 +226,10 @@
                         [attr.aria-label]="def.label + ' Negativo'"
                         [class]="
                           res?.value === 'Negativo (-)'
-                            ? 'border-emerald-600 bg-emerald-600 text-white'
+                            ? 'border-emerald-700 bg-emerald-700 text-white'
                             : 'border-border bg-card text-foreground hover:border-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/30'
                         "
-                        class="min-h-9 min-w-9 rounded-md border px-2 py-1 text-xs font-bold transition-colors sm:min-h-7 sm:min-w-8"
+                        class="focus-visible:outline-primary min-h-11 min-w-11 rounded-md border px-2 py-1 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 xl:min-h-9 xl:min-w-9"
                       >
                         −
                       </button>
@@ -227,7 +260,7 @@
                                 ? 'border-primary bg-primary text-primary-foreground'
                                 : 'border-border bg-card text-foreground hover:border-primary/40 hover:bg-primary/5'
                             "
-                            class="min-h-9 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors sm:min-h-7"
+                            class="focus-visible:outline-primary min-h-11 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 xl:min-h-9"
                           >
                             {{ option }}
                           </button>
@@ -247,7 +280,7 @@
                                 ? 'border-primary bg-primary text-primary-foreground'
                                 : 'border-border bg-card text-foreground hover:border-primary/40 hover:bg-primary/5'
                             "
-                            class="min-h-9 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors sm:min-h-7"
+                            class="focus-visible:outline-primary min-h-11 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 xl:min-h-9"
                           >
                             {{ option }}
                           </button>
@@ -270,7 +303,7 @@
                               ? 'border-primary bg-primary text-primary-foreground'
                               : 'border-border bg-card text-foreground hover:border-primary/40 hover:bg-primary/5'
                           "
-                          class="min-h-9 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors sm:min-h-7"
+                          class="focus-visible:outline-primary min-h-11 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 xl:min-h-9"
                         >
                           {{ option }}
                         </button>
@@ -297,7 +330,7 @@
                         <button
                           type="button"
                           (click)="clearTest(def.testKey)"
-                          class="text-muted-foreground hover:text-destructive inline-flex size-6 items-center justify-center rounded-md"
+                          class="text-muted-foreground hover:text-destructive inline-flex min-h-11 min-w-11 items-center justify-center rounded-md xl:min-h-9 xl:min-w-9"
                           [attr.aria-label]="'Limpiar ' + def.label"
                         >
                           <ng-icon name="lucideX" size="13" aria-hidden="true" />
@@ -317,9 +350,9 @@
                         step="0.1"
                         min="0"
                         [value]="res?.leftValue ?? ''"
-                        (input)="updateBilateral(def, 'left', $any($event.target).value)"
+                        (input)="onBilateralInput(def, 'left', $event)"
                         [placeholder]="def.config.unit ?? ''"
-                        class="min-h-10 w-full text-xs sm:min-h-8"
+                        class="min-h-11 w-full text-xs xl:min-h-9"
                       />
                     </div>
                     <div class="flex items-center gap-1.5">
@@ -333,9 +366,9 @@
                         step="0.1"
                         min="0"
                         [value]="res?.rightValue ?? ''"
-                        (input)="updateBilateral(def, 'right', $any($event.target).value)"
+                        (input)="onBilateralInput(def, 'right', $event)"
                         [placeholder]="def.config.unit ?? ''"
-                        class="min-h-10 w-full text-xs sm:min-h-8"
+                        class="min-h-11 w-full text-xs xl:min-h-9"
                       />
                     </div>
                   </div>
@@ -347,48 +380,56 @@
                 @let res = getMetricResult(def.testKey);
                 <div class="border-border/60 flex flex-col gap-2 rounded-lg border bg-muted/20 p-2.5">
                   <div class="flex min-h-6 items-center justify-between gap-2">
-                    <label [for]="'met-v-' + def.testKey" class="text-foreground text-xs font-semibold">
+                    <span class="text-foreground text-xs font-semibold">
                       {{ def.label }}
-                    </label>
+                    </span>
                     @if (res) {
                       <button
                         type="button"
                         (click)="clearTest(def.testKey)"
-                        class="text-muted-foreground hover:text-destructive inline-flex size-6 items-center justify-center rounded-md"
+                        class="text-muted-foreground hover:text-destructive inline-flex min-h-11 min-w-11 items-center justify-center rounded-md xl:min-h-9 xl:min-w-9"
                         [attr.aria-label]="'Limpiar ' + def.label"
                       >
                         <ng-icon name="lucideX" size="13" aria-hidden="true" />
                       </button>
                     }
                   </div>
-                  <div class="grid grid-cols-1 gap-2 sm:grid-cols-12">
-                    <div class="flex items-center gap-1.5 sm:col-span-5">
-                      <input
-                        hlmInput
-                        [id]="'met-v-' + def.testKey"
-                        type="number"
-                        step="0.1"
-                        min="0"
-                        [value]="res?.value ?? ''"
-                        (input)="updateMetricValue(def, $any($event.target).value)"
-                        [placeholder]="def.config.placeholder ?? 'Valor'"
-                        class="min-h-10 w-full text-xs sm:min-h-8"
-                      />
-                      @if (def.config.unit) {
-                        <span class="text-muted-foreground shrink-0 text-xs font-semibold">
-                          {{ def.config.unit }}
-                        </span>
-                      }
+                  <div class="grid grid-cols-1 gap-2 sm:grid-cols-12 sm:items-end">
+                    <div class="flex flex-col gap-1 sm:col-span-5">
+                      <label [for]="'met-v-' + def.testKey" class="text-muted-foreground text-[11px] font-medium">
+                        Valor{{ def.config.unit ? ' (' + def.config.unit + ')' : '' }}
+                      </label>
+                      <div class="flex items-center gap-1.5">
+                        <input
+                          hlmInput
+                          [id]="'met-v-' + def.testKey"
+                          type="number"
+                          step="0.1"
+                          min="0"
+                          [value]="res?.value ?? ''"
+                          (input)="onMetricValueInput(def, $event)"
+                          [placeholder]="def.config.placeholder ?? '0'"
+                          class="min-h-11 w-full text-xs tabular-nums xl:min-h-9"
+                        />
+                        @if (def.config.unit) {
+                          <span class="text-muted-foreground shrink-0 text-xs font-semibold">
+                            {{ def.config.unit }}
+                          </span>
+                        }
+                      </div>
                     </div>
-                    <div class="sm:col-span-7">
+                    <div class="flex flex-col gap-1 sm:col-span-7">
+                      <label [for]="'met-n-' + def.testKey" class="text-muted-foreground text-[11px] font-medium">
+                        Nota (opcional)
+                      </label>
                       <input
                         hlmInput
+                        [id]="'met-n-' + def.testKey"
                         type="text"
                         [value]="res?.notes ?? ''"
-                        (input)="updateMetricNotes(def, $any($event.target).value)"
-                        placeholder="Nota breve (opcional)"
-                        [attr.aria-label]="'Nota para ' + def.label"
-                        class="min-h-10 w-full text-xs sm:min-h-8"
+                        (input)="onMetricNotesInput(def, $event)"
+                        placeholder="Observación breve..."
+                        class="min-h-11 w-full text-xs xl:min-h-9"
                       />
                     </div>
                   </div>

@@ -57,11 +57,12 @@ import {
   PERSONAL_HISTORY_REQUIRES_DETAIL,
   PainDepth,
   PainPhase,
+  SHOULDER_BATTERY_TEST_SET,
   calculateAgeFromBirthDate,
   formatCedulaThousands,
+  isStepCompleted,
   normalizeLegacyTherapyName,
 } from './initial-evaluation.models';
-import { SHOULDER_BATTERY_TEST_SET } from './shoulder-tests-battery.component';
 
 @Component({
   selector: 'app-initial-evaluation',
@@ -122,6 +123,7 @@ export class InitialEvaluationComponent {
   protected readonly step3Attempted = signal(false);
   protected readonly step4Attempted = signal(false);
   protected readonly step5Attempted = signal(false);
+  protected readonly confirmLeave = signal(false);
 
   protected readonly isEditMode = computed(() => {
     const rec = this.initialRecord();
@@ -136,11 +138,12 @@ export class InitialEvaluationComponent {
       [
         Validators.required,
         Validators.minLength(3),
-        Validators.pattern(/^[A-Za-zÁÉÍÓÚáéíóúÑñÜü\s]+$/),
+        Validators.pattern(/^[A-Za-zÁÉÍÓÚáéíóúÑñÜü\s'.-]+$/),
       ],
     ],
     cedulaPrefix: ['V-' as CedulaPrefix, Validators.required],
     cedulaNumber: ['', [Validators.required, cedulaDigitsValidator()]],
+    isMinorWithoutId: [false],
     birthDate: ['', [Validators.required, birthDateValidator(this.todayIso)]],
     dominantHand: ['Diestro' as DominantHand, Validators.required],
     occupation: ['', [Validators.required, Validators.minLength(2)]],
@@ -167,8 +170,8 @@ export class InitialEvaluationComponent {
   protected readonly step3Form: Step3FormGroup = this.fb.nonNullable.group({
     affectedZones: [[] as string[]],
     evaIntensity: this.fb.control<number | null>(null, [Validators.required]),
-    painDepth: this.fb.control<PainDepth | null>('Profundo'),
-    painPhase: this.fb.control<PainPhase | null>('Aguda'),
+    painDepth: this.fb.control<PainDepth | null>(null),
+    painPhase: this.fb.control<PainPhase | null>(null),
     painTypes: [[] as string[]],
     anomalousSensations: [[] as string[]],
     painBehaviorTags: [[] as string[]],
@@ -199,7 +202,11 @@ export class InitialEvaluationComponent {
   protected readonly step5Form: Step5FormGroup = this.fb.nonNullable.group({
     functionalDiagnosis: ['', [Validators.required, Validators.minLength(10)]],
     suggestedTherapies: [[] as string[], [Validators.required, Validators.minLength(1)]],
-    recommendedSessions: [10, [Validators.required, Validators.min(1), Validators.max(60)]],
+    recommendedSessions: this.fb.control<number | null>(null, [
+      Validators.required,
+      Validators.min(1),
+      Validators.max(60),
+    ]),
   });
 
   protected readonly step1Values = toSignal(this.step1Form.valueChanges, {
@@ -243,12 +250,14 @@ export class InitialEvaluationComponent {
 
   protected readonly patientPastHistories = computed<InitialEvaluationRecord[]>(() => {
     const s1 = this.step1Values();
+    if (s1?.isMinorWithoutId) return [];
     const digits = (s1?.cedulaNumber ?? '').replace(/\D/g, '');
     if (!digits) return [];
     const targetCedula = `${s1?.cedulaPrefix ?? 'V-'}${digits}`.toUpperCase();
     const currentNum = s1?.historyNumber ?? '';
     return this.historiesService.histories().filter((h) => {
       if (currentNum && h.historyNumber === currentNum) return false;
+      if (h.isMinorWithoutId) return false;
       const hCedula = `${h.cedulaPrefix}${h.cedulaNumber.replace(/\D/g, '')}`.toUpperCase();
       return hCedula === targetCedula;
     });
@@ -269,6 +278,7 @@ export class InitialEvaluationComponent {
       pharmacologicalTags: [...hist.pharmacologicalTags],
       pharmacologicalNotes: hist.pharmacologicalNotes,
     });
+    this.step2Form.markAsDirty();
   }
 
   protected readonly zonePresets = computed(() =>
@@ -321,6 +331,20 @@ export class InitialEvaluationComponent {
     });
 
     effect(() => {
+      const isMinor = Boolean(this.step1Values()?.isMinorWithoutId);
+      const cedulaCtrl = this.step1Form.controls.cedulaNumber;
+      if (isMinor) {
+        cedulaCtrl.clearValidators();
+        if (cedulaCtrl.value) {
+          cedulaCtrl.setValue('', { emitEvent: false });
+        }
+      } else {
+        cedulaCtrl.setValidators([Validators.required, cedulaDigitsValidator()]);
+      }
+      cedulaCtrl.updateValueAndValidity({ emitEvent: false });
+    });
+
+    effect(() => {
       const interrupts = Boolean(this.step3Values()?.interruptsSleep);
       const sleepCtrl = this.step3Form.controls.sleepNotes;
       if (!interrupts && sleepCtrl.value) {
@@ -363,10 +387,25 @@ export class InitialEvaluationComponent {
   protected async goToStep(target: number): Promise<void> {
     if (target === this.currentStep() || this.savingStep()) return;
 
-    if (target < this.currentStep() || this.isEditMode()) {
+    const isCompletedHistory = this.initialRecord()?.status === 'completada';
+
+    if (isCompletedHistory) {
+      if (!this.validateStep(this.currentStep())) {
+        this.stepSaveError.set(this.getStepValidationMessage(this.currentStep()));
+        return;
+      }
       if (this.step1Form.valid) {
-        const ok = await this.persistCurrentProgress();
-        if (!ok) return;
+        await this.persistCurrentProgress();
+      }
+      this.stepSaveError.set(null);
+      this.currentStep.set(target);
+      this.scrollToTop();
+      return;
+    }
+
+    if (target < this.currentStep()) {
+      if (this.step1Form.valid) {
+        await this.persistCurrentProgress();
       }
       this.currentStep.set(target);
       this.scrollToTop();
@@ -376,14 +415,20 @@ export class InitialEvaluationComponent {
     if (this.canNavigateDirectlyTo(target)) {
       const ok = await this.persistCurrentProgress(this.currentStep());
       if (!ok) return;
+      this.stepSaveError.set(null);
       this.currentStep.set(target);
       this.scrollToTop();
       return;
     }
 
-    if (target === this.currentStep() + 1 && this.validateStep(this.currentStep())) {
+    if (target === this.currentStep() + 1) {
+      if (!this.validateStep(this.currentStep())) {
+        this.stepSaveError.set(this.getStepValidationMessage(this.currentStep()));
+        return;
+      }
       const ok = await this.persistCurrentProgress(this.currentStep());
       if (!ok) return;
+      this.stepSaveError.set(null);
       this.currentStep.set(target);
       this.scrollToTop();
     }
@@ -391,18 +436,53 @@ export class InitialEvaluationComponent {
 
   protected async nextStep(): Promise<void> {
     if (this.savingStep()) return;
-    if (!this.validateStep(this.currentStep())) return;
+    if (!this.validateStep(this.currentStep())) {
+      this.stepSaveError.set(this.getStepValidationMessage(this.currentStep()));
+      return;
+    }
+    this.stepSaveError.set(null);
     const ok = await this.persistCurrentProgress(this.currentStep());
     if (!ok) return;
     this.currentStep.update((s) => Math.min(5, s + 1));
     this.scrollToTop();
   }
 
+  protected hasUnsavedChanges(): boolean {
+    return (
+      this.step1Form.dirty ||
+      this.step2Form.dirty ||
+      this.step3Form.dirty ||
+      this.step4Form.dirty ||
+      this.step5Form.dirty
+    );
+  }
+
+  protected requestCancel(): void {
+    if (this.hasUnsavedChanges()) {
+      this.confirmLeave.set(true);
+      return;
+    }
+    this.cancelled.emit();
+  }
+
+  protected confirmDiscardAndLeave(): void {
+    this.confirmLeave.set(false);
+    this.cancelled.emit();
+  }
+
+  protected cancelLeavePrompt(): void {
+    this.confirmLeave.set(false);
+  }
+
   protected async prevStep(): Promise<void> {
     if (this.savingStep()) return;
+    const isCompletedHistory = this.initialRecord()?.status === 'completada';
+    if (isCompletedHistory && !this.validateStep(this.currentStep())) {
+      this.stepSaveError.set(this.getStepValidationMessage(this.currentStep()));
+      return;
+    }
     if (this.step1Form.valid) {
-      const ok = await this.persistCurrentProgress();
-      if (!ok) return;
+      await this.persistCurrentProgress();
     }
     this.currentStep.update((s) => Math.max(1, s - 1));
     this.scrollToTop();
@@ -424,11 +504,21 @@ export class InitialEvaluationComponent {
         parent = parent.parentElement;
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      const heading = this.elementRef.nativeElement.querySelector('section h2') as HTMLElement | null;
+      if (heading) {
+        if (!heading.hasAttribute('tabindex')) {
+          heading.setAttribute('tabindex', '-1');
+        }
+        heading.focus({ preventScroll: true });
+      }
     });
   }
 
   protected onPrefillFromPatient(patient: Patient): void {
     const cleanCedula = patient.cedula.trim();
+    const isMinor =
+      /menor/i.test(cleanCedula) || (cleanCedula.length > 0 && !/\d/.test(cleanCedula));
     const prefixMatch = /^(V-|E-)\s*(.+)$/i.exec(cleanCedula);
     const cedulaPrefix: CedulaPrefix =
       prefixMatch && prefixMatch[1].toUpperCase() === 'E-' ? 'E-' : 'V-';
@@ -436,13 +526,15 @@ export class InitialEvaluationComponent {
 
     this.step1Form.patchValue({
       fullName: patient.fullName,
+      isMinorWithoutId: isMinor,
       cedulaPrefix,
-      cedulaNumber: formatCedulaThousands(rawDigits),
+      cedulaNumber: isMinor ? '' : formatCedulaThousands(rawDigits),
       birthDate: patient.birthDate ?? this.step1Form.controls.birthDate.value,
       mobilePhone: patient.phone || this.step1Form.controls.mobilePhone.value,
       email: patient.email ?? this.step1Form.controls.email.value,
       address: patient.address ?? this.step1Form.controls.address.value,
     });
+    this.step1Form.markAsDirty();
   }
 
   protected autocompleteNormalFindings(): void {
@@ -459,10 +551,12 @@ export class InitialEvaluationComponent {
       neurologicalNotes: '',
     });
     this.step4Form.controls.amaMeasurements.clear();
+    this.step4Form.markAsDirty();
   }
 
   protected setAmaConserved(conserved: boolean): void {
     this.step4Form.controls.amaConserved.setValue(conserved);
+    this.step4Form.markAsDirty();
     if (conserved) {
       this.step4Form.controls.amaMeasurements.clear();
     } else if (this.step4Form.controls.amaMeasurements.length === 0) {
@@ -475,16 +569,18 @@ export class InitialEvaluationComponent {
       this.fb.nonNullable.group({
         joint: [joint, Validators.required],
         laterality: [laterality as '' | 'Derecha' | 'Izquierda' | 'Bilateral'],
-        activeRom: [0, [Validators.required, Validators.min(0), Validators.max(360)]],
-        passiveRom: [0, [Validators.required, Validators.min(0), Validators.max(360)]],
+        activeRom: this.fb.control<number | null>(null, [Validators.min(0), Validators.max(360)]),
+        passiveRom: this.fb.control<number | null>(null, [Validators.min(0), Validators.max(360)]),
         danielsStrength: [4, [Validators.required, Validators.min(0), Validators.max(5)]],
         painOnMovement: [false],
       }),
     );
+    this.step4Form.markAsDirty();
   }
 
   protected removeAmaRow(index: number): void {
     this.step4Form.controls.amaMeasurements.removeAt(index);
+    this.step4Form.markAsDirty();
   }
 
   protected addSpecialTestRow(
@@ -498,14 +594,22 @@ export class InitialEvaluationComponent {
         result: ['Negativo (-)' as 'Positivo (+)' | 'Negativo (-)'],
       }),
     );
+    this.step4Form.markAsDirty();
   }
 
   protected removeSpecialTestRow(index: number): void {
     this.step4Form.controls.specialTests.removeAt(index);
+    this.step4Form.markAsDirty();
   }
 
   protected applyZonePresets(preset: { movements: string[]; tests: string[] }): void {
     const amaArray = this.step4Form.controls.amaMeasurements;
+    if (amaArray.length === 1) {
+      const first = amaArray.at(0).getRawValue();
+      if (!first.joint.trim() && first.activeRom === null && first.passiveRom === null) {
+        amaArray.removeAt(0);
+      }
+    }
     const existingJoints = new Set(
       amaArray.controls.map((c) => c.controls.joint.value.trim().toLowerCase()),
     );
@@ -514,20 +618,12 @@ export class InitialEvaluationComponent {
         this.addAmaRow(mov);
       }
     }
-
-    const testsArray = this.step4Form.controls.specialTests;
-    const existingTests = new Set(
-      testsArray.controls.map((c) => c.controls.name.value.trim().toLowerCase()),
-    );
-    for (const tst of preset.tests) {
-      if (!existingTests.has(tst.toLowerCase())) {
-        this.addSpecialTestRow(tst);
-      }
-    }
+    this.step4Form.markAsDirty();
   }
 
   protected onExamResultsChange(next: ClinicalTestResult[]): void {
     this.step4Form.controls.examResults.setValue(next);
+    this.step4Form.markAsDirty();
   }
 
   protected finalizeEvaluation(): void {
@@ -576,6 +672,7 @@ export class InitialEvaluationComponent {
     statusOverride?: HistoryStatus,
     explicitRecord?: InitialEvaluationRecord,
   ): Promise<boolean> {
+    if (this.savingStep()) return false;
     if (!this.step1Form.valid) return true;
 
     this.savingStep.set(true);
@@ -593,6 +690,8 @@ export class InitialEvaluationComponent {
 
       await this.historiesService.upsertHistory(record);
       this.maxCompletedStep.set(nextCompleted);
+      this.markAllFormsPristine();
+      this.confirmLeave.set(false);
       this.lastSavedAt.set(
         new Date().toLocaleTimeString('es-VE', {
           hour: '2-digit',
@@ -645,6 +744,7 @@ export class InitialEvaluationComponent {
     const missing: string[] = [];
     if (step === 1) {
       const c = this.step1Form.controls;
+      if (c.admissionDate.invalid) missing.push('Fecha de ingreso');
       if (c.fullName.invalid) missing.push('Nombre completo');
       if (c.cedulaNumber.invalid) missing.push('Cédula');
       if (c.birthDate.invalid) missing.push('Fecha de nacimiento');
@@ -655,15 +755,22 @@ export class InitialEvaluationComponent {
     } else if (step === 2) {
       const c = this.step2Form.controls;
       if (c.medicalDiagnosis.invalid) missing.push('Diagnóstico médico (mín. 5 caracteres)');
+      if (c.personalHistoryNotes.invalid) {
+        missing.push('Detalle de antecedentes personales (Alergias / Cirugías / Implantes)');
+      }
       if (c.anamnesis.invalid) missing.push('Anamnesis (mín. 15 caracteres)');
     } else if (step === 3) {
       if (this.step3Form.controls.evaIntensity.invalid) missing.push('Intensidad del dolor (EVA)');
     } else if (step === 4) {
-      if (this.step4Form.controls.amaMeasurements.invalid) {
+      const amaControls = this.step4Form.controls.amaMeasurements.controls;
+      if (amaControls.some((row) => row.controls.joint.invalid)) {
         missing.push('Articulación / Movimiento en valoración AMA (o elimina la fila vacía)');
       }
+      if (amaControls.some((row) => row.controls.activeRom.invalid || row.controls.passiveRom.invalid)) {
+        missing.push('Rango articular AMA entre 0° y 360°');
+      }
       if (this.step4Form.controls.specialTests.invalid) {
-        missing.push('Nombre de prueba especial (o elimina la fila vacía)');
+        missing.push('Nombre de prueba adicional (o elimina la fila vacía)');
       }
     } else if (step === 5) {
       const c = this.step5Form.controls;
@@ -717,10 +824,16 @@ export class InitialEvaluationComponent {
     const s4 = this.step4Form.getRawValue();
     const s5 = this.step5Form.getRawValue();
 
+    const hasStep2 = status === 'completada' || lastCompletedStep >= 2;
+    const hasStep3 = status === 'completada' || lastCompletedStep >= 3;
+    const hasStep4 = status === 'completada' || lastCompletedStep >= 4;
+    const hasStep5 = status === 'completada' || lastCompletedStep >= 5;
+
     const isShoulderHistory =
       this.defaultBattery() === 'hombro' ||
-      s4.examResults.some((r) => r.region === 'hombro') ||
-      s4.specialTests.some((t) => SHOULDER_BATTERY_TEST_SET.has(t.name));
+      (hasStep4 &&
+        (s4.examResults.some((r) => r.region === 'hombro') ||
+          s4.specialTests.some((t) => SHOULDER_BATTERY_TEST_SET.has(t.name))));
 
     return {
       historyKind: isShoulderHistory ? 'hombro' : 'general',
@@ -730,7 +843,8 @@ export class InitialEvaluationComponent {
       admissionDate: s1.admissionDate,
       fullName: s1.fullName.trim(),
       cedulaPrefix: s1.cedulaPrefix,
-      cedulaNumber: s1.cedulaNumber,
+      cedulaNumber: s1.isMinorWithoutId ? 'Menor sin C.I.' : s1.cedulaNumber,
+      isMinorWithoutId: s1.isMinorWithoutId || undefined,
       birthDate: s1.birthDate,
       age: this.computedAge(),
       dominantHand: s1.dominantHand,
@@ -740,65 +854,79 @@ export class InitialEvaluationComponent {
       email: s1.email.trim(),
       referredBy: s1.referredBy.trim(),
 
-      medicalDiagnosis: s2.medicalDiagnosis.trim(),
-      referencedHistoryNumber: s2.referencedHistoryNumber.trim() || undefined,
-      personalHistoryTags: s2.personalHistoryTags,
-      personalHistoryNotes: this.hidePersonalHistoryNotes() ? '' : s2.personalHistoryNotes.trim(),
-      familyHistoryTags: s2.familyHistoryTags,
-      familyHistoryNotes: this.hideFamilyHistoryNotes() ? '' : s2.familyHistoryNotes.trim(),
-      previousTreatmentsTags: s2.previousTreatmentsTags,
-      previousTreatmentsNotes: this.hidePreviousTreatmentsNotes()
-        ? ''
-        : s2.previousTreatmentsNotes.trim(),
-      pharmacologicalTags: s2.pharmacologicalTags,
-      pharmacologicalNotes: this.hidePharmacologicalNotes() ? '' : s2.pharmacologicalNotes.trim(),
-      anamnesis: s2.anamnesis.trim(),
+      medicalDiagnosis: hasStep2 ? s2.medicalDiagnosis.trim() : '',
+      referencedHistoryNumber: hasStep2
+        ? s2.referencedHistoryNumber.trim() || undefined
+        : undefined,
+      personalHistoryTags: hasStep2 ? s2.personalHistoryTags : [],
+      personalHistoryNotes:
+        hasStep2 && !this.hidePersonalHistoryNotes() ? s2.personalHistoryNotes.trim() : '',
+      familyHistoryTags: hasStep2 ? s2.familyHistoryTags : [],
+      familyHistoryNotes:
+        hasStep2 && !this.hideFamilyHistoryNotes() ? s2.familyHistoryNotes.trim() : '',
+      previousTreatmentsTags: hasStep2 ? s2.previousTreatmentsTags : [],
+      previousTreatmentsNotes:
+        hasStep2 && !this.hidePreviousTreatmentsNotes()
+          ? s2.previousTreatmentsNotes.trim()
+          : '',
+      pharmacologicalTags: hasStep2 ? s2.pharmacologicalTags : [],
+      pharmacologicalNotes:
+        hasStep2 && !this.hidePharmacologicalNotes() ? s2.pharmacologicalNotes.trim() : '',
+      anamnesis: hasStep2 ? s2.anamnesis.trim() : '',
 
-      affectedZones: s3.affectedZones,
-      evaIntensity: s3.evaIntensity ?? 0,
-      painTypes: s3.painTypes,
-      painDepth: s3.painDepth,
-      painPhase: s3.painPhase,
-      anomalousSensations: s3.anomalousSensations,
-      painBehaviorTags: s3.painBehaviorTags,
-      painBehaviorNotes: s3.painBehaviorNotes.trim(),
-      interruptsSleep: s3.interruptsSleep,
-      sleepNotes: s3.interruptsSleep ? s3.sleepNotes.trim() : '',
-      aggravatingFactors: s3.aggravatingFactors,
-      mitigatingFactors: s3.mitigatingFactors,
-      functionalLimitations: s3.functionalLimitations,
+      affectedZones: hasStep3 ? s3.affectedZones : [],
+      evaIntensity: hasStep3 ? s3.evaIntensity : null,
+      painTypes: hasStep3 ? s3.painTypes : [],
+      painDepth: hasStep3 ? s3.painDepth : null,
+      painPhase: hasStep3 ? s3.painPhase : null,
+      anomalousSensations: hasStep3 ? s3.anomalousSensations : [],
+      painBehaviorTags: hasStep3 ? s3.painBehaviorTags : [],
+      painBehaviorNotes: hasStep3 ? s3.painBehaviorNotes.trim() : '',
+      interruptsSleep: hasStep3 ? s3.interruptsSleep : false,
+      sleepNotes: hasStep3 && s3.interruptsSleep ? s3.sleepNotes.trim() : '',
+      aggravatingFactors: hasStep3 ? s3.aggravatingFactors : [],
+      mitigatingFactors: hasStep3 ? s3.mitigatingFactors : [],
+      functionalLimitations: hasStep3 ? s3.functionalLimitations : [],
 
-      paraclinicalTags: s4.paraclinicalTags,
-      ...this.buildParaclinicalFields(s4.paraclinicalTags, s4.paraclinicalDetails, s4.paraclinicalNotes),
-      gaitPostureTags: s4.gaitPostureTags,
-      gaitPostureNotes: this.hideGaitPostureNotes() ? '' : s4.gaitPostureNotes.trim(),
-      amaMeasurements: s4.amaConserved
-        ? []
-        : s4.amaMeasurements.map((m) => ({
-            joint: String(m.joint),
-            ...(m.laterality ? { laterality: m.laterality } : {}),
-            activeRom: Number(m.activeRom),
-            passiveRom: Number(m.passiveRom),
-            danielsStrength: Number(m.danielsStrength),
-            painOnMovement: Boolean(m.painOnMovement),
-          })),
-      palpationTags: s4.palpationTags,
-      palpationNotes: this.hidePalpationNotes()
-        ? 'Sin hallazgos'
-        : [s4.palpationTags.join(', '), s4.palpationNotes.trim()]
-            .filter(Boolean)
-            .join(' — '),
-      specialTests: s4.specialTests.map((t) => ({
-        name: String(t.name),
-        ...(t.laterality ? { laterality: t.laterality } : {}),
-        result: t.result as 'Positivo (+)' | 'Negativo (-)',
-      })),
-      ...(s4.examResults.length > 0 ? { examResults: s4.examResults } : {}),
-      neurologicalTags: s4.neurologicalTags,
-      neurologicalNotes: this.hideNeurologicalNotes() ? '' : s4.neurologicalNotes.trim(),
-      functionalDiagnosis: s5.functionalDiagnosis.trim(),
-      suggestedTherapies: s5.suggestedTherapies,
-      recommendedSessions: Number(s5.recommendedSessions),
+      paraclinicalTags: hasStep4 ? s4.paraclinicalTags : [],
+      ...(hasStep4
+        ? this.buildParaclinicalFields(
+            s4.paraclinicalTags,
+            s4.paraclinicalDetails,
+            s4.paraclinicalNotes,
+          )
+        : { paraclinicalNotes: '', paraclinicalDetails: undefined }),
+      gaitPostureTags: hasStep4 ? s4.gaitPostureTags : [],
+      gaitPostureNotes:
+        hasStep4 && !this.hideGaitPostureNotes() ? s4.gaitPostureNotes.trim() : '',
+      amaMeasurements:
+        !hasStep4 || s4.amaConserved
+          ? []
+          : s4.amaMeasurements.map((m) => ({
+              joint: String(m.joint),
+              ...(m.laterality ? { laterality: m.laterality } : {}),
+              activeRom: m.activeRom !== null && m.activeRom !== undefined && String(m.activeRom) !== '' ? Number(m.activeRom) : null,
+              passiveRom: m.passiveRom !== null && m.passiveRom !== undefined && String(m.passiveRom) !== '' ? Number(m.passiveRom) : null,
+              danielsStrength: Number(m.danielsStrength),
+              painOnMovement: Boolean(m.painOnMovement),
+            })),
+      palpationTags: hasStep4 ? s4.palpationTags : [],
+      palpationNotes: !hasStep4 || this.hidePalpationNotes() ? '' : s4.palpationNotes.trim(),
+      specialTests: hasStep4
+        ? s4.specialTests.map((t) => ({
+            name: String(t.name),
+            ...(t.laterality ? { laterality: t.laterality } : {}),
+            result: t.result as 'Positivo (+)' | 'Negativo (-)',
+          }))
+        : [],
+      ...(hasStep4 && s4.examResults.length > 0 ? { examResults: s4.examResults } : {}),
+      neurologicalTags: hasStep4 ? s4.neurologicalTags : [],
+      neurologicalNotes:
+        hasStep4 && !this.hideNeurologicalNotes() ? s4.neurologicalNotes.trim() : '',
+      functionalDiagnosis: hasStep5 ? s5.functionalDiagnosis.trim() : '',
+      suggestedTherapies: hasStep5 ? s5.suggestedTherapies : [],
+      recommendedSessions:
+        hasStep5 && s5.recommendedSessions != null ? Number(s5.recommendedSessions) : null,
     };
   }
 
@@ -822,12 +950,18 @@ export class InitialEvaluationComponent {
     this.step4Attempted.set(false);
     this.step5Attempted.set(false);
 
+    const isMinor =
+      Boolean(rec.isMinorWithoutId) ||
+      /menor/i.test(rec.cedulaNumber) ||
+      (rec.cedulaNumber.trim().length > 0 && !/\d/.test(rec.cedulaNumber));
+
     this.step1Form.patchValue({
       historyNumber: rec.historyNumber,
       admissionDate: rec.admissionDate,
       fullName: rec.fullName,
       cedulaPrefix: rec.cedulaPrefix,
-      cedulaNumber: rec.cedulaNumber,
+      cedulaNumber: isMinor ? '' : rec.cedulaNumber,
+      isMinorWithoutId: isMinor,
       birthDate: rec.birthDate,
       dominantHand: rec.dominantHand,
       occupation: rec.occupation,
@@ -851,20 +985,23 @@ export class InitialEvaluationComponent {
       anamnesis: rec.anamnesis,
     });
 
+    const hasStep3 = !isPrefilledNew && isStepCompleted(rec, 3);
+    const hasStep5 = !isPrefilledNew && isStepCompleted(rec, 5);
+
     this.step3Form.patchValue({
-      affectedZones: [...rec.affectedZones],
-      evaIntensity: isPrefilledNew ? null : rec.evaIntensity,
-      painTypes: [...rec.painTypes],
-      painDepth: rec.painDepth,
-      painPhase: rec.painPhase,
-      anomalousSensations: [...rec.anomalousSensations],
-      painBehaviorTags: [...rec.painBehaviorTags],
-      painBehaviorNotes: rec.painBehaviorNotes,
-      interruptsSleep: rec.interruptsSleep,
-      sleepNotes: rec.sleepNotes,
-      aggravatingFactors: [...rec.aggravatingFactors],
-      mitigatingFactors: [...rec.mitigatingFactors],
-      functionalLimitations: [...rec.functionalLimitations],
+      affectedZones: hasStep3 ? [...rec.affectedZones] : [],
+      evaIntensity: hasStep3 ? rec.evaIntensity : null,
+      painTypes: hasStep3 ? [...rec.painTypes] : [],
+      painDepth: hasStep3 ? rec.painDepth : null,
+      painPhase: hasStep3 ? rec.painPhase : null,
+      anomalousSensations: hasStep3 ? [...rec.anomalousSensations] : [],
+      painBehaviorTags: hasStep3 ? [...rec.painBehaviorTags] : [],
+      painBehaviorNotes: hasStep3 ? rec.painBehaviorNotes : '',
+      interruptsSleep: hasStep3 ? rec.interruptsSleep : false,
+      sleepNotes: hasStep3 ? rec.sleepNotes : '',
+      aggravatingFactors: hasStep3 ? [...rec.aggravatingFactors] : [],
+      mitigatingFactors: hasStep3 ? [...rec.mitigatingFactors] : [],
+      functionalLimitations: hasStep3 ? [...rec.functionalLimitations] : [],
     });
 
     this.step4Form.controls.amaMeasurements.clear();
@@ -873,8 +1010,14 @@ export class InitialEvaluationComponent {
         this.fb.nonNullable.group({
           joint: [m.joint, Validators.required],
           laterality: [(m.laterality ?? '') as '' | 'Derecha' | 'Izquierda' | 'Bilateral'],
-          activeRom: [m.activeRom, [Validators.required, Validators.min(0), Validators.max(360)]],
-          passiveRom: [m.passiveRom, [Validators.required, Validators.min(0), Validators.max(360)]],
+          activeRom: this.fb.control<number | null>(m.activeRom ?? null, [
+            Validators.min(0),
+            Validators.max(360),
+          ]),
+          passiveRom: this.fb.control<number | null>(m.passiveRom ?? null, [
+            Validators.min(0),
+            Validators.max(360),
+          ]),
           danielsStrength: [m.danielsStrength, [Validators.required, Validators.min(0), Validators.max(5)]],
           painOnMovement: [m.painOnMovement],
         }),
@@ -904,6 +1047,19 @@ export class InitialEvaluationComponent {
       loadedParaclinicalDetails[activeStudies[0]] = rec.paraclinicalNotes.trim();
     }
 
+    const rawPalpationTags = [...(rec.palpationTags ?? [])];
+    let cleanPalpationNotes = rec.palpationNotes ?? '';
+    if (cleanPalpationNotes === 'Sin hallazgos' && rawPalpationTags.includes('Sin hallazgos')) {
+      cleanPalpationNotes = '';
+    } else if (rawPalpationTags.length > 0) {
+      const joinedTags = rawPalpationTags.join(', ');
+      if (cleanPalpationNotes === joinedTags) {
+        cleanPalpationNotes = '';
+      } else if (cleanPalpationNotes.startsWith(`${joinedTags} — `)) {
+        cleanPalpationNotes = cleanPalpationNotes.slice(joinedTags.length + 3);
+      }
+    }
+
     this.step4Form.patchValue({
       paraclinicalTags: [...rec.paraclinicalTags],
       paraclinicalNotes: rec.paraclinicalNotes,
@@ -911,18 +1067,29 @@ export class InitialEvaluationComponent {
       gaitPostureTags: [...rec.gaitPostureTags],
       gaitPostureNotes: rec.gaitPostureNotes,
       amaConserved: rec.amaMeasurements.length === 0,
-      palpationTags: [...(rec.palpationTags ?? [])],
-      palpationNotes: rec.palpationNotes,
+      palpationTags: rawPalpationTags,
+      palpationNotes: cleanPalpationNotes,
       examResults: [...(rec.examResults ?? [])],
       neurologicalTags: [...rec.neurologicalTags],
       neurologicalNotes: rec.neurologicalNotes,
     });
 
     this.step5Form.patchValue({
-      functionalDiagnosis: rec.functionalDiagnosis,
-      suggestedTherapies: rec.suggestedTherapies.map(normalizeLegacyTherapyName),
-      recommendedSessions: rec.recommendedSessions,
+      functionalDiagnosis: hasStep5 ? rec.functionalDiagnosis : '',
+      suggestedTherapies: hasStep5 ? rec.suggestedTherapies.map(normalizeLegacyTherapyName) : [],
+      recommendedSessions: hasStep5 ? rec.recommendedSessions : null,
     });
+
+    this.markAllFormsPristine();
+    this.confirmLeave.set(false);
+  }
+
+  private markAllFormsPristine(): void {
+    this.step1Form.markAsPristine();
+    this.step2Form.markAsPristine();
+    this.step3Form.markAsPristine();
+    this.step4Form.markAsPristine();
+    this.step5Form.markAsPristine();
   }
 
   private resetForm(historyNumber = 'HIST-2026-001'): void {
@@ -942,6 +1109,7 @@ export class InitialEvaluationComponent {
       fullName: '',
       cedulaPrefix: 'V-',
       cedulaNumber: '',
+      isMinorWithoutId: false,
       birthDate: '',
       dominantHand: 'Diestro',
       occupation: '',
@@ -968,8 +1136,8 @@ export class InitialEvaluationComponent {
     this.step3Form.reset({
       affectedZones: [],
       evaIntensity: null,
-      painDepth: 'Profundo',
-      painPhase: 'Aguda',
+      painDepth: null,
+      painPhase: null,
       painTypes: [],
       anomalousSensations: [],
       painBehaviorTags: [],
@@ -998,10 +1166,12 @@ export class InitialEvaluationComponent {
     this.step5Form.reset({
       functionalDiagnosis: '',
       suggestedTherapies: [],
-      recommendedSessions: 10,
+      recommendedSessions: null,
     });
 
     this.step4Form.controls.amaMeasurements.clear();
     this.step4Form.controls.specialTests.clear();
+    this.markAllFormsPristine();
+    this.confirmLeave.set(false);
   }
 }

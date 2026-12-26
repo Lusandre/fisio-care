@@ -70,12 +70,14 @@ export class AuthService {
   private readonly _profile = signal<StaffProfile | null>(null);
   private readonly _demoProfile = signal<StaffProfile | null>(this.loadDemoProfile());
   private readonly _loading = signal<boolean>(environment.useSupabase);
+  private readonly _signingOut = signal<boolean>(false);
 
   private readonly readyPromise: Promise<void>;
 
   readonly user = this._user.asReadonly();
   readonly profile = computed(() => this._profile() ?? this._demoProfile());
   readonly loading = this._loading.asReadonly();
+  readonly signingOut = this._signingOut.asReadonly();
 
   readonly isAuthenticated = computed(
     () => this._demoProfile() !== null || this._user() !== null,
@@ -239,17 +241,30 @@ export class AuthService {
   }
 
   async signOut(): Promise<void> {
-    if (environment.useSupabase) {
-      await this.supabase.auth.signOut();
-    }
-    this._user.set(null);
-    this._profile.set(null);
-    this._demoProfile.set(null);
+    if (this._signingOut()) return;
+    this._signingOut.set(true);
     try {
-      localStorage.removeItem(DEMO_ROLE_STORAGE_KEY);
-    } catch {
-      // Ignorar
+      if (environment.useSupabase) {
+        try {
+          await this.supabase.auth.signOut();
+        } catch {
+          // Continuar limpieza local incluso si el Wi-Fi de la clínica está inestable
+        }
+      }
+      this._user.set(null);
+      this._profile.set(null);
+      this._demoProfile.set(null);
+      try {
+        localStorage.removeItem(DEMO_ROLE_STORAGE_KEY);
+        localStorage.removeItem('fisio_clinic_demo_v1');
+        localStorage.removeItem('fisio_station_v2');
+        localStorage.removeItem('fisio_station_timers_v1');
+      } catch {
+        // Ignorar
+      }
+      await this.router.navigate(['/login']);
+    } finally {
+      this._signingOut.set(false);
     }
-    void this.router.navigate(['/login']);
   }
 }

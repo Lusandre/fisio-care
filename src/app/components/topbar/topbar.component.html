@@ -1,23 +1,29 @@
 <header
-  class="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:px-4 lg:h-12 print:hidden"
+  class="border-border bg-card text-foreground flex h-14 shrink-0 items-center justify-between gap-2 border-b px-3 sm:px-4 lg:h-12 print:hidden"
 >
-  <!-- Izquierda: Botón menú móvil + Brand FisioCare -->
-  <div class="flex min-w-0 items-center gap-2.5 sm:justify-self-start">
+  <!-- Izquierda: Botón menú móvil + Brand Somos Fisio / FisioCare -->
+  <div class="flex min-w-0 items-center gap-2.5">
     <button
+      #mobileMenuBtn
       type="button"
       (click)="openMobileMenu.emit()"
+      [attr.aria-expanded]="mobileMenuOpen()"
+      aria-controls="app-sidebar-drawer"
       aria-label="Abrir menú lateral"
-      class="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E] lg:hidden"
+      class="border-border text-foreground hover:bg-muted focus-visible:outline-ring flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 lg:hidden"
     >
       <ng-icon name="lucideMenu" size="20" aria-hidden="true" />
     </button>
 
-    <div class="flex min-w-0 items-center gap-2.5">
+    <a
+      [routerLink]="auth.defaultRouteForRole()"
+      class="focus-visible:outline-ring flex min-w-0 items-center gap-2.5 rounded-lg py-1 pr-1 focus-visible:outline-2 focus-visible:outline-offset-2"
+    >
       <div
-        class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#0F766E] text-white shadow-xs lg:size-7"
+        class="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-lg shadow-xs lg:size-7"
         aria-hidden="true"
       >
-        <svg viewBox="0 0 36 36" class="size-5 text-white lg:size-4" fill="none">
+        <svg viewBox="0 0 36 36" class="size-5 lg:size-4" fill="none">
           <rect x="15" y="5" width="6" height="26" rx="3" fill="currentColor" opacity="0.95" />
           <rect x="5" y="15" width="26" height="6" rx="3" fill="currentColor" opacity="0.95" />
           <path
@@ -29,112 +35,128 @@
         </svg>
       </div>
       <div class="min-w-0">
-        <p class="truncate text-sm font-bold tracking-tight text-slate-900">FisioCare</p>
-        <p class="hidden truncate text-[11px] font-medium text-teal-700 sm:block">Control Clínico</p>
+        <p class="text-foreground truncate text-sm font-bold tracking-tight">Somos Fisio</p>
+        <p class="text-primary hidden truncate text-[11px] font-medium sm:block">FisioCare · Control Clínico</p>
       </div>
-    </div>
+    </a>
   </div>
 
-  <!-- Centro (solo >= sm): Usuario autenticado -->
-  <div class="hidden min-w-0 justify-self-center sm:block">
-    @if (auth.profile(); as prof) {
-      <div
-        class="flex items-center gap-2 rounded-full border border-slate-200/80 bg-slate-50/80 py-0.5 pr-2.5 pl-1"
-      >
+  <!-- Derecha: Menú de usuario unificado (avatar en móvil / ficha desplegable en tablet y escritorio) -->
+  <div class="relative flex min-w-0 items-center">
+    @if (auth.loading() && !auth.profile()) {
+      <div role="status" aria-live="polite" class="flex items-center">
+        <span class="sr-only">Cargando perfil de usuario...</span>
+        <div class="bg-muted motion-safe:animate-pulse size-9 rounded-full sm:hidden" aria-hidden="true"></div>
         <div
-          class="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#0F766E] text-[11px] font-bold text-white"
+          class="border-border bg-muted/50 hidden items-center gap-2 rounded-full border py-1 pr-3 pl-1.5 sm:flex"
           aria-hidden="true"
         >
-          {{ prof.avatarInitials }}
-        </div>
-        <div class="min-w-0 max-w-56">
-          <p class="truncate text-xs font-semibold text-slate-900">{{ prof.fullName }}</p>
-          <p class="truncate text-[11px] font-medium text-[#0F766E]">{{ auth.roleLabel() }}</p>
-        </div>
-      </div>
-    } @else if (auth.loading()) {
-      <div
-        class="flex items-center gap-2 rounded-full border border-slate-200/80 bg-slate-50/80 py-1 pr-3 pl-1.5"
-        aria-hidden="true"
-      >
-        <div class="bg-muted motion-safe:animate-pulse size-6 rounded-full"></div>
-        <div class="flex flex-col gap-1">
-          <div class="bg-muted motion-safe:animate-pulse h-2.5 w-24 rounded"></div>
-          <div class="bg-muted motion-safe:animate-pulse h-2 w-16 rounded"></div>
-        </div>
-      </div>
-    }
-  </div>
-
-  <!-- Derecha: Menú de avatar en móvil / Botón Cerrar sesión en escritorio -->
-  <div class="flex items-center sm:justify-self-end">
-    <!-- Móvil (< sm): Avatar desplegable -->
-    <div class="relative sm:hidden">
-      @if (auth.profile(); as prof) {
-        <button
-          type="button"
-          (click)="toggleUserMenu()"
-          [attr.aria-expanded]="userMenuOpen()"
-          aria-haspopup="menu"
-          aria-label="Menú de usuario"
-          class="flex min-h-11 min-w-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
-        >
-          <span
-            class="flex size-9 items-center justify-center rounded-full bg-[#0F766E] text-xs font-bold text-white shadow-xs ring-2 ring-teal-700/15"
-            aria-hidden="true"
-          >
-            {{ prof.avatarInitials }}
-          </span>
-        </button>
-
-        @if (userMenuOpen()) {
-          <div
-            class="fixed inset-0 z-40"
-            aria-hidden="true"
-            (click)="closeUserMenu()"
-          ></div>
-
-          <div
-            role="menu"
-            aria-label="Opciones de usuario"
-            class="border-border bg-card absolute top-full right-0 z-50 mt-2 w-60 rounded-xl border p-3 shadow-lg"
-          >
-            <div class="flex flex-col gap-0.5 pb-2.5">
-              <p class="truncate text-sm font-semibold text-slate-900">{{ prof.fullName }}</p>
-              <p class="truncate text-xs font-medium text-[#0F766E]">{{ auth.roleLabel() }}</p>
-            </div>
-
-            <div class="border-border border-t pt-2">
-              <button
-                type="button"
-                role="menuitem"
-                (click)="signOut()"
-                class="flex min-h-11 w-full items-center gap-2 rounded-lg px-2.5 text-left text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
-              >
-                <ng-icon name="lucideLogOut" size="16" aria-hidden="true" />
-                <span>Cerrar sesión</span>
-              </button>
-            </div>
+          <div class="bg-muted motion-safe:animate-pulse size-6 rounded-full"></div>
+          <div class="flex flex-col gap-1">
+            <div class="bg-muted motion-safe:animate-pulse h-2.5 w-24 rounded"></div>
+            <div class="bg-muted motion-safe:animate-pulse h-2 w-16 rounded"></div>
           </div>
-        }
-      } @else if (auth.loading()) {
-        <div
-          class="bg-muted motion-safe:animate-pulse size-9 rounded-full"
+        </div>
+      </div>
+    } @else {
+      @let prof = auth.profile();
+      <button
+        #userMenuBtn
+        type="button"
+        (click)="toggleUserMenu()"
+        [attr.aria-expanded]="userMenuOpen()"
+        aria-controls="topbar-user-popover"
+        [attr.aria-label]="prof ? 'Menú de usuario: ' + prof.fullName : 'Menú de usuario'"
+        class="focus-visible:outline-ring sm:border-border sm:bg-muted/50 sm:hover:bg-muted flex min-h-11 min-w-11 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-2 sm:border sm:py-0.5 sm:pr-2.5 sm:pl-1 lg:min-h-9"
+      >
+        <span
+          class="bg-primary text-primary-foreground flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold shadow-xs sm:size-7 sm:text-[11px]"
           aria-hidden="true"
-        ></div>
-      }
-    </div>
+        >
+          {{ prof?.avatarInitials ?? 'US' }}
+        </span>
 
-    <!-- Escritorio / Tablet (>= sm): Cerrar sesión -->
-    <button
-      type="button"
-      (click)="signOut()"
-      aria-label="Cerrar sesión"
-      title="Cerrar sesión"
-      class="hidden min-h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E] sm:flex lg:min-h-8"
-    >
-      <ng-icon name="lucideLogOut" size="17" aria-hidden="true" />
-      <span>Cerrar sesión</span>
-    </button>
+        <div class="hidden min-w-0 max-w-48 text-left sm:block">
+          <p class="text-foreground truncate text-xs font-semibold leading-tight">
+            {{ prof?.fullName ?? 'Usuario conectado' }}
+          </p>
+          <p class="text-primary truncate text-[11px] font-medium leading-tight">
+            {{ auth.roleLabel() || 'Sesión activa' }}
+          </p>
+        </div>
+
+        <ng-icon
+          name="lucideChevronDown"
+          size="14"
+          class="text-muted-foreground hidden shrink-0 transition-transform sm:block"
+          [class.rotate-180]="userMenuOpen()"
+          aria-hidden="true"
+        />
+      </button>
+
+      @if (userMenuOpen()) {
+        <div
+          class="fixed inset-0 z-40"
+          aria-hidden="true"
+          (click)="closeUserMenu(false)"
+        ></div>
+
+        <div
+          id="topbar-user-popover"
+          aria-label="Opciones de usuario"
+          class="border-border bg-popover text-popover-foreground absolute top-full right-0 z-50 mt-2 w-64 rounded-xl border p-3 shadow-lg"
+        >
+          <div class="flex flex-col gap-0.5 pb-2.5">
+            <p class="text-foreground truncate text-sm font-semibold">
+              {{ prof?.fullName ?? 'Usuario conectado' }}
+            </p>
+            <p class="text-primary truncate text-xs font-medium">
+              {{ auth.roleLabel() || 'Sesión activa' }}
+            </p>
+          </div>
+
+          @if (confirmingSignOut()) {
+            <div
+              role="alert"
+              class="mb-2.5 flex flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-100"
+            >
+              <p class="font-medium leading-snug">
+                Hay un temporizador activo en sala. ¿Seguro que deseas cerrar sesión?
+              </p>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  (click)="cancelSignOut()"
+                  class="border-border bg-card text-foreground hover:bg-muted min-h-10 flex-1 rounded-md border px-2 text-xs font-medium"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  (click)="requestSignOut()"
+                  [disabled]="auth.signingOut()"
+                  class="bg-destructive text-destructive-foreground min-h-10 flex-1 rounded-md px-2 text-xs font-semibold disabled:opacity-60"
+                >
+                  Salir
+                </button>
+              </div>
+            </div>
+          }
+
+          <div class="border-border border-t pt-2">
+            <button
+              #logoutBtn
+              type="button"
+              (click)="requestSignOut()"
+              [disabled]="auth.signingOut()"
+              class="focus-visible:outline-ring flex min-h-11 w-full items-center gap-2 rounded-lg px-2.5 text-left text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 dark:text-rose-300 dark:hover:bg-rose-950/50"
+            >
+              <ng-icon name="lucideLogOut" size="16" aria-hidden="true" />
+              <span>{{ auth.signingOut() ? 'Cerrando sesión...' : 'Cerrar sesión' }}</span>
+            </button>
+          </div>
+        </div>
+      }
+    }
   </div>
 </header>

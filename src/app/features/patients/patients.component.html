@@ -42,10 +42,10 @@
   }
 } @else {
   <div class="flex flex-col gap-5">
-    <!-- Encabezado (se oculta en móvil al abrir la ficha del paciente para dar espacio al contenido) -->
+    <!-- Encabezado (se compacta en móvil al abrir la ficha manteniendo el h1 accesible) -->
     <div
-      [class.hidden]="mobileShowDetail()"
-      class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between lg:flex"
+      [class.sr-only]="mobileShowDetail()"
+      class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between lg:not-sr-only lg:flex"
     >
       <div class="flex flex-col gap-1">
         <h1 class="text-foreground text-2xl font-bold tracking-tight">
@@ -60,14 +60,48 @@
         <button
           hlmBtn
           type="button"
-          class="min-h-11 gap-2 sm:min-h-9"
+          class="min-h-11 gap-2 lg:min-h-9"
           (click)="openCreateHistory('general')"
         >
           <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
-          <span>Nueva Historia Clínica</span>
+          <span>Nuevo paciente</span>
         </button>
       }
     </div>
+
+    <!-- Notificación flotante fija (siempre visible aunque haya scroll) -->
+    @if (feedbackMessage(); as msg) {
+      <div
+        role="status"
+        aria-live="polite"
+        (mouseenter)="pauseFeedbackDismiss()"
+        (mouseleave)="resumeFeedbackDismiss()"
+        (focusin)="pauseFeedbackDismiss()"
+        (focusout)="resumeFeedbackDismiss()"
+        class="fixed inset-x-4 bottom-4 z-50 flex items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-950 shadow-lg sm:inset-x-auto sm:right-6 sm:max-w-md dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-100"
+      >
+        <div class="flex items-center gap-2.5">
+          <ng-icon
+            name="lucideCheckCircle2"
+            size="18"
+            class="shrink-0 text-emerald-600 dark:text-emerald-400"
+            aria-hidden="true"
+          />
+          <span class="font-medium">{{ msg }}</span>
+        </div>
+        <button
+          hlmBtn
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          class="min-h-11 min-w-11 shrink-0 text-emerald-800 hover:bg-emerald-100 lg:min-h-8 lg:min-w-8 dark:text-emerald-200 dark:hover:bg-emerald-900/50"
+          aria-label="Cerrar notificación"
+          (click)="dismissFeedback()"
+        >
+          <ng-icon name="lucideX" size="16" aria-hidden="true" />
+        </button>
+      </div>
+    }
 
     <!-- Master-Detail -->
     <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -140,23 +174,47 @@
                     </span>
                   </div>
                   <p class="text-muted-foreground mt-0.5 truncate text-xs">
-                    {{ patient.cedula }} · {{ patient.phone }}
-                    @if (patient.email) {
-                      · {{ patient.email }}
-                    }
+                    {{ patient.cedula }}@if (patient.phone) { · {{ patient.phone }} }@if (patient.email) { · {{ patient.email }} }
                   </p>
                 </div>
               </div>
 
-              <!-- Acciones rápidas (simétricas en móvil, sin botones huérfanos) -->
-              <div class="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center">
+              @if (clinicalSafetyAlerts().length > 0) {
+                <div
+                  role="note"
+                  aria-label="Alertas clínicas de seguridad del paciente"
+                  class="flex flex-wrap items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-100"
+                >
+                  <span class="inline-flex items-center gap-1.5 font-bold">
+                    <ng-icon
+                      name="lucideAlertTriangle"
+                      size="15"
+                      class="shrink-0 text-amber-700 dark:text-amber-300"
+                      aria-hidden="true"
+                    />
+                    <span>Alerta clínica:</span>
+                  </span>
+                  <div class="flex flex-wrap gap-1.5">
+                    @for (alertTag of clinicalSafetyAlerts(); track alertTag) {
+                      <span
+                        class="rounded-md border border-amber-400/70 bg-amber-100/80 px-2 py-0.5 text-[11px] font-semibold text-amber-950 dark:border-amber-600 dark:bg-amber-900/60 dark:text-amber-100"
+                      >
+                        {{ alertTag }}
+                      </span>
+                    }
+                  </div>
+                </div>
+              }
+
+              <!-- Acciones rápidas (jerarquía clara: Caja o WhatsApp destacan, 44px hasta tablet) -->
+              <div class="flex flex-wrap items-center gap-2">
                 @if (canEditPatient()) {
                   <button
                     hlmBtn
                     type="button"
                     variant="outline"
                     size="sm"
-                    class="hidden min-h-9 gap-1.5 text-xs lg:inline-flex"
+                    class="hidden min-h-11 gap-1.5 text-xs lg:inline-flex lg:min-h-9"
                     (click)="openEditPatient(patient)"
                   >
                     <ng-icon name="lucidePencil" size="14" aria-hidden="true" />
@@ -172,7 +230,7 @@
                     [href]="patientWhatsAppUrl(patient)"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="min-h-11 min-w-0 gap-1.5 border-emerald-200 px-2 text-xs text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 sm:min-h-9 sm:px-3"
+                    class="min-h-11 min-w-0 flex-1 gap-1.5 border-emerald-200 px-3 text-xs text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 sm:flex-none lg:min-h-9 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950/50"
                   >
                     <ng-icon name="lucideMessageCircle" size="14" class="shrink-0" aria-hidden="true" />
                     <span class="truncate">WhatsApp</span>
@@ -184,20 +242,45 @@
                   variant="outline"
                   size="sm"
                   [routerLink]="['/presupuestos']"
-                  [queryParams]="patientHistories()[0] ? { historyNumber: patientHistories()[0].historyNumber } : null"
-                  class="min-h-11 min-w-0 gap-1.5 px-2 text-xs sm:min-h-9 sm:px-3"
+                  [queryParams]="
+                    latestCompletedHistory()
+                      ? { historyNumber: latestCompletedHistory()!.historyNumber }
+                      : { search: patient.cedula }
+                  "
+                  [attr.title]="
+                    latestCompletedHistory()
+                      ? 'Abrir presupuestos vinculados a ' + latestCompletedHistory()!.historyNumber
+                      : 'Ver presupuestos de ' + patient.fullName
+                  "
+                  class="min-h-11 min-w-0 flex-1 gap-1.5 px-3 text-xs sm:flex-none lg:min-h-9"
                 >
                   <ng-icon name="lucideFileText" size="14" class="shrink-0" aria-hidden="true" />
-                  <span class="truncate">Presupuestos</span>
+                  <span class="truncate">
+                    Presupuestos@if (latestCompletedHistory(); as doneHist) {
+                      @if (patientHistories().length > 1) { ({{ doneHist.historyNumber }}) }
+                    }
+                  </span>
                 </a>
+
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  class="min-h-11 min-w-0 flex-1 gap-1.5 px-3 text-xs sm:flex-none lg:min-h-9"
+                  (click)="openAiExportDialog(patient)"
+                >
+                  <ng-icon name="lucideSparkles" size="14" class="text-primary shrink-0" aria-hidden="true" />
+                  <span class="truncate">Exportar para IA</span>
+                </button>
 
                 @if (canAccessCashier()) {
                   <a
                     hlmBtn
-                    variant="outline"
                     size="sm"
                     [routerLink]="['/caja']"
-                    class="min-h-11 min-w-0 gap-1.5 px-2 text-xs sm:min-h-9 sm:px-3"
+                    [queryParams]="{ patientId: patient.id }"
+                    class="min-h-11 min-w-0 flex-1 gap-1.5 px-3 text-xs sm:flex-none lg:min-h-9"
                   >
                     <ng-icon name="lucideWallet" size="14" class="shrink-0" aria-hidden="true" />
                     <span class="truncate">Caja</span>
@@ -206,53 +289,68 @@
               </div>
             </div>
 
-            <!-- Tabs en una sola fila (control segmentado en móvil) -->
+            <!-- Tabs en una sola fila (44px en móvil y tablet) -->
             <div
               role="tablist"
               aria-label="Secciones de la ficha del paciente"
               class="bg-muted/60 grid grid-cols-3 gap-1 rounded-xl p-1 sm:inline-flex sm:w-fit"
             >
               <button
+                #tabBtn
+                id="patient-tab-datos"
                 type="button"
                 role="tab"
+                aria-controls="patient-panel-datos"
                 [attr.aria-selected]="activeTab() === 'datos'"
+                [attr.tabindex]="activeTab() === 'datos' ? 0 : -1"
                 [class]="
                   activeTab() === 'datos'
                     ? 'bg-card text-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground'
                 "
-                class="min-h-10 rounded-lg px-2 py-1.5 text-center text-xs font-semibold transition-all sm:min-h-9 sm:px-3.5"
-                (click)="activeTab.set('datos')"
+                class="focus-visible:ring-ring min-h-11 rounded-lg px-2 py-1.5 text-center text-xs font-semibold transition-all focus-visible:ring-2 focus-visible:outline-none sm:px-3.5 lg:min-h-9"
+                (click)="setActiveTab('datos')"
+                (keydown)="onTabKeydown($event, 'datos')"
               >
                 <span class="sm:hidden">Resumen</span>
                 <span class="hidden sm:inline">Resumen y Saldos</span>
               </button>
               <button
+                #tabBtn
+                id="patient-tab-historias"
                 type="button"
                 role="tab"
+                aria-controls="patient-panel-historias"
                 [attr.aria-selected]="activeTab() === 'historias'"
+                [attr.tabindex]="activeTab() === 'historias' ? 0 : -1"
                 [class]="
                   activeTab() === 'historias'
                     ? 'bg-card text-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground'
                 "
-                class="min-h-10 rounded-lg px-2 py-1.5 text-center text-xs font-semibold transition-all sm:min-h-9 sm:px-3.5"
-                (click)="activeTab.set('historias')"
+                class="focus-visible:ring-ring min-h-11 rounded-lg px-2 py-1.5 text-center text-xs font-semibold transition-all focus-visible:ring-2 focus-visible:outline-none sm:px-3.5 lg:min-h-9"
+                (click)="setActiveTab('historias')"
+                (keydown)="onTabKeydown($event, 'historias')"
               >
                 <span class="sm:hidden">Historias ({{ patientHistories().length }})</span>
                 <span class="hidden sm:inline">Historias Médicas ({{ patientHistories().length }})</span>
               </button>
               <button
+                #tabBtn
+                id="patient-tab-evolucion"
                 type="button"
                 role="tab"
+                aria-controls="patient-panel-evolucion"
                 [attr.aria-selected]="activeTab() === 'evolucion'"
+                [attr.tabindex]="activeTab() === 'evolucion' ? 0 : -1"
                 [class]="
                   activeTab() === 'evolucion'
                     ? 'bg-card text-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground'
                 "
-                class="min-h-10 rounded-lg px-2 py-1.5 text-center text-xs font-semibold transition-all sm:min-h-9 sm:px-3.5"
-                (click)="activeTab.set('evolucion')"
+                class="focus-visible:ring-ring min-h-11 rounded-lg px-2 py-1.5 text-center text-xs font-semibold transition-all focus-visible:ring-2 focus-visible:outline-none sm:px-3.5 lg:min-h-9"
+                (click)="setActiveTab('evolucion')"
+                (keydown)="onTabKeydown($event, 'evolucion')"
               >
                 <span class="sm:hidden">Evolución ({{ patientEvolutions().length }})</span>
                 <span class="hidden sm:inline">Historial de Evolución ({{ patientEvolutions().length }})</span>
@@ -260,38 +358,98 @@
             </div>
 
             <!-- Contenido de Tab activo -->
-            @switch (activeTab()) {
-              @case ('datos') {
-                <app-patient-overview-tab
-                  [patient]="patient"
-                  [balance]="selectedPatientBalance()"
-                  [treatmentStartDateFormatted]="treatmentStartDateFormatted()"
-                  [treatmentWeeks]="treatmentWeeks()"
-                />
+            <div
+              role="tabpanel"
+              [id]="'patient-panel-' + activeTab()"
+              [attr.aria-labelledby]="'patient-tab-' + activeTab()"
+              tabindex="0"
+              class="focus-visible:ring-ring rounded-lg focus-visible:ring-2 focus-visible:outline-none"
+            >
+              @switch (activeTab()) {
+                @case ('datos') {
+                  <app-patient-overview-tab
+                    [patient]="patient"
+                    [balance]="selectedPatientBalance()"
+                    [treatmentStartDateFormatted]="treatmentStartDateFormatted()"
+                    [treatmentWeeks]="treatmentWeeks()"
+                    [canManageHistories]="canManageHistories()"
+                    (openEvolutionTab)="setActiveTab('evolucion')"
+                    (startEvaluation)="openCreateHistoryForPatient(patient, 'general')"
+                  />
+                }
+                @case ('historias') {
+                  <app-patient-histories-tab
+                    [patient]="patient"
+                    [histories]="patientHistories()"
+                    [canManageHistories]="canManageHistories()"
+                    [existingHistoryNumbers]="existingHistoryNumberSet()"
+                    (createHistory)="openCreateHistoryForPatient(patient, 'general')"
+                    (previewHistory)="openPreviewHistory($event)"
+                    (editHistory)="openEditHistory($event)"
+                    (openReferencedHistory)="openReferencedHistory($event)"
+                    (documentFeedback)="showFeedback($event)"
+                  />
+                }
+                @case ('evolucion') {
+                  <app-patient-evolution-tab
+                    [evolutions]="patientEvolutions()"
+                    [timelineItems]="evolutionTimelineItems()"
+                    [canAccessStation]="canAccessStation()"
+                  />
+                }
               }
-              @case ('historias') {
-                <app-patient-histories-tab
-                  [patient]="patient"
-                  [histories]="patientHistories()"
-                  [canManageHistories]="canManageHistories()"
-                  [existingHistoryNumbers]="existingHistoryNumberSet()"
-                  (createHistory)="openCreateHistoryForPatient(patient, 'general')"
-                  (previewHistory)="openPreviewHistory($event)"
-                  (editHistory)="openEditHistory($event)"
-                  (openReferencedHistory)="openReferencedHistory($event)"
-                />
-              }
-              @case ('evolucion') {
-                <app-patient-evolution-tab
-                  [evolutions]="patientEvolutions()"
-                  [timelineItems]="evolutionTimelineItems()"
-                />
-              }
-            }
+            </div>
           } @else {
-            <p class="text-muted-foreground py-8 text-center text-sm">
-              Selecciona un paciente para ver su ficha clínica.
-            </p>
+            <div class="flex flex-col items-center justify-center gap-3 py-12 text-center">
+              <span
+                class="bg-muted text-muted-foreground flex size-11 items-center justify-center rounded-xl"
+                aria-hidden="true"
+              >
+                <ng-icon name="lucideUsers" size="20" />
+              </span>
+              @if (hasActiveFilter() && filteredPatientItems().length === 0) {
+                <div class="flex flex-col gap-1">
+                  <p class="text-foreground text-sm font-semibold">
+                    Sin resultados para el filtro actual
+                  </p>
+                  <p class="text-muted-foreground text-xs">
+                    Ningún paciente coincide con tu búsqueda o categoría seleccionada.
+                  </p>
+                </div>
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  class="min-h-11 gap-1.5 text-xs sm:min-h-9"
+                  (click)="clearFilters()"
+                >
+                  <ng-icon name="lucideX" size="14" aria-hidden="true" />
+                  <span>Limpiar filtros</span>
+                </button>
+              } @else {
+                <div class="flex flex-col gap-1">
+                  <p class="text-foreground text-sm font-semibold">
+                    Selecciona un paciente de la lista
+                  </p>
+                  <p class="text-muted-foreground text-xs">
+                    Consulta sus saldos, historias médicas, récipes y evolución clínica.
+                  </p>
+                </div>
+                @if (canManageHistories()) {
+                  <button
+                    hlmBtn
+                    type="button"
+                    size="sm"
+                    class="min-h-11 gap-1.5 text-xs sm:min-h-9"
+                    (click)="openCreateHistory('general')"
+                  >
+                    <ng-icon name="lucidePlus" size="14" aria-hidden="true" />
+                    <span>Nuevo paciente / Historia</span>
+                  </button>
+                }
+              }
+            </div>
           }
       </section>
     </div>

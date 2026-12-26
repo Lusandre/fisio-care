@@ -1,9 +1,9 @@
-<div class="mx-auto flex w-full max-w-7xl flex-col gap-5 p-4 sm:p-6">
+<div class="flex flex-col gap-5">
   <!-- Encabezado -->
   <header class="flex flex-wrap items-center justify-between gap-3">
     <div class="flex items-center gap-3">
       <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-        <ng-icon name="lucideWallet" class="h-5 w-5" />
+        <ng-icon name="lucideWallet" class="h-5 w-5" aria-hidden="true" />
       </div>
       <div>
         <h1 class="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
@@ -19,7 +19,7 @@
       hlmBtn
       type="button"
       variant="outline"
-      class="min-h-11 gap-2 sm:min-h-9"
+      class="min-h-11 gap-2 xl:min-h-9"
       (click)="openClosingDialog()"
     >
       <ng-icon name="lucideFileSpreadsheet" size="16" aria-hidden="true" />
@@ -27,15 +27,15 @@
     </button>
   </header>
 
-  <!-- Alertas de feedback -->
+  <!-- Alertas de feedback (visibles también en móvil) -->
   @if (successMessage(); as msg) {
     <div
       role="status"
       aria-live="polite"
-      class="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+      class="fixed inset-x-4 bottom-5 z-50 flex items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-950 shadow-lg sm:static sm:inset-auto sm:z-auto sm:shadow-none dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100"
     >
       <div class="flex items-center gap-2.5">
-        <ng-icon name="lucideCheckCircle2" class="h-5 w-5 shrink-0 text-emerald-600" />
+        <ng-icon name="lucideCheckCircle2" class="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
         <span class="font-medium">{{ msg }}</span>
       </div>
       <button
@@ -43,11 +43,11 @@
         type="button"
         variant="ghost"
         size="icon-sm"
-        class="min-h-9 min-w-9 text-emerald-800 hover:bg-emerald-100"
+        class="min-h-11 min-w-11 text-emerald-800 hover:bg-emerald-100 xl:min-h-9 xl:min-w-9 dark:text-emerald-200 dark:hover:bg-emerald-900/50"
         aria-label="Cerrar notificación"
         (click)="dismissFeedback()"
       >
-        <ng-icon name="lucideX" class="h-4 w-4" />
+        <ng-icon name="lucideX" class="h-4 w-4" aria-hidden="true" />
       </button>
     </div>
   }
@@ -58,7 +58,7 @@
       class="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
     >
       <div class="flex items-center gap-2.5">
-        <ng-icon name="lucideAlertCircle" class="h-5 w-5 shrink-0" />
+        <ng-icon name="lucideAlertCircle" class="h-5 w-5 shrink-0" aria-hidden="true" />
         <span class="font-medium">{{ err }}</span>
       </div>
       <button
@@ -66,11 +66,11 @@
         type="button"
         variant="ghost"
         size="icon-sm"
-        class="min-h-9 min-w-9 text-destructive hover:bg-destructive/15"
+        class="min-h-11 min-w-11 text-destructive hover:bg-destructive/15 xl:min-h-9 xl:min-w-9"
         aria-label="Cerrar alerta"
         (click)="dismissFeedback()"
       >
-        <ng-icon name="lucideX" class="h-4 w-4" />
+        <ng-icon name="lucideX" class="h-4 w-4" aria-hidden="true" />
       </button>
     </div>
   }
@@ -85,34 +85,40 @@
     [bcvSource]="state.bcvSource()"
     [bcvUpdatedAt]="state.bcvUpdatedAt()"
     [canEditBcv]="canEditBcv()"
-    (updateBcvRate)="onUpdateBcvRate($event)"
+    [saveBcvRate]="handleSaveBcvRate"
   />
 
-  <!-- Pestañas móviles (< lg) -->
-  <div class="grid grid-cols-2 gap-1 rounded-xl border border-border bg-muted p-1 lg:hidden">
+  <!-- Selector de vista móvil (< lg) -->
+  <div
+    role="group"
+    aria-label="Cambiar vista de Caja Multimoneda"
+    class="grid grid-cols-2 gap-1 rounded-xl border border-border bg-muted p-1 lg:hidden"
+  >
     <button
       type="button"
+      [attr.aria-pressed]="mobileTab() === 'form'"
       (click)="mobileTab.set('form')"
-      class="flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-all"
+      class="focus-visible:ring-ring flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-all focus-visible:ring-2 focus-visible:outline-none"
       [class.bg-card]="mobileTab() === 'form'"
       [class.text-foreground]="mobileTab() === 'form'"
       [class.shadow-xs]="mobileTab() === 'form'"
       [class.text-muted-foreground]="mobileTab() !== 'form'"
     >
-      <ng-icon name="lucideCreditCard" class="h-4 w-4" />
+      <ng-icon name="lucideCreditCard" class="h-4 w-4" aria-hidden="true" />
       <span>Registrar Cobro</span>
     </button>
 
     <button
       type="button"
+      [attr.aria-pressed]="mobileTab() === 'table'"
       (click)="mobileTab.set('table')"
-      class="flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-all"
+      class="focus-visible:ring-ring flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-all focus-visible:ring-2 focus-visible:outline-none"
       [class.bg-card]="mobileTab() === 'table'"
       [class.text-foreground]="mobileTab() === 'table'"
       [class.shadow-xs]="mobileTab() === 'table'"
       [class.text-muted-foreground]="mobileTab() !== 'table'"
     >
-      <ng-icon name="lucideReceipt" class="h-4 w-4" />
+      <ng-icon name="lucideReceipt" class="h-4 w-4" aria-hidden="true" />
       <span>Movimientos ({{ state.todayPayments().length }})</span>
     </button>
   </div>
@@ -125,6 +131,7 @@
     >
       <app-cashier-payment-form
         [patients]="state.patients()"
+        [initialPatientId]="initialPatientId()"
         [therapists]="state.therapists()"
         [appointments]="state.appointments()"
         [evolutions]="state.evolutions()"

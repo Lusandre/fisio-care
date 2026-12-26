@@ -214,6 +214,9 @@ export class ClinicStateService {
 
   constructor() {
     effect(() => {
+      if (environment.useSupabase) {
+        return;
+      }
       const snapshot = this.state();
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
@@ -229,6 +232,14 @@ export class ClinicStateService {
         } else {
           void this.refreshLatestBcvRate();
         }
+      } else if (environment.useSupabase && !this.auth.isAuthenticated()) {
+        this.state.update((s) => ({
+          ...s,
+          patients: [],
+          appointments: [],
+          evolutions: [],
+          payments: [],
+        }));
       }
     });
   }
@@ -263,6 +274,16 @@ export class ClinicStateService {
   }
 
   private loadInitialState(): ClinicPersistedState {
+    if (environment.useSupabase) {
+      const base = createInitialClinicState();
+      return {
+        ...base,
+        patients: [],
+        appointments: [],
+        evolutions: [],
+        payments: [],
+      };
+    }
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
@@ -1057,15 +1078,28 @@ export class ClinicStateService {
       fullName: string;
       phone: string;
       email?: string;
+      address?: string | null;
       representativeName?: string | null;
+      representativeDocumentType?: DocumentType | null;
+      representativeDocumentNumber?: string | null;
     },
   ): Promise<{ patient?: Patient; error?: string }> {
     const fullName = payload.fullName.trim();
     const phone = payload.phone.trim();
     const email = payload.email?.trim() || undefined;
+    const address =
+      payload.address !== undefined ? payload.address?.trim() || undefined : undefined;
     const representativeName =
       payload.representativeName !== undefined
         ? payload.representativeName?.trim() || null
+        : undefined;
+    const representativeDocumentType =
+      payload.representativeDocumentType !== undefined
+        ? payload.representativeDocumentType
+        : undefined;
+    const representativeDocumentNumber =
+      payload.representativeDocumentNumber !== undefined
+        ? payload.representativeDocumentNumber?.trim() || null
         : undefined;
 
     if (environment.useSupabase && this.clinicRepo && this.auth.user()) {
@@ -1080,7 +1114,10 @@ export class ClinicStateService {
           fullName,
           phone,
           email,
+          ...(payload.address !== undefined ? { address: address ?? null } : {}),
           representativeName,
+          representativeDocumentType,
+          representativeDocumentNumber,
         });
 
         this.state.update((s) => ({
@@ -1092,7 +1129,11 @@ export class ClinicStateService {
                   fullName: updated.fullName,
                   phone: updated.phone,
                   email: updated.email,
+                  address: updated.address,
                   representativeName: updated.representativeName,
+                  representativeDocumentType: updated.representativeDocumentType,
+                  representativeDocumentNumber: updated.representativeDocumentNumber,
+                  cedula: updated.cedula,
                 }
               : p,
           ),
@@ -1115,12 +1156,31 @@ export class ClinicStateService {
       ...s,
       patients: s.patients.map((p) => {
         if (p.id !== patientId) return p;
+        const nextRepType =
+          representativeDocumentType !== undefined
+            ? representativeDocumentType
+            : p.representativeDocumentType;
+        const nextRepNum =
+          representativeDocumentNumber !== undefined
+            ? representativeDocumentNumber
+            : p.representativeDocumentNumber;
+        const nextCedula = p.isMinorWithoutId
+          ? `Menor (Rep. ${nextRepType ?? 'V'}-${nextRepNum ?? ''})`
+          : p.cedula;
         updatedPatient = {
           ...p,
           fullName,
           phone,
           email,
+          ...(payload.address !== undefined ? { address } : {}),
           ...(representativeName !== undefined ? { representativeName } : {}),
+          ...(representativeDocumentType !== undefined
+            ? { representativeDocumentType }
+            : {}),
+          ...(representativeDocumentNumber !== undefined
+            ? { representativeDocumentNumber }
+            : {}),
+          cedula: nextCedula,
         };
         return updatedPatient;
       }),

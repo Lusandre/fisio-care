@@ -1,25 +1,27 @@
 @if (mobileOpen()) {
   <div
-    class="fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-[1px] lg:hidden"
+    class="fixed inset-0 z-30 bg-black/45 backdrop-blur-[1px] lg:hidden"
     aria-hidden="true"
     (click)="closeMobile.emit()"
   ></div>
 }
 
 <aside
+  id="app-sidebar-drawer"
   [class.translate-x-0]="mobileOpen()"
   [class.-translate-x-full]="!mobileOpen()"
+  [class.invisible]="!mobileOpen()"
   [class.lg:w-16]="collapsed()"
   [class.lg:w-64]="!collapsed()"
-  aria-label="Navegación principal"
-  class="fixed inset-y-0 left-0 z-40 flex h-full w-64 flex-col border-r border-slate-200 bg-white transition-all duration-200 ease-out lg:static lg:translate-x-0"
+  class="border-sidebar-border bg-sidebar text-sidebar-foreground fixed inset-y-0 left-0 z-40 flex h-full w-64 flex-col border-r transition-all duration-200 ease-out lg:visible lg:static lg:translate-x-0"
 >
   <!-- Cabecera móvil (cerrar drawer) -->
-  <div class="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 px-4 lg:hidden">
-    <span class="text-xs font-semibold tracking-wider text-slate-500 uppercase">Menú</span>
+  <div class="border-sidebar-border flex h-14 shrink-0 items-center justify-between border-b px-4 lg:hidden">
+    <span class="text-muted-foreground text-xs font-semibold tracking-wider uppercase">Menú</span>
     <button
+      #closeDrawerBtn
       type="button"
-      class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
+      class="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-ring flex min-h-11 min-w-11 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2"
       aria-label="Cerrar menú lateral"
       (click)="closeMobile.emit()"
     >
@@ -29,22 +31,23 @@
 
   <!-- Control de colapsar/expandir en desktop -->
   <div
-    class="hidden shrink-0 items-center border-b border-slate-100 px-3 py-2 lg:flex"
+    class="border-sidebar-border hidden shrink-0 items-center border-b px-3 py-2 lg:flex"
     [class.justify-between]="!collapsed()"
     [class.justify-center]="collapsed()"
   >
     @if (!collapsed()) {
-      <span class="px-1 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+      <span class="text-muted-foreground px-1 text-[11px] font-semibold tracking-wider uppercase">
         Navegación
       </span>
     }
     <button
       type="button"
       (click)="toggleCollapse()"
+      aria-controls="sidebar-nav-list"
       [attr.aria-label]="collapsed() ? 'Expandir menú' : 'Colapsar menú'"
       [attr.aria-expanded]="!collapsed()"
       [title]="collapsed() ? 'Expandir menú' : 'Colapsar menú'"
-      class="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
+      class="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-ring flex min-h-11 min-w-11 items-center justify-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       <ng-icon
         name="lucideChevronLeft"
@@ -57,77 +60,127 @@
   </div>
 
   <!-- Navigation (agrupada por secciones y filtrada por rol) -->
-  <nav class="flex-1 space-y-4 overflow-y-auto p-3" [class.lg:px-2]="collapsed()" aria-label="Menú principal">
+  <nav
+    id="sidebar-nav-list"
+    class="flex-1 space-y-4 overflow-y-auto p-3"
+    [class.lg:px-2]="collapsed()"
+    aria-label="Menú principal"
+  >
     @if (auth.loading() && visibleSections().length === 0) {
-      <div class="flex flex-col gap-5" aria-hidden="true">
-        <div class="flex flex-col gap-1.5">
-          @if (!collapsed()) {
-            <div class="bg-muted motion-safe:animate-pulse mx-3 mb-1 h-2.5 w-16 rounded"></div>
-          }
-          @for (item of [1, 2, 3]; track item) {
-            <div class="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2" [class.lg:justify-center]="collapsed()" [class.lg:px-2]="collapsed()">
-              <div class="bg-muted motion-safe:animate-pulse size-5 shrink-0 rounded-md"></div>
-              <div class="flex flex-1 flex-col gap-1" [class.lg:hidden]="collapsed()">
-                <div class="bg-muted motion-safe:animate-pulse h-3.5 w-28 rounded"></div>
-                <div class="bg-muted motion-safe:animate-pulse h-2.5 w-20 rounded"></div>
+      <div role="status" aria-live="polite" class="flex flex-col gap-5">
+        <span class="sr-only">Cargando menú de navegación...</span>
+        <div class="flex flex-col gap-5" aria-hidden="true">
+          <div class="flex flex-col gap-1.5">
+            @if (!collapsed()) {
+              <div class="bg-muted motion-safe:animate-pulse mx-3 mb-1 h-2.5 w-16 rounded"></div>
+            }
+            @for (item of [1, 2, 3]; track item) {
+              <div class="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2" [class.lg:justify-center]="collapsed()" [class.lg:px-2]="collapsed()">
+                <div class="bg-muted motion-safe:animate-pulse size-5 shrink-0 rounded-md"></div>
+                <div class="flex flex-1 flex-col gap-1" [class.lg:hidden]="collapsed()">
+                  <div class="bg-muted motion-safe:animate-pulse h-3.5 w-28 rounded"></div>
+                  <div class="bg-muted motion-safe:animate-pulse h-2.5 w-20 rounded"></div>
+                </div>
               </div>
-            </div>
-          }
-        </div>
+            }
+          </div>
 
-        <div class="flex flex-col gap-1.5">
-          @if (!collapsed()) {
-            <div class="bg-muted motion-safe:animate-pulse mx-3 mb-1 h-2.5 w-16 rounded"></div>
-          }
-          @for (item of [1, 2, 3]; track item) {
-            <div class="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2" [class.lg:justify-center]="collapsed()" [class.lg:px-2]="collapsed()">
-              <div class="bg-muted motion-safe:animate-pulse size-5 shrink-0 rounded-md"></div>
-              <div class="flex flex-1 flex-col gap-1" [class.lg:hidden]="collapsed()">
-                <div class="bg-muted motion-safe:animate-pulse h-3.5 w-24 rounded"></div>
-                <div class="bg-muted motion-safe:animate-pulse h-2.5 w-16 rounded"></div>
+          <div class="flex flex-col gap-1.5">
+            @if (!collapsed()) {
+              <div class="bg-muted motion-safe:animate-pulse mx-3 mb-1 h-2.5 w-16 rounded"></div>
+            }
+            @for (item of [1, 2, 3]; track item) {
+              <div class="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2" [class.lg:justify-center]="collapsed()" [class.lg:px-2]="collapsed()">
+                <div class="bg-muted motion-safe:animate-pulse size-5 shrink-0 rounded-md"></div>
+                <div class="flex flex-1 flex-col gap-1" [class.lg:hidden]="collapsed()">
+                  <div class="bg-muted motion-safe:animate-pulse h-3.5 w-24 rounded"></div>
+                  <div class="bg-muted motion-safe:animate-pulse h-2.5 w-16 rounded"></div>
+                </div>
               </div>
-            </div>
-          }
+            }
+          </div>
         </div>
       </div>
     } @else {
       @for (section of visibleSections(); track section.id) {
-      <div class="space-y-1">
-        <p
-          class="px-3 pb-1 text-[11px] font-semibold tracking-wider text-slate-400 uppercase"
-          [class.lg:hidden]="collapsed()"
-        >
-          {{ section.label }}
-        </p>
-
-        @if (!$first) {
-          <div
-            class="hidden border-t border-slate-200/80 pb-1"
-            [class.lg:block]="collapsed()"
-            aria-hidden="true"
-          ></div>
-        }
-
-        @for (item of section.items; track item.route) {
-          <a
-            [routerLink]="item.route"
-            routerLinkActive="is-active bg-teal-50 text-[#0F766E] border-teal-200"
-            (click)="closeMobile.emit()"
-            [title]="collapsed() ? item.label : null"
-            [class.lg:justify-center]="collapsed()"
-            [class.lg:px-2]="collapsed()"
-            class="group flex min-h-11 items-center gap-3 rounded-lg border border-transparent px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
+        <div class="space-y-1">
+          <p
+            class="text-muted-foreground px-3 pb-1 text-[11px] font-semibold tracking-wider uppercase"
+            [class.lg:hidden]="collapsed()"
           >
-            <span
-              class="relative flex size-5 shrink-0 items-center justify-center text-slate-400 transition-colors group-hover:text-slate-600 group-[.is-active]:text-[#0F766E]"
+            {{ section.label }}
+          </p>
+
+          @if (!$first) {
+            <div
+              class="border-sidebar-border hidden border-t pb-1"
+              [class.lg:block]="collapsed()"
               aria-hidden="true"
+            ></div>
+          }
+
+          @for (item of section.items; track item.route) {
+            <a
+              [routerLink]="item.route"
+              routerLinkActive="is-active bg-sidebar-accent text-sidebar-accent-foreground border-primary/25"
+              ariaCurrentWhenActive="page"
+              (click)="closeMobile.emit()"
+              [title]="collapsed() ? item.label : null"
+              [class.lg:justify-center]="collapsed()"
+              [class.lg:px-2]="collapsed()"
+              class="group text-sidebar-foreground hover:bg-muted/70 focus-visible:outline-ring flex min-h-11 items-center gap-3 rounded-lg border border-transparent px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
             >
-              <ng-icon [name]="item.icon" size="20" />
+              <span
+                class="text-muted-foreground group-hover:text-foreground group-[.is-active]:text-sidebar-accent-foreground relative flex size-5 shrink-0 items-center justify-center transition-colors"
+                aria-hidden="true"
+              >
+                <ng-icon [name]="item.icon" size="20" />
+
+                @if (item.badgeKey === 'agenda' && todayPendingCount() > 0) {
+                  <span
+                    class="bg-primary text-primary-foreground hidden lg:absolute lg:-top-1.5 lg:-right-2 lg:min-w-4 lg:items-center lg:justify-center lg:rounded-full lg:px-1 lg:text-[10px] lg:leading-4 lg:font-bold"
+                    [class.lg:inline-flex]="collapsed()"
+                  >
+                    {{ todayPendingCount() }}
+                  </span>
+                }
+
+                @if (item.badgeKey === 'station' && activeStationCount() > 0) {
+                  <span
+                    class="hidden lg:absolute lg:-top-1.5 lg:-right-2 lg:min-w-4 lg:items-center lg:justify-center lg:rounded-full lg:bg-emerald-700 lg:px-1 lg:text-[10px] lg:leading-4 lg:font-bold lg:text-white"
+                    [class.lg:inline-flex]="collapsed()"
+                  >
+                    {{ activeStationCount() }}
+                  </span>
+                }
+              </span>
+
+              <div class="min-w-0 flex-1" [class.lg:hidden]="collapsed()">
+                <p class="truncate leading-tight">{{ item.label }}</p>
+                <p
+                  class="text-muted-foreground group-[.is-active]:text-sidebar-accent-foreground/85 truncate text-[11px] font-normal transition-colors"
+                >
+                  {{ item.description }}
+                </p>
+              </div>
+
+              <!-- Contexto accesible cuando el sidebar está colapsado -->
+              @if (collapsed()) {
+                <span class="sr-only">
+                  {{ item.label }}
+                  @if (item.badgeKey === 'agenda' && todayPendingCount() > 0) {
+                    , {{ todayPendingCount() }} citas pendientes hoy
+                  } @else if (item.badgeKey === 'station' && activeStationCount() > 0) {
+                    , {{ activeStationCount() }} pacientes en camilla
+                  }
+                </span>
+              }
 
               @if (item.badgeKey === 'agenda' && todayPendingCount() > 0) {
                 <span
-                  class="hidden lg:absolute lg:-top-1.5 lg:-right-2 lg:min-w-4 lg:items-center lg:justify-center lg:rounded-full lg:bg-[#0F766E] lg:px-1 lg:text-[10px] lg:leading-4 lg:font-bold lg:text-white"
-                  [class.lg:inline-flex]="collapsed()"
+                  [class.lg:hidden]="collapsed()"
+                  class="bg-muted text-foreground group-[.is-active]:bg-primary/15 group-[.is-active]:text-sidebar-accent-foreground ml-auto inline-flex min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums transition-colors"
+                  [attr.aria-label]="todayPendingCount() + ' citas pendientes hoy'"
                 >
                   {{ todayPendingCount() }}
                 </span>
@@ -135,119 +188,67 @@
 
               @if (item.badgeKey === 'station' && activeStationCount() > 0) {
                 <span
-                  class="hidden lg:absolute lg:-top-1.5 lg:-right-2 lg:min-w-4 lg:items-center lg:justify-center lg:rounded-full lg:bg-emerald-600 lg:px-1 lg:text-[10px] lg:leading-4 lg:font-bold lg:text-white"
-                  [class.lg:inline-flex]="collapsed()"
+                  [class.lg:hidden]="collapsed()"
+                  class="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-emerald-900 transition-colors dark:bg-emerald-950/70 dark:text-emerald-200"
+                  [attr.aria-label]="activeStationCount() + ' pacientes en camilla'"
                 >
+                  <span class="size-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden="true"></span>
                   {{ activeStationCount() }}
                 </span>
               }
-            </span>
-
-            <div class="min-w-0 flex-1" [class.lg:hidden]="collapsed()">
-              <p class="truncate leading-tight">{{ item.label }}</p>
-              <p
-                class="truncate text-[11px] font-normal text-slate-500 transition-colors group-[.is-active]:text-teal-700/80"
-              >
-                {{ item.description }}
-              </p>
-            </div>
-
-            @if (item.badgeKey === 'agenda') {
-              <span
-                [class.lg:hidden]="collapsed()"
-                class="ml-auto inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600 transition-colors group-[.is-active]:bg-teal-100 group-[.is-active]:text-[#0F766E]"
-                [attr.aria-label]="todayPendingCount() + ' citas pendientes hoy'"
-              >
-                {{ todayPendingCount() }}
-              </span>
-            }
-
-            @if (item.badgeKey === 'station') {
-              <span
-                [class.lg:hidden]="collapsed()"
-                class="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-semibold transition-colors"
-                [class.bg-emerald-50]="activeStationCount() > 0"
-                [class.text-emerald-700]="activeStationCount() > 0"
-                [class.bg-slate-100]="activeStationCount() === 0"
-                [class.text-slate-500]="activeStationCount() === 0"
-                [attr.aria-label]="activeStationCount() + ' pacientes en camilla'"
-              >
-                @if (activeStationCount() > 0) {
-                  <span class="size-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
-                }
-                {{ activeStationCount() }}
-              </span>
-            }
-          </a>
-        }
-      </div>
+            </a>
+          }
+        </div>
       }
     }
   </nav>
 
-  <!-- Footer: Tasa BCV (solo lectura; edición en Caja) y Reset protegido -->
-  <div class="flex flex-col gap-2 border-t border-slate-200 p-3" [class.lg:px-2]="collapsed()">
-    <div
-      [title]="'Tasa BCV: ' + (state.bcvRate() | number: '1.2-2') + ' Bs/$ (editable en Caja)'"
-      [class.lg:justify-center]="collapsed()"
-      [class.lg:px-1.5]="collapsed()"
-      class="flex min-h-11 items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50 px-3 py-2 text-xs"
-    >
-      <span class="font-medium text-slate-600" [class.lg:hidden]="collapsed()">Tasa BCV</span>
-      <span class="font-semibold text-[#0F766E]" [class.lg:hidden]="collapsed()">
-        {{ state.bcvRate() | number: '1.2-2' }} Bs/$
-      </span>
-      <span
-        class="hidden flex-col items-center leading-tight text-[#0F766E]"
-        [class.lg:flex]="collapsed()"
+  <!-- Footer: Tasa BCV (enlace a Caja para admin/recepción) -->
+  <div class="border-sidebar-border flex flex-col gap-2 border-t p-3" [class.lg:px-2]="collapsed()">
+    @if (canEditBcv()) {
+      <a
+        routerLink="/caja"
+        (click)="closeMobile.emit()"
+        [title]="'Tasa BCV: ' + (state.bcvRate() | number: '1.2-2') + ' Bs/$ · Ir a Caja para editar'"
+        [attr.aria-label]="'Tasa BCV ' + (state.bcvRate() | number: '1.2-2') + ' bolívares por dólar. Ir a Caja para editar.'"
+        [class.lg:justify-center]="collapsed()"
+        [class.lg:px-1.5]="collapsed()"
+        class="border-border bg-muted/50 hover:border-primary/40 hover:bg-muted focus-visible:outline-ring flex min-h-11 items-center justify-between rounded-lg border px-3 py-2 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
       >
-        <ng-icon name="lucideCoins" size="15" aria-hidden="true" />
-        <span class="mt-0.5 text-[10px] font-bold">{{ state.bcvRate() | number: '1.2-2' }}</span>
-      </span>
-    </div>
-
-    <button
-      type="button"
-      (click)="handleReset()"
-      [attr.aria-label]="
-        justReset()
-          ? 'Datos restaurados'
-          : confirmingReset()
-            ? '¿Seguro? Clic para confirmar'
-            : 'Reiniciar datos de demo'
-      "
-      [title]="
-        collapsed()
-          ? justReset()
-            ? 'Datos restaurados'
-            : confirmingReset()
-              ? '¿Seguro? Clic para confirmar'
-              : 'Reiniciar datos de demo'
-          : null
-      "
-      [class.lg:px-1.5]="collapsed()"
-      class="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
-      [class.border-transparent]="!confirmingReset() && !justReset()"
-      [class.text-slate-500]="!confirmingReset() && !justReset()"
-      [class.hover:bg-slate-100]="!confirmingReset() && !justReset()"
-      [class.hover:text-slate-700]="!confirmingReset() && !justReset()"
-      [class.border-amber-200]="confirmingReset()"
-      [class.bg-amber-50]="confirmingReset()"
-      [class.text-amber-800]="confirmingReset()"
-      [class.border-emerald-200]="justReset()"
-      [class.bg-emerald-50]="justReset()"
-      [class.text-emerald-700]="justReset()"
-    >
-      <ng-icon name="lucideRotateCcw" size="14" aria-hidden="true" />
-      <span [class.lg:hidden]="collapsed()">
-        @if (justReset()) {
-          Datos restaurados
-        } @else if (confirmingReset()) {
-          ¿Seguro? Clic para confirmar
-        } @else {
-          Reiniciar datos de demo
-        }
-      </span>
-    </button>
+        <span class="text-muted-foreground font-medium" [class.lg:hidden]="collapsed()">Tasa BCV</span>
+        <span class="text-primary font-semibold tabular-nums" [class.lg:hidden]="collapsed()">
+          {{ state.bcvRate() | number: '1.2-2' }} Bs/$
+        </span>
+        <span
+          class="text-primary hidden flex-col items-center leading-tight"
+          [class.lg:flex]="collapsed()"
+          aria-hidden="true"
+        >
+          <ng-icon name="lucideCoins" size="15" />
+          <span class="mt-0.5 text-[10px] font-bold tabular-nums">{{ state.bcvRate() | number: '1.2-2' }}</span>
+        </span>
+      </a>
+    } @else {
+      <div
+        [title]="'Tasa BCV: ' + (state.bcvRate() | number: '1.2-2') + ' Bs/$'"
+        [attr.aria-label]="'Tasa BCV ' + (state.bcvRate() | number: '1.2-2') + ' bolívares por dólar'"
+        [class.lg:justify-center]="collapsed()"
+        [class.lg:px-1.5]="collapsed()"
+        class="border-border bg-muted/50 flex min-h-11 items-center justify-between rounded-lg border px-3 py-2 text-xs"
+      >
+        <span class="text-muted-foreground font-medium" [class.lg:hidden]="collapsed()">Tasa BCV</span>
+        <span class="text-primary font-semibold tabular-nums" [class.lg:hidden]="collapsed()">
+          {{ state.bcvRate() | number: '1.2-2' }} Bs/$
+        </span>
+        <span
+          class="text-primary hidden flex-col items-center leading-tight"
+          [class.lg:flex]="collapsed()"
+          aria-hidden="true"
+        >
+          <ng-icon name="lucideCoins" size="15" />
+          <span class="mt-0.5 text-[10px] font-bold tabular-nums">{{ state.bcvRate() | number: '1.2-2' }}</span>
+        </span>
+      </div>
+    }
   </div>
 </aside>

@@ -1,23 +1,32 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  ElementRef,
+  OnDestroy,
   computed,
   inject,
   signal,
+  viewChildren,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
+  lucideAlertTriangle,
   lucideArrowLeft,
+  lucideCheckCircle2,
   lucideFileText,
   lucideMessageCircle,
   lucidePencil,
   lucidePlus,
+  lucideSparkles,
+  lucideUsers,
   lucideWallet,
+  lucideX,
 } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
-import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
 import { AuthService } from '../../core/auth/auth.service';
@@ -33,12 +42,17 @@ import { InitialEvaluationComponent } from '../initial-evaluation/initial-evalua
 import {
   HistoryKind,
   InitialEvaluationRecord,
+  isStepCompleted,
 } from '../initial-evaluation/initial-evaluation.models';
 import {
   EditPatientDialogComponent,
   EditPatientDialogContext,
   EditPatientDialogResult,
 } from './components/edit-patient-dialog/edit-patient-dialog.component';
+import {
+  PatientAiExportDialogComponent,
+  PatientAiExportDialogContext,
+} from './components/patient-ai-export-dialog/patient-ai-export-dialog.component';
 import {
   EvolutionTimelineItem,
   PatientEvolutionTabComponent,
@@ -52,16 +66,24 @@ import {
   PatientQuickFilter,
 } from './components/patient-list/patient-list.component';
 import { PatientOverviewTabComponent } from './components/patient-overview-tab/patient-overview-tab.component';
+import {
+  STATUS_BADGE_CLASSES,
+  formatEsDate,
+  isClinicalSafetyTag,
+  normalizeCompactId,
+  normalizeSearchText,
+} from './patients.utils';
 
 type PatientTab = 'datos' | 'historias' | 'evolucion';
 type ViewMode = 'detail' | 'create' | 'edit';
+
+const VALID_TABS: readonly PatientTab[] = ['datos', 'historias', 'evolucion'];
 
 @Component({
   selector: 'app-patients',
   imports: [
     RouterLink,
     NgIcon,
-    HlmCardImports,
     HlmButton,
     HlmBadgeImports,
     HlmSkeleton,
@@ -73,30 +95,46 @@ type ViewMode = 'detail' | 'create' | 'edit';
   ],
   providers: [
     provideIcons({
+      lucideAlertTriangle,
       lucideArrowLeft,
+      lucideCheckCircle2,
       lucidePlus,
       lucidePencil,
       lucideMessageCircle,
       lucideFileText,
+      lucideSparkles,
+      lucideUsers,
       lucideWallet,
+      lucideX,
     }),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './patients.component.html',
 })
-export class PatientsComponent {
+export class PatientsComponent implements OnDestroy {
   protected readonly state = inject(ClinicStateService);
   protected readonly historiesService = inject(MedicalHistoriesService);
   private readonly auth = inject(AuthService);
   private readonly dialogService = inject(HlmDialogService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('tabBtn');
+  private readonly tabOrder: readonly PatientTab[] = VALID_TABS;
+  private feedbackTimer: ReturnType<typeof setTimeout> | null = null;
+  private feedbackPaused = false;
 
   protected readonly searchQuery = signal('');
   protected readonly quickFilter = signal<PatientQuickFilter>('all');
-  protected readonly activeTab = signal<PatientTab>('datos');
+  protected readonly activeTab = signal<PatientTab>(this.readInitialTab());
   protected readonly viewMode = signal<ViewMode>('detail');
   protected readonly activeHistoryKind = signal<HistoryKind>('general');
   protected readonly editingHistory = signal<InitialEvaluationRecord | null>(null);
-  protected readonly mobileShowDetail = signal(false);
+  protected readonly mobileShowDetail = signal(
+    Boolean(this.route.snapshot.queryParamMap.get('patientId')),
+  );
+  protected readonly feedbackMessage = signal<string | null>(null);
 
   protected readonly canManageHistories = computed(() =>
     this.auth.hasAnyRole(['admin', 'recepcion', 'fisioterapeuta', 'pasante']),
@@ -109,6 +147,28 @@ export class PatientsComponent {
   protected readonly canAccessCashier = computed(() =>
     this.auth.hasAnyRole(['admin', 'recepcion']),
   );
+
+  protected readonly canAccessStation = computed(() =>
+    this.auth.hasAnyRole(['admin', 'fisioterapeuta', 'pasante']),
+  );
+
+  constructor() {
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        const pid = params.get('patientId');
+        const rawTab = params.get('tab') as PatientTab | null;
+        if (pid) {
+          this.state.selectedPatientId.set(pid);
+          this.mobileShowDetail.set(true);
+        } else {
+          this.mobileShowDetail.set(false);
+        }
+        if (rawTab && VALID_TABS.includes(rawTab)) {
+          this.activeTab.set(rawTab);
+        }
+      });
+  }
 
   private readonly existingHistoryNumbers = computed<ReadonlySet<string>>(
     () =>
@@ -151,8 +211,13 @@ export class PatientsComponent {
     };
   });
 
+  protected readonly hasActiveFilter = computed(
+    () => Boolean(this.searchQuery().trim()) || this.quickFilter() !== 'all',
+  );
+
   protected readonly filteredPatientItems = computed<PatientListItem[]>(() => {
-    const q = this.searchQuery().trim().toLowerCase();
+    const q = normalizeSearchText(this.searchQuery());
+    const qCompact = normalizeCompactId(this.searchQuery());
     const filter = this.quickFilter();
     const histCounts = this.historyCountByCedula();
 
@@ -160,10 +225,13 @@ export class PatientsComponent {
       .patients()
       .filter((p) => {
         if (q) {
-          const matchesQuery =
-            p.fullName.toLowerCase().includes(q) ||
-            p.cedula.toLowerCase().includes(q);
-          if (!matchesQuery) return false;
+          const matchesName = normalizeSearchText(p.fullName).includes(q);
+          const matchesCedula =
+            normalizeSearchText(p.cedula).includes(q) ||
+            (qCompact.length > 0 && normalizeCompactId(p.cedula).includes(qCompact));
+          const matchesPhone =
+            qCompact.length > 0 && normalizeCompactId(p.phone).includes(qCompact);
+          if (!matchesName && !matchesCedula && !matchesPhone) return false;
         }
         if (filter === 'pending') return this.hasPendingBalance(p.id);
         if (filter === 'no_history') {
@@ -179,7 +247,16 @@ export class PatientsComponent {
   });
 
   protected readonly selectedPatient = computed<Patient | null>(() => {
+    const filtered = this.filteredPatientItems();
+    if (this.hasActiveFilter() && filtered.length === 0) {
+      return null;
+    }
     const id = this.state.selectedPatientId();
+    const inFiltered = filtered.find((item) => item.patient.id === id)?.patient;
+    if (inFiltered) return inFiltered;
+    if (this.hasActiveFilter()) {
+      return filtered[0]?.patient ?? null;
+    }
     return this.state.getPatientById(id) ?? this.state.patients()[0] ?? null;
   });
 
@@ -187,6 +264,22 @@ export class PatientsComponent {
     const p = this.selectedPatient();
     if (!p) return [];
     return this.historiesService.getHistoriesByCedula(p.cedula);
+  });
+
+  protected readonly latestCompletedHistory = computed(
+    () => this.patientHistories().find((h) => isStepCompleted(h, 5)) ?? null,
+  );
+
+  protected readonly clinicalSafetyAlerts = computed<string[]>(() => {
+    const unique = new Set<string>();
+    for (const hist of this.patientHistories()) {
+      for (const tag of hist.personalHistoryTags) {
+        if (isClinicalSafetyTag(tag)) {
+          unique.add(tag.trim());
+        }
+      }
+    }
+    return [...unique];
   });
 
   protected readonly patientEvolutions = computed(() => {
@@ -204,13 +297,9 @@ export class PatientsComponent {
         this.state.getTherapistById(evolution.therapistId)?.fullName ??
         'Fisioterapeuta',
       sessionNumber: total - index,
-      formattedDate: this.formatEsDate(evolution.date),
+      formattedDate: formatEsDate(evolution.date),
     }));
   });
-
-  protected readonly totalSessionsCompleted = computed(
-    () => this.patientEvolutions().length,
-  );
 
   protected readonly selectedPatientBalance = computed(() =>
     this.state.getPatientBalance(this.selectedPatient()?.id),
@@ -226,7 +315,7 @@ export class PatientsComponent {
 
   protected readonly treatmentStartDateFormatted = computed<string | null>(() => {
     const iso = this.treatmentStartDate();
-    return iso ? this.formatEsDate(iso) : null;
+    return iso ? formatEsDate(iso) : null;
   });
 
   protected readonly treatmentWeeks = computed<number>(() => {
@@ -250,44 +339,61 @@ export class PatientsComponent {
 
     if (bal.sessionsBalance < 0) {
       return {
-        label: `${-bal.sessionsBalance} pend.`,
-        className: 'border border-amber-200 bg-amber-50 text-amber-800',
+        label: `Debe ${-bal.sessionsBalance}`,
+        className: STATUS_BADGE_CLASSES.amber,
       };
     }
     if (hasPendingExtras) {
       return {
-        label: '+Plus pend.',
-        className: 'border border-amber-200 bg-amber-50 text-amber-800',
+        label:
+          bal.sessionsBalance > 0
+            ? `+${bal.sessionsBalance} · +Plus pend.`
+            : '+Plus pend.',
+        className: STATUS_BADGE_CLASSES.amber,
       };
     }
     if (bal.sessionsBalance > 0) {
       return {
         label: `+${bal.sessionsBalance} a favor`,
-        className: 'border border-emerald-200 bg-emerald-50 text-emerald-800',
+        className: STATUS_BADGE_CLASSES.emerald,
       };
     }
     if (bal.hasPositiveBalance) {
       return {
         label: '+Plus a favor',
-        className: 'border border-emerald-200 bg-emerald-50 text-emerald-800',
+        className: STATUS_BADGE_CLASSES.emerald,
       };
     }
     if (patient.profileStatus === 'quick') {
       return {
         label: 'Ficha rápida',
-        className: 'border border-sky-200 bg-sky-50 text-sky-800',
+        className: STATUS_BADGE_CLASSES.sky,
       };
     }
     return null;
   }
 
   protected selectPatient(id: string): void {
+    const wasShowingDetail = this.mobileShowDetail();
     this.state.selectedPatientId.set(id);
     this.mobileShowDetail.set(true);
+    // Push history entry when transitioning from mobile list -> detail so native Back returns to list
+    this.syncUrlParams(id, this.activeTab(), wasShowingDetail);
+  }
+
+  protected setActiveTab(tab: PatientTab): void {
+    this.activeTab.set(tab);
+    this.syncUrlParams(this.selectedPatient()?.id ?? null, tab, true);
+  }
+
+  protected clearFilters(): void {
+    this.searchQuery.set('');
+    this.quickFilter.set('all');
   }
 
   protected backToList(): void {
     this.mobileShowDetail.set(false);
+    this.syncUrlParams(null, 'datos', true);
   }
 
   protected openCreateHistory(kind: HistoryKind = 'general'): void {
@@ -301,8 +407,17 @@ export class PatientsComponent {
     kind: HistoryKind = 'general',
   ): void {
     this.activeHistoryKind.set(kind);
-    const prefix = patient.cedula.startsWith('E-') ? 'E-' : 'V-';
-    const num = patient.cedula.replace(/^(V-|E-)/i, '');
+    const isMinor = Boolean(patient.isMinorWithoutId);
+    const prefix = isMinor
+      ? patient.representativeDocumentType === 'E'
+        ? 'E-'
+        : 'V-'
+      : /^e-/i.test(patient.cedula)
+        ? 'E-'
+        : 'V-';
+    const num = isMinor
+      ? (patient.representativeDocumentNumber ?? '').replace(/\D/g, '')
+      : patient.cedula.replace(/^(V-|E-)/i, '').trim();
     this.editingHistory.set({
       historyKind: kind,
       status: 'en_progreso',
@@ -312,15 +427,15 @@ export class PatientsComponent {
       fullName: patient.fullName,
       cedulaPrefix: prefix,
       cedulaNumber: num,
-      birthDate: '',
+      birthDate: patient.birthDate ?? '',
       age: 0,
-      dominantHand: 'Diestro',
-      occupation: '',
+      dominantHand: patient.dominantHand ?? 'Diestro',
+      occupation: patient.occupation ?? '',
       mobilePhone: patient.phone,
-      homePhone: '',
-      address: '',
+      homePhone: patient.homePhone ?? '',
+      address: patient.address ?? '',
       email: patient.email ?? '',
-      referredBy: patient.clinicalAssessment.origin,
+      referredBy: patient.referredBy ?? patient.clinicalAssessment.origin,
       medicalDiagnosis: patient.clinicalAssessment.medicalDiagnosis,
       personalHistoryTags: [],
       personalHistoryNotes: '',
@@ -328,10 +443,10 @@ export class PatientsComponent {
       pharmacologicalNotes: '',
       anamnesis: patient.clinicalAssessment.mainSymptom,
       affectedZones: [],
-      evaIntensity: 0,
+      evaIntensity: null,
       painTypes: [],
-      painDepth: 'Profundo',
-      painPhase: 'Aguda',
+      painDepth: null,
+      painPhase: null,
       anomalousSensations: [],
       painBehaviorTags: [],
       painBehaviorNotes: '',
@@ -355,7 +470,7 @@ export class PatientsComponent {
       neurologicalNotes: '',
       functionalDiagnosis: '',
       suggestedTherapies: [],
-      recommendedSessions: 10,
+      recommendedSessions: null,
     });
     this.viewMode.set('create');
   }
@@ -379,11 +494,36 @@ export class PatientsComponent {
   }
 
   protected openEditPatient(patient: Patient): void {
-    this.dialogService.open<EditPatientDialogResult, EditPatientDialogContext>(
+    const ref = this.dialogService.open<EditPatientDialogResult, EditPatientDialogContext>(
       EditPatientDialogComponent,
       {
         context: { patient },
         contentClass: 'w-[calc(100vw-1.5rem)] max-w-md p-4 sm:p-6',
+      },
+    );
+
+    ref.closed$.subscribe((result) => {
+      if (result?.saved) {
+        this.showFeedback('Datos del paciente actualizados correctamente.');
+      }
+    });
+  }
+
+  protected openAiExportDialog(patient: Patient): void {
+    this.dialogService.open<void, PatientAiExportDialogContext>(
+      PatientAiExportDialogComponent,
+      {
+        context: {
+          patient,
+          histories: this.patientHistories(),
+          evolutions: this.patientEvolutions(),
+          resolveTherapistName: (id: string) =>
+            this.state.getTherapistById(id)?.fullName ?? 'Fisioterapeuta',
+          safetyAlerts: this.clinicalSafetyAlerts(),
+          todayIso: this.state.todayIso,
+        },
+        contentClass:
+          'w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] sm:max-w-3xl max-h-[92dvh] overflow-hidden p-4 sm:p-6',
       },
     );
   }
@@ -406,15 +546,117 @@ export class PatientsComponent {
     this.viewMode.set('detail');
   }
 
-  protected onHistorySaved(_record: InitialEvaluationRecord): void {
+  protected onHistorySaved(record: InitialEvaluationRecord): void {
+    const savedCedulaCompact = normalizeCompactId(
+      `${record.cedulaPrefix}${record.cedulaNumber}`,
+    );
+    const savedNameNorm = normalizeSearchText(record.fullName);
+    const matchedPatient =
+      this.state
+        .patients()
+        .find((p) => normalizeCompactId(p.cedula) === savedCedulaCompact) ??
+      this.state
+        .patients()
+        .find((p) => normalizeSearchText(p.fullName) === savedNameNorm) ??
+      null;
+
+    if (matchedPatient) {
+      this.searchQuery.set('');
+      this.quickFilter.set('all');
+      this.state.selectedPatientId.set(matchedPatient.id);
+      this.syncUrlParams(matchedPatient.id, 'historias', true);
+    }
+
     this.editingHistory.set(null);
     this.viewMode.set('detail');
     this.activeTab.set('historias');
     this.mobileShowDetail.set(true);
+    this.showFeedback(`Historia clínica ${record.historyNumber} guardada correctamente.`);
   }
 
-  private formatEsDate(iso: string): string {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec((iso ?? '').trim());
-    return match ? `${match[3]}/${match[2]}/${match[1]}` : iso;
+  protected onTabKeydown(event: KeyboardEvent, current: PatientTab): void {
+    const currentIndex = this.tabOrder.indexOf(current);
+    if (currentIndex === -1) return;
+
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowRight') {
+      nextIndex = (currentIndex + 1) % this.tabOrder.length;
+    } else if (event.key === 'ArrowLeft') {
+      nextIndex = (currentIndex - 1 + this.tabOrder.length) % this.tabOrder.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = this.tabOrder.length - 1;
+    }
+
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const nextTab = this.tabOrder[nextIndex];
+    this.setActiveTab(nextTab);
+    this.tabButtons()[nextIndex]?.nativeElement.focus();
+  }
+
+  private readInitialTab(): PatientTab {
+    const raw = this.route.snapshot.queryParamMap.get('tab') as PatientTab | null;
+    return raw && VALID_TABS.includes(raw) ? raw : 'datos';
+  }
+
+  private syncUrlParams(
+    patientId: string | null,
+    tab: PatientTab,
+    replaceUrl = true,
+  ): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        patientId: patientId || null,
+        tab: tab === 'datos' ? null : tab,
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl,
+    });
+  }
+
+  protected showFeedback(message: string): void {
+    this.feedbackMessage.set(message);
+    this.feedbackPaused = false;
+    this.scheduleFeedbackDismiss();
+  }
+
+  protected pauseFeedbackDismiss(): void {
+    this.feedbackPaused = true;
+    if (this.feedbackTimer) {
+      clearTimeout(this.feedbackTimer);
+      this.feedbackTimer = null;
+    }
+  }
+
+  protected resumeFeedbackDismiss(): void {
+    if (!this.feedbackMessage() || !this.feedbackPaused) return;
+    this.feedbackPaused = false;
+    this.scheduleFeedbackDismiss(3000);
+  }
+
+  private scheduleFeedbackDismiss(delayMs = 6000): void {
+    if (this.feedbackTimer) clearTimeout(this.feedbackTimer);
+    this.feedbackTimer = setTimeout(() => {
+      this.feedbackMessage.set(null);
+      this.feedbackTimer = null;
+    }, delayMs);
+  }
+
+  protected dismissFeedback(): void {
+    this.feedbackMessage.set(null);
+    if (this.feedbackTimer) {
+      clearTimeout(this.feedbackTimer);
+      this.feedbackTimer = null;
+    }
+  }
+
+  ngOnDestroy(): void {
+    if (this.feedbackTimer) {
+      clearTimeout(this.feedbackTimer);
+      this.feedbackTimer = null;
+    }
   }
 }

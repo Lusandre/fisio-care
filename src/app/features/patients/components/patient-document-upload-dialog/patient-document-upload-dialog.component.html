@@ -3,36 +3,45 @@
     Adjuntar récipe o documento
   </h3>
   <p hlmDialogDescription class="text-xs">
-    Paciente: <strong class="text-foreground">{{ ctx.patientName }}</strong>. Las fotos se optimizan automáticamente (máx. 1200 px, escala de grises, alto contraste, WebP y límite de 1.5 MB).
+    Paciente: <strong class="text-foreground">{{ ctx.patientName }}</strong>. Las fotos se ajustan automáticamente en blanco y negro de alto contraste para lectura nítida (máx. 1.5 MB).
   </p>
 </hlm-dialog-header>
 
-<form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pt-2">
+<form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-4 pt-2" novalidate>
   <!-- Zona de vista previa -->
   @if (processing()) {
-    <div class="border-border bg-muted/30 text-muted-foreground flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border p-6 text-xs">
+    <div
+      role="status"
+      aria-live="polite"
+      class="border-border bg-muted/30 text-muted-foreground flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border p-6 text-xs"
+    >
       <hlm-spinner />
-      <span>Optimizando imagen en escala de grises y WebP...</span>
+      <span>Optimizando foto para lectura nítida...</span>
     </div>
   } @else if (processedImage(); as img) {
     <div class="border-border bg-muted/30 flex flex-col gap-2.5 rounded-xl border p-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-1.5">
           <span hlmBadge variant="secondary" class="text-[11px]">
-            {{ img.processedWidth }} × {{ img.processedHeight }} px · WebP
+            Lista para subir
           </span>
           <span hlmBadge variant="outline" class="text-[11px]">
-            {{ formatSize(img.originalSizeBytes) }} → {{ formatSize(img.processedSizeBytes) }}
+            {{ formatSize(img.processedSizeBytes) }}
           </span>
         </div>
 
-        <label class="border-border bg-card hover:bg-muted/60 text-foreground inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-xs font-medium">
+        <label
+          [class.pointer-events-none]="saving() || processing()"
+          [class.opacity-50]="saving() || processing()"
+          class="border-border bg-card hover:bg-muted/60 text-foreground focus-within:ring-ring inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-xs font-medium focus-within:ring-2 focus-within:ring-offset-2 lg:min-h-9"
+        >
           <ng-icon name="lucideUpload" size="13" aria-hidden="true" />
           <span>Cambiar</span>
           <input
             type="file"
             accept="image/*,application/pdf"
             class="sr-only"
+            [disabled]="saving() || processing()"
             (change)="handleFileInput($event)"
           />
         </label>
@@ -59,28 +68,44 @@
           <p class="text-muted-foreground text-[11px]">PDF · {{ formatSize(pdf.size) }}</p>
         </div>
       </div>
-      <label class="border-border bg-card hover:bg-muted/60 text-foreground inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-xs font-medium">
+      <label
+        [class.pointer-events-none]="saving() || processing()"
+        [class.opacity-50]="saving() || processing()"
+        class="border-border bg-card hover:bg-muted/60 text-foreground focus-within:ring-ring inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-xs font-medium focus-within:ring-2 focus-within:ring-offset-2 lg:min-h-9"
+      >
         <span>Cambiar</span>
         <input
           type="file"
           accept="image/*,application/pdf"
           class="sr-only"
+          [disabled]="saving() || processing()"
           (change)="handleFileInput($event)"
         />
       </label>
     </div>
   } @else {
-    <div class="border-border bg-muted/20 flex flex-col items-center gap-3 rounded-xl border border-dashed p-5 text-center">
+    <div
+      (dragover)="onDragOver($event)"
+      (dragleave)="onDragLeave()"
+      (drop)="onDrop($event)"
+      [class]="
+        draggingOver()
+          ? 'border-primary bg-primary/5'
+          : 'border-border bg-muted/20'
+      "
+      class="flex flex-col items-center gap-3 rounded-xl border border-dashed p-5 text-center transition-colors"
+    >
       <p class="text-muted-foreground text-xs">
-        Selecciona una foto o archivo PDF (en móvil también puedes tomar la foto directamente con la cámara).
+        Selecciona, arrastra o pega (Ctrl+V) una foto o archivo PDF. En móvil puedes usar la cámara directamente.
       </p>
-      <label class="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold sm:min-h-9">
+      <label class="bg-primary text-primary-foreground hover:bg-primary/90 focus-within:ring-ring inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold focus-within:ring-2 focus-within:ring-offset-2 lg:min-h-9">
         <ng-icon name="lucideUpload" size="15" aria-hidden="true" />
         <span>Subir archivo / foto</span>
         <input
           type="file"
           accept="image/*,application/pdf"
           class="sr-only"
+          [disabled]="saving() || processing()"
           (change)="handleFileInput($event)"
         />
       </label>
@@ -97,24 +122,31 @@
         type="text"
         formControlName="title"
         placeholder="Ej. Récipe Traumatología"
-        class="min-h-11 sm:min-h-9"
+        class="min-h-11 lg:min-h-9"
+        [attr.aria-invalid]="(form.controls.title.touched || submitted()) && form.controls.title.invalid"
+        [attr.aria-describedby]="
+          (form.controls.title.touched || submitted()) && form.controls.title.invalid
+            ? 'doc-title-err'
+            : null
+        "
       />
       @if ((form.controls.title.touched || submitted()) && form.controls.title.invalid) {
-        <hlm-field-error>Ingresa un título para identificar el documento.</hlm-field-error>
+        <hlm-field-error id="doc-title-err">
+          Ingresa un título para identificar el documento.
+        </hlm-field-error>
       }
     </div>
 
     <div hlmField>
-      <label hlmFieldLabel for="doc-category">Categoría *</label>
+      <span hlmFieldLabel id="doc-category-label">Categoría *</span>
       <hlm-select
         [value]="form.controls.category.value"
         [itemToString]="categoryItemToString"
         (valueChange)="onCategoryChange($event)"
       >
         <hlm-select-trigger
-          id="doc-category"
-          class="min-h-11 w-full sm:min-h-9"
-          aria-label="Seleccionar categoría del documento"
+          class="min-h-11 w-full lg:min-h-9"
+          aria-labelledby="doc-category-label"
         >
           <hlm-select-value />
         </hlm-select-trigger>
@@ -129,16 +161,15 @@
 
   @if (ctx.histories.length > 0) {
     <div hlmField>
-      <label hlmFieldLabel for="doc-history">Vincular a historia médica (opcional)</label>
+      <span hlmFieldLabel id="doc-history-label">Vincular a historia médica (opcional)</span>
       <hlm-select
         [value]="form.controls.historyNumber.value"
         [itemToString]="historyItemToString"
         (valueChange)="onHistoryChange($event)"
       >
         <hlm-select-trigger
-          id="doc-history"
-          class="min-h-11 w-full sm:min-h-9"
-          aria-label="Asociar documento a una historia médica"
+          class="min-h-11 w-full lg:min-h-9"
+          aria-labelledby="doc-history-label"
         >
           <hlm-select-value />
         </hlm-select-trigger>
@@ -169,7 +200,7 @@
       hlmBtn
       type="button"
       variant="outline"
-      class="min-h-11 sm:min-h-9"
+      class="min-h-11 lg:min-h-9"
       [disabled]="saving()"
       (click)="cancel()"
     >
@@ -178,7 +209,7 @@
     <button
       hlmBtn
       type="submit"
-      class="min-h-11 gap-2 sm:min-h-9"
+      class="min-h-11 gap-2 lg:min-h-9"
       [disabled]="saving() || processing()"
     >
       @if (saving()) {

@@ -1,10 +1,10 @@
-<div class="flex flex-col gap-4">
+<div class="print-sheet flex flex-col gap-4">
   <hlm-dialog-header class="border-border border-b pb-3">
     <div class="flex flex-wrap items-start justify-between gap-2 pe-7">
       <div class="flex flex-col gap-0.5">
-        <h3 hlmDialogTitle class="text-foreground text-lg font-bold">
+        <h2 hlmDialogTitle class="text-foreground text-lg font-bold">
           Cierre de Caja Diario
-        </h3>
+        </h2>
         <p hlmDialogDescription class="text-xs">
           Resumen por método de pago del {{ formatEsDate(selectedDate()) }} (excluye cobros anulados).
         </p>
@@ -27,7 +27,7 @@
         type="button"
         variant="outline"
         size="sm"
-        class="min-h-11 flex-1 gap-1.5 text-xs sm:min-h-9 sm:flex-none"
+        class="min-h-11 flex-1 gap-1.5 text-xs xl:min-h-9 sm:flex-none"
         (click)="exportCsv()"
       >
         <ng-icon name="lucideDownload" size="15" aria-hidden="true" />
@@ -37,7 +37,7 @@
         hlmBtn
         type="button"
         size="sm"
-        class="min-h-11 flex-1 gap-1.5 text-xs sm:min-h-9 sm:flex-none"
+        class="min-h-11 flex-1 gap-1.5 text-xs xl:min-h-9 sm:flex-none"
         (click)="printReport()"
       >
         <ng-icon name="lucidePrinter" size="15" aria-hidden="true" />
@@ -49,8 +49,8 @@
   <!-- Totales del día -->
   <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
     <div class="border-border bg-muted/30 rounded-xl border px-3 py-2.5">
-      <p class="text-muted-foreground text-[11px] font-medium">Cobrado en USD</p>
-      <p class="mt-0.5 text-base font-bold text-emerald-700 tabular-nums">
+      <p class="text-muted-foreground text-xs font-medium">Cobrado en USD</p>
+      <p class="mt-0.5 text-base font-bold text-emerald-700 tabular-nums dark:text-emerald-300">
         ${{ totalUsdCollected() | number: '1.2-2' }}
       </p>
     </div>
@@ -81,9 +81,9 @@
 
   <!-- Desglose por método de pago -->
   <div class="flex flex-col gap-2">
-    <h4 class="text-foreground text-xs font-semibold tracking-wide uppercase">
+    <h3 class="text-foreground text-xs font-semibold tracking-wide uppercase">
       Desglose por método de pago
-    </h4>
+    </h3>
 
     @if (methodBreakdown().length === 0) {
       <p class="border-border text-muted-foreground rounded-xl border border-dashed py-6 text-center text-xs">
@@ -134,9 +134,9 @@
   <!-- Cobros anulados del día (auditoría) -->
   @if (voidedDayPayments().length > 0) {
     <div class="border-destructive/25 bg-destructive/5 flex flex-col gap-2 rounded-xl border p-3">
-      <h4 class="text-destructive text-xs font-semibold tracking-wide uppercase">
+      <h3 class="text-destructive text-xs font-semibold tracking-wide uppercase">
         Cobros anulados del día ({{ voidedDayPayments().length }})
-      </h4>
+      </h3>
       <div class="flex flex-col gap-1.5">
         @for (vp of voidedDayPayments(); track vp.id) {
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs">

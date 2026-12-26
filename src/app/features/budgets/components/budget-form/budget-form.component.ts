@@ -10,14 +10,17 @@ import {
 } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
+  lucideAlertCircle,
   lucideChevronDown,
   lucideChevronUp,
   lucideCopy,
   lucideFilePlus2,
+  lucideMessageCircle,
   lucidePlus,
   lucidePrinter,
   lucideRotateCcw,
   lucideSave,
+  lucideSearch,
   lucideTrash2,
 } from '@ng-icons/lucide';
 import { BrnSelectImports } from '@spartan-ng/brain/select';
@@ -30,9 +33,9 @@ import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { HlmTextarea } from '@spartan-ng/helm/textarea';
 import {
-  BudgetGender,
   BudgetItem,
   CreateBudgetDto,
+  DEFAULT_BUDGET_SETTINGS,
 } from '../../../../models/budget.models';
 import { Patient } from '../../../../models/clinic.models';
 import { ServicePriceService } from '../../../../services/service-price.service';
@@ -59,11 +62,14 @@ import { InitialEvaluationRecord } from '../../../initial-evaluation/initial-eva
       lucideTrash2,
       lucideSave,
       lucideCopy,
+      lucideMessageCircle,
       lucidePrinter,
       lucideRotateCcw,
       lucideChevronDown,
       lucideChevronUp,
       lucideFilePlus2,
+      lucideSearch,
+      lucideAlertCircle,
     }),
   ],
   templateUrl: './budget-form.component.html',
@@ -78,16 +84,21 @@ export class BudgetFormComponent {
   readonly bcvRate = input.required<number>();
   readonly saving = input<boolean>(false);
   readonly copiedFeedback = input<boolean>(false);
+  readonly actionError = input<string | null>(null);
 
   readonly draftChange = output<CreateBudgetDto>();
   readonly selectPatient = output<string | null>();
   readonly selectHistory = output<string | null>();
   readonly save = output<void>();
   readonly copyText = output<void>();
+  readonly shareWhatsApp = output<void>();
   readonly printDoc = output<void>();
   readonly resetForm = output<void>();
 
   readonly showSettings = signal(false);
+  readonly confirmReset = signal(false);
+  readonly patientSearch = signal('');
+
   readonly presets = computed(() =>
     this.servicePriceService.activeServices().map((svc) => ({
       label: svc.name,
@@ -99,12 +110,35 @@ export class BudgetFormComponent {
 
   readonly totalBs = computed(() => this.draft().totalUsd * this.bcvRate());
 
+  readonly filteredPatients = computed(() => {
+    const q = this.patientSearch().trim().toLowerCase();
+    const all = this.patients();
+    if (!q) return all;
+    const selectedId = this.draft().patientId;
+    return all.filter(
+      (pt) =>
+        pt.id === selectedId ||
+        pt.fullName.toLowerCase().includes(q) ||
+        pt.cedula.toLowerCase().includes(q),
+    );
+  });
+
   readonly filteredHistories = computed(() => {
     const pid = this.draft().patientId;
     const all = this.histories();
     if (!pid) return all;
     const patient = this.patients().find((p) => p.id === pid);
     if (!patient) return all;
+
+    const cleanCedula = (patient.cedula ?? '').trim().toLowerCase();
+    const isMinorWithoutId =
+      !cleanCedula || cleanCedula.includes('menor') || !/\d/.test(cleanCedula);
+
+    if (isMinorWithoutId) {
+      const targetName = patient.fullName.trim().toLowerCase();
+      return all.filter((h) => h.fullName.trim().toLowerCase() === targetName);
+    }
+
     const norm = patient.cedula.replace(/\./g, '').toUpperCase();
     return all.filter(
       (h) =>
@@ -126,8 +160,9 @@ export class BudgetFormComponent {
       : historyNumber;
   };
 
-  readonly genderItemToString = (g: BudgetGender): string =>
-    g === 'femenino' ? 'Femenino' : 'Masculino';
+  onPatientSearchInput(event: Event): void {
+    this.patientSearch.set((event.target as HTMLInputElement).value);
+  }
 
   onPatientChange(val: string | null | undefined): void {
     if (!val || val === 'manual') {
@@ -145,9 +180,18 @@ export class BudgetFormComponent {
     this.selectHistory.emit(val);
   }
 
-  onGenderChange(val: BudgetGender | null | undefined): void {
-    if (!val) return;
-    this.patchDraft({ patientGender: val });
+  requestReset(): void {
+    this.confirmReset.set(true);
+  }
+
+  cancelReset(): void {
+    this.confirmReset.set(false);
+  }
+
+  confirmResetForm(): void {
+    this.confirmReset.set(false);
+    this.patientSearch.set('');
+    this.resetForm.emit();
   }
 
   patchDraft(patch: Partial<CreateBudgetDto>): void {
@@ -185,7 +229,12 @@ export class BudgetFormComponent {
 
   updateItem(
     itemId: string,
-    patch: Partial<Pick<BudgetItem, 'description' | 'quantity' | 'unitPriceUsd' | 'isSeparateFromConventional'>>,
+    patch: Partial<
+      Pick<
+        BudgetItem,
+        'description' | 'quantity' | 'unitPriceUsd' | 'isSeparateFromConventional'
+      >
+    >,
   ): void {
     const items = this.draft().items.map((it) =>
       it.id === itemId ? { ...it, ...patch } : it,
@@ -204,9 +253,31 @@ export class BudgetFormComponent {
   }
 
   onNumberField(field: 'patientAge' | 'validityDays', event: Event): void {
-    const raw = Number((event.target as HTMLInputElement).value);
-    const val = Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
+    const rawStr = (event.target as HTMLInputElement).value.trim();
+    if (rawStr === '') {
+      if (field === 'patientAge') {
+        this.patchDraft({ patientAge: 0 });
+      }
+      return;
+    }
+    const raw = Number(rawStr);
+    if (!Number.isFinite(raw)) return;
+    const min = field === 'validityDays' ? 1 : 0;
+    const val = Math.max(min, Math.floor(raw));
     this.patchDraft({ [field]: val } as Partial<CreateBudgetDto>);
+  }
+
+  onValidityBlur(event: Event): void {
+    const inputEl = event.target as HTMLInputElement;
+    const raw = Number(inputEl.value);
+    const val =
+      Number.isFinite(raw) && raw >= 1
+        ? Math.floor(raw)
+        : DEFAULT_BUDGET_SETTINGS.validityDays;
+    inputEl.value = String(val);
+    if (val !== this.draft().validityDays) {
+      this.patchDraft({ validityDays: val });
+    }
   }
 
   onItemDesc(itemId: string, event: Event): void {
@@ -215,14 +286,34 @@ export class BudgetFormComponent {
   }
 
   onItemQty(itemId: string, event: Event): void {
-    const raw = Number((event.target as HTMLInputElement).value);
+    const rawStr = (event.target as HTMLInputElement).value.trim();
+    if (rawStr === '') return;
+    const raw = Number(rawStr);
     const quantity = Number.isFinite(raw) ? Math.max(1, Math.floor(raw)) : 1;
     this.updateItem(itemId, { quantity });
   }
 
+  onItemQtyBlur(itemId: string, event: Event): void {
+    const inputEl = event.target as HTMLInputElement;
+    const raw = Number(inputEl.value);
+    const quantity = Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 1;
+    inputEl.value = String(quantity);
+    this.updateItem(itemId, { quantity });
+  }
+
   onItemPrice(itemId: string, event: Event): void {
-    const raw = Number((event.target as HTMLInputElement).value);
+    const rawStr = (event.target as HTMLInputElement).value.trim();
+    if (rawStr === '') return;
+    const raw = Number(rawStr);
     const unitPriceUsd = Number.isFinite(raw) ? Math.max(0, raw) : 0;
+    this.updateItem(itemId, { unitPriceUsd });
+  }
+
+  onItemPriceBlur(itemId: string, event: Event): void {
+    const inputEl = event.target as HTMLInputElement;
+    const raw = Number(inputEl.value);
+    const unitPriceUsd = Number.isFinite(raw) && raw >= 0 ? raw : 0;
+    inputEl.value = String(unitPriceUsd);
     this.updateItem(itemId, { unitPriceUsd });
   }
 

@@ -2,12 +2,14 @@ import { DecimalPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
+  ElementRef,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -17,8 +19,6 @@ import {
   lucideChevronLeft,
   lucideCoins,
   lucideFileText,
-  lucideHelpCircle,
-  lucideRotateCcw,
   lucideSettings,
   lucideShield,
   lucideUsers,
@@ -27,7 +27,6 @@ import {
 } from '@ng-icons/lucide';
 import { AuthService, StaffRole } from '../../core/auth/auth.service';
 import { ClinicStateService } from '../../services/clinic-state.service';
-import { DemoResetService } from '../../services/demo-reset.service';
 import { PhysioStationService } from '../../services/physio-station.service';
 
 export type NavSection = 'clinica' | 'gestion';
@@ -43,8 +42,7 @@ interface NavItem {
     | 'lucideWallet'
     | 'lucideFileText'
     | 'lucideShield'
-    | 'lucideSettings'
-    | 'lucideHelpCircle';
+    | 'lucideSettings';
   section: NavSection;
   badgeKey?: 'agenda' | 'station';
   allowedRoles: readonly StaffRole[];
@@ -122,14 +120,6 @@ const NAV_ITEMS: NavItem[] = [
     section: 'gestion',
     allowedRoles: ['admin', 'recepcion'],
   },
-  // {
-  //   label: 'Centro de Ayuda',
-  //   route: '/ayuda',
-  //   description: 'Manual y guías de uso',
-  //   icon: 'lucideHelpCircle',
-  //   section: 'gestion',
-  //   allowedRoles: ['admin', 'recepcion', 'fisioterapeuta', 'pasante'],
-  // },
 ];
 
 @Component({
@@ -144,10 +134,8 @@ const NAV_ITEMS: NavItem[] = [
       lucideWallet,
       lucideShield,
       lucideSettings,
-      lucideHelpCircle,
       lucideChevronLeft,
       lucideCoins,
-      lucideRotateCcw,
       lucideX,
     }),
   ],
@@ -158,21 +146,21 @@ const NAV_ITEMS: NavItem[] = [
   templateUrl: './sidebar.component.html',
 })
 export class SidebarComponent {
-  private readonly destroyRef = inject(DestroyRef);
   protected readonly auth = inject(AuthService);
   protected readonly state = inject(ClinicStateService);
   private readonly stationService = inject(PhysioStationService);
-  private readonly demoReset = inject(DemoResetService);
+
+  private readonly closeDrawerBtn = viewChild<ElementRef<HTMLButtonElement>>('closeDrawerBtn');
 
   readonly mobileOpen = input<boolean>(false);
   readonly closeMobile = output<void>();
 
   protected readonly collapsed = signal<boolean>(this.loadCollapsedState());
-  protected readonly confirmingReset = signal(false);
-  protected readonly justReset = signal(false);
 
-  private confirmTimeoutId: ReturnType<typeof setTimeout> | null = null;
-  private resetTimeoutId: ReturnType<typeof setTimeout> | null = null;
+  protected readonly canEditBcv = computed(() => {
+    const role = this.auth.role();
+    return role === 'admin' || role === 'recepcion';
+  });
 
   protected readonly todayPendingCount = computed(
     () =>
@@ -197,8 +185,12 @@ export class SidebarComponent {
   });
 
   constructor() {
-    this.destroyRef.onDestroy(() => {
-      this.clearResetTimers();
+    effect(() => {
+      if (this.mobileOpen()) {
+        queueMicrotask(() => {
+          this.closeDrawerBtn()?.nativeElement.focus();
+        });
+      }
     });
   }
 
@@ -224,50 +216,9 @@ export class SidebarComponent {
       if (saved !== null) {
         return saved === 'true';
       }
-      if (typeof window !== 'undefined') {
-        return window.innerWidth >= 1024 && window.innerWidth < 1280;
-      }
       return false;
     } catch {
       return false;
-    }
-  }
-
-  protected handleReset(): void {
-    if (!this.confirmingReset()) {
-      this.confirmingReset.set(true);
-      this.clearConfirmTimer();
-      this.confirmTimeoutId = setTimeout(() => {
-        this.confirmingReset.set(false);
-      }, 3000);
-      return;
-    }
-
-    this.clearConfirmTimer();
-    this.confirmingReset.set(false);
-    this.demoReset.resetAll();
-    this.justReset.set(true);
-
-    if (this.resetTimeoutId) {
-      clearTimeout(this.resetTimeoutId);
-    }
-    this.resetTimeoutId = setTimeout(() => {
-      this.justReset.set(false);
-    }, 2000);
-  }
-
-  private clearConfirmTimer(): void {
-    if (this.confirmTimeoutId) {
-      clearTimeout(this.confirmTimeoutId);
-      this.confirmTimeoutId = null;
-    }
-  }
-
-  private clearResetTimers(): void {
-    this.clearConfirmTimer();
-    if (this.resetTimeoutId) {
-      clearTimeout(this.resetTimeoutId);
-      this.resetTimeoutId = null;
     }
   }
 }

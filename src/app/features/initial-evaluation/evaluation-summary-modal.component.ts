@@ -17,7 +17,13 @@ import {
   ClinicalTestResult,
   formatClinicalTestResultSummary,
 } from '../../models/clinical-tests.models';
-import { InitialEvaluationRecord } from './initial-evaluation.models';
+import {
+  InitialEvaluationRecord,
+  formatIsoToEsDate,
+  getCompletedStep,
+  isPlusTherapy,
+  isStepCompleted,
+} from './initial-evaluation.models';
 
 export interface EvaluationSummaryDialogContext {
   record: InitialEvaluationRecord;
@@ -55,6 +61,7 @@ export class EvaluationSummaryModalComponent {
   private cleanupPrintListeners: (() => void) | null = null;
 
   protected readonly copied = signal(false);
+  protected readonly copyError = signal<string | null>(null);
   protected readonly saving = signal(false);
 
   constructor() {
@@ -66,6 +73,30 @@ export class EvaluationSummaryModalComponent {
 
   protected get record(): InitialEvaluationRecord {
     return this.ctx.record;
+  }
+
+  protected get completedStep(): number {
+    return getCompletedStep(this.record);
+  }
+
+  protected get isIncomplete(): boolean {
+    return this.completedStep < 5;
+  }
+
+  protected get hasStep2(): boolean {
+    return isStepCompleted(this.record, 2);
+  }
+
+  protected get hasStep3(): boolean {
+    return isStepCompleted(this.record, 3);
+  }
+
+  protected get hasStep4(): boolean {
+    return isStepCompleted(this.record, 4);
+  }
+
+  protected get hasStep5(): boolean {
+    return isStepCompleted(this.record, 5);
   }
 
   protected get confirmMode(): boolean {
@@ -93,6 +124,14 @@ export class EvaluationSummaryModalComponent {
 
   protected formatExamResult(res: ClinicalTestResult): string {
     return formatClinicalTestResultSummary(res);
+  }
+
+  protected formatDate(iso: string | null | undefined): string {
+    return formatIsoToEsDate(iso);
+  }
+
+  protected isPlus(therapyLabel: string): boolean {
+    return isPlusTherapy(therapyLabel);
   }
 
   protected printSheet(): void {
@@ -138,25 +177,55 @@ export class EvaluationSummaryModalComponent {
 
   protected async copyForWhatsApp(): Promise<void> {
     const r = this.record;
+    const cedulaDisplay =
+      r.isMinorWithoutId || r.cedulaNumber === 'Menor sin C.I.'
+        ? 'Menor sin C.I.'
+        : `${r.cedulaPrefix}${r.cedulaNumber}`;
     const lines = [
+      ...(this.isIncomplete
+        ? [`⚠️ *BORRADOR INCOMPLETO (Paso ${this.completedStep} de 5)*`]
+        : []),
       `*EVALUACIÓN INICIAL SOMOS FISIO*`,
-      `• *Historia:* ${r.historyNumber} (${r.admissionDate})`,
-      `• *Paciente:* ${r.fullName} (${r.cedulaPrefix}${r.cedulaNumber}, ${r.age} años)`,
-      `• *DX Médico:* ${r.medicalDiagnosis}`,
-      `• *Zonas afectadas:* ${r.affectedZones.join(', ') || 'No especificadas'}`,
-      `• *Dolor EVA:* ${r.evaIntensity}/10 (${[r.painDepth, r.painPhase].filter(Boolean).join(', ') || '—'})`,
-      `• *Diagnóstico Funcional:* ${r.functionalDiagnosis}`,
-      `• *Terapias sugeridas:* ${r.suggestedTherapies.join(', ')}`,
-      `• *Sesiones recomendadas:* ${r.recommendedSessions} sesiones`,
+      `• *Historia:* ${r.historyNumber} (${this.formatDate(r.admissionDate)})`,
+      `• *Paciente:* ${r.fullName} (${cedulaDisplay}${r.age ? `, ${r.age} años` : ''})`,
     ];
 
+    if (this.hasStep2 && r.medicalDiagnosis) {
+      lines.push(`• *DX Médico:* ${r.medicalDiagnosis}`);
+    }
+    if (this.hasStep3) {
+      lines.push(`• *Zonas afectadas:* ${r.affectedZones.join(', ') || 'No especificadas'}`);
+      if (r.evaIntensity !== null) {
+        lines.push(
+          `• *Dolor EVA:* ${r.evaIntensity}/10 (${[r.painDepth, r.painPhase].filter(Boolean).join(', ') || '—'})`,
+        );
+      }
+    }
+    if (this.hasStep5) {
+      if (r.functionalDiagnosis) {
+        lines.push(`• *Diagnóstico Funcional:* ${r.functionalDiagnosis}`);
+      }
+      if (r.suggestedTherapies.length > 0) {
+        const formattedTherapies = r.suggestedTherapies.map((t) =>
+          this.isPlus(t) ? `${t} (+Plus)` : t,
+        );
+        lines.push(`• *Terapias sugeridas:* ${formattedTherapies.join(', ')}`);
+      }
+      if (r.recommendedSessions !== null) {
+        lines.push(`• *Sesiones recomendadas:* ${r.recommendedSessions} sesiones`);
+      }
+    }
+
+    this.copyError.set(null);
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
       this.copied.set(true);
       if (this.copyTimerId) clearTimeout(this.copyTimerId);
       this.copyTimerId = setTimeout(() => this.copied.set(false), 2500);
     } catch {
-      // Fallback silencioso si el navegador bloquea clipboard
+      this.copyError.set(
+        'No se pudo acceder al portapapeles del navegador. Verifica los permisos o usa Imprimir / PDF.',
+      );
     }
   }
 }

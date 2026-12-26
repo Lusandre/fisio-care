@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import {
   BudgetGender,
   BudgetItem,
+  DEFAULT_BUDGET_SETTINGS,
   resolveBudgetImportantNote,
 } from '../../../../models/budget.models';
 import { formatSpanishDateLong } from '../../../../services/budget.service';
@@ -72,5 +73,27 @@ export class BudgetPreviewComponent {
 
   readonly importantNote = computed(() =>
     resolveBudgetImportantNote(this.data().extraNote),
+  );
+
+  readonly paymentBeneficiaryLines = computed(() => {
+    const raw = (this.data().paymentBeneficiary || DEFAULT_BUDGET_SETTINGS.paymentBeneficiary).trim();
+    return raw
+      .split(/\s*·\s*|\n+/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+  });
+
+  readonly displayTherapistName = computed(
+    () => this.data().therapistName.trim() || DEFAULT_BUDGET_SETTINGS.therapistName,
+  );
+
+  readonly displayTherapistTitle = computed(
+    () => this.data().therapistTitle.trim() || DEFAULT_BUDGET_SETTINGS.therapistTitle,
+  );
+
+  readonly displayTherapistCredentials = computed(
+    () =>
+      this.data().therapistCredentials.trim() ||
+      DEFAULT_BUDGET_SETTINGS.therapistCredentials,
   );
 }

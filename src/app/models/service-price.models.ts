@@ -4,8 +4,7 @@ export type SystemServicePriceKey =
   | 'sesiones-fisioterapia'
   | 'ondas-choque'
   | 'tecarterapia'
-  | 'laser-alta'
-  | 'puncion-seca';
+  | 'laser-alta';
 
 export interface ServicePrice {
   id: string;
@@ -58,7 +57,7 @@ export const DEFAULT_SERVICE_PRICES: readonly ServicePrice[] = [
     serviceKey: 'ondas-choque',
     name: 'Ondas de Choque',
     category: 'adicional',
-    description: 'Aplicación de Onda de Choque.',
+    description: 'Aplicación de Ondas de Choque.',
     priceUsd: 80,
     isSeparateFromConventional: true,
     isSystem: true,
@@ -90,19 +89,6 @@ export const DEFAULT_SERVICE_PRICES: readonly ServicePrice[] = [
     isSystem: true,
     isActive: true,
     sortOrder: 4,
-    updatedAt: '2026-12-17T00:00:00.000Z',
-  },
-  {
-    id: 'sys-puncion-seca',
-    serviceKey: 'puncion-seca',
-    name: 'Punción Seca',
-    category: 'adicional',
-    description: 'Aplicación de Punción Seca.',
-    priceUsd: 35,
-    isSeparateFromConventional: true,
-    isSystem: true,
-    isActive: true,
-    sortOrder: 5,
     updatedAt: '2026-12-17T00:00:00.000Z',
   },
 ];

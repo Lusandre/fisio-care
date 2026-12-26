@@ -48,6 +48,7 @@ import {
 } from '../../../../shared/components/message-preview-dialog/message-preview-dialog.component';
 import {
   ALL_APPOINTMENT_STATUSES,
+  DEFAULT_APPOINTMENT_DURATION_MINUTES,
   addMinutesToTime,
   getTherapistColor,
 } from '../agenda-models';
@@ -141,10 +142,16 @@ export class AppointmentDetailDialogComponent {
   });
 
   protected readonly allStatuses = ALL_APPOINTMENT_STATUSES;
-  protected readonly pendingCriticalAction = signal<'Cancelada' | 'No asistió' | null>(null);
-  protected readonly manualStatusOpen = signal(false);
+  protected readonly pendingCriticalAction = signal<AppointmentStatus | null>(null);
+  protected readonly isDestructiveCriticalAction = computed(() => {
+    const action = this.pendingCriticalAction();
+    return action === 'Cancelada' || action === 'No asistió' || action === 'Completada';
+  });
+  protected readonly exceptionsExpanded = signal(false);
   protected readonly extrasExpanded = signal(false);
   protected readonly copiedField = signal<'cedula' | 'phone' | null>(null);
+  protected readonly copyAnnouncement = signal<string>('');
+  protected readonly statusFeedback = signal<string | null>(null);
   protected readonly selectedTemplateId = signal<string | null>(null);
   protected readonly whatsAppExpanded = signal(false);
   protected readonly statusError = signal<string | null>(null);
@@ -184,7 +191,10 @@ export class AppointmentDetailDialogComponent {
   protected readonly timeRange = computed(() => {
     const apt = this.appointment();
     if (!apt) return '';
-    const end = addMinutesToTime(apt.time, apt.durationMinutes ?? 60);
+    const end = addMinutesToTime(
+      apt.time,
+      apt.durationMinutes ?? DEFAULT_APPOINTMENT_DURATION_MINUTES,
+    );
     return `${apt.time} – ${end}`;
   });
 
@@ -229,7 +239,7 @@ export class AppointmentDetailDialogComponent {
     if (!status) return false;
     if (status === 'Pendiente') return this.canEditSchedule() || this.canStartSession();
     if (status === 'Confirmada') return this.canStartSession();
-    if (status === 'En sala') return this.canStartSession() || this.canEditSchedule();
+    if (status === 'En sala') return this.canStartSession();
     return true;
   });
 
@@ -326,15 +336,25 @@ export class AppointmentDetailDialogComponent {
   protected copyField(field: 'cedula' | 'phone', value: string | undefined): void {
     const clean = value?.trim();
     if (!clean || typeof navigator === 'undefined' || !navigator.clipboard) return;
-    void navigator.clipboard.writeText(clean).then(() => {
-      this.copiedField.set(field);
-      if (this.copyResetTimer) {
-        clearTimeout(this.copyResetTimer);
-      }
-      this.copyResetTimer = setTimeout(() => {
-        this.copiedField.set(null);
-      }, 1500);
-    });
+    void navigator.clipboard
+      .writeText(clean)
+      .then(() => {
+        this.copiedField.set(field);
+        this.copyAnnouncement.set(
+          field === 'cedula'
+            ? 'Cédula copiada al portapapeles.'
+            : 'Teléfono copiado al portapapeles.',
+        );
+        if (this.copyResetTimer) {
+          clearTimeout(this.copyResetTimer);
+        }
+        this.copyResetTimer = setTimeout(() => {
+          this.copiedField.set(null);
+        }, 1500);
+      })
+      .catch(() => {
+        this.copyAnnouncement.set('No se pudo copiar al portapapeles.');
+      });
   }
 
   protected onTemplateSelect(value: string | string[] | null | undefined): void {
@@ -365,18 +385,24 @@ export class AppointmentDetailDialogComponent {
     });
   }
 
-  protected toggleManualStatus(): void {
-    this.manualStatusOpen.update((open) => !open);
+  protected toggleExceptions(): void {
+    this.exceptionsExpanded.update((open) => !open);
   }
 
   protected onManualStatusSelect(
     value: AppointmentStatus | AppointmentStatus[] | null | undefined,
   ): void {
     const status = Array.isArray(value) ? value[0] : value;
-    if (!status) return;
+    const currentStatus = this.appointment()?.status;
+    if (!status || status === currentStatus) return;
     this.statusError.set(null);
-    this.manualStatusOpen.set(false);
-    if (status === 'Cancelada' || status === 'No asistió') {
+    // Exigir confirmación en Cancelada, No asistió, Completada manual o reactivación desde estado terminal
+    if (
+      status === 'Cancelada' ||
+      status === 'No asistió' ||
+      status === 'Completada' ||
+      this.isTerminalStatus()
+    ) {
       this.pendingCriticalAction.set(status);
       return;
     }
@@ -398,6 +424,7 @@ export class AppointmentDetailDialogComponent {
     this.updatingStatus.set(true);
     this.updatingTargetStatus.set(status);
     this.statusError.set(null);
+    this.statusFeedback.set(null);
 
     try {
       const result = await this.state.updateAppointmentStatus(apt.id, status);
@@ -408,12 +435,20 @@ export class AppointmentDetailDialogComponent {
         return;
       }
       this.pendingCriticalAction.set(null);
-      this.manualStatusOpen.set(false);
       this.selectedTemplateId.set(null);
+      this.statusFeedback.set(`Estado actualizado a ${status}.`);
+    } catch {
+      this.statusError.set(
+        'Error de conexión al actualizar el estado. Verifica tu Wi-Fi e intenta nuevamente.',
+      );
     } finally {
       this.updatingStatus.set(false);
       this.updatingTargetStatus.set(null);
     }
+  }
+
+  protected closeDialog(): void {
+    this.dialogRef.close({ action: 'close' });
   }
 
   protected editAppointment(): void {

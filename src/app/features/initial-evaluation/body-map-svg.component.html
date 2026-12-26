@@ -2,13 +2,12 @@
   <!-- Toggle Vista -->
   <div
     class="bg-muted grid grid-cols-2 gap-2 rounded-xl p-1"
-    role="tablist"
+    role="group"
     aria-label="Vista del mapa corporal"
   >
     <button
       type="button"
-      role="tab"
-      [attr.aria-selected]="view() === 'anterior'"
+      [attr.aria-pressed]="view() === 'anterior'"
       (click)="view.set('anterior')"
       [class]="
         view() === 'anterior'
@@ -21,8 +20,7 @@
     </button>
     <button
       type="button"
-      role="tab"
-      [attr.aria-selected]="view() === 'posterior'"
+      [attr.aria-pressed]="view() === 'posterior'"
       (click)="view.set('posterior')"
       [class]="
         view() === 'posterior'
@@ -44,17 +42,17 @@
   <!-- SVG Silueta -->
   <div class="flex justify-center">
     <svg
-      viewBox="0 0 240 430"
+      viewBox="0 0 260 430"
       class="h-80 w-auto max-w-full select-none"
-      role="img"
+      role="group"
       [attr.aria-label]="'Mapa corporal ' + view()"
     >
       <!-- Eje anatómico sutil en posterior -->
       @if (view() === 'posterior') {
         <line
-          x1="120"
+          x1="130"
           y1="78"
-          x2="120"
+          x2="130"
           y2="178"
           stroke="currentColor"
           class="text-border"
@@ -85,10 +83,10 @@
       }
 
       <!-- Etiquetas Izq / Der anatómicas -->
-      <text x="16" y="28" class="fill-muted-foreground text-[10px] font-semibold">
+      <text x="16" y="28" aria-hidden="true" class="fill-muted-foreground text-[10px] font-semibold">
         {{ view() === 'anterior' ? 'DER.' : 'IZQ.' }}
       </text>
-      <text x="200" y="28" class="fill-muted-foreground text-[10px] font-semibold">
+      <text x="220" y="28" aria-hidden="true" class="fill-muted-foreground text-[10px] font-semibold">
         {{ view() === 'anterior' ? 'IZQ.' : 'DER.' }}
       </text>
     </svg>
@@ -112,10 +110,11 @@
           <button
             type="button"
             (click)="toggleZone.emit(zone)"
+            [attr.aria-label]="'Quitar zona ' + zone"
             class="border-primary/30 bg-primary/10 text-primary hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-primary inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             <span>{{ zone }}</span>
-            <span aria-hidden="true">✕</span>
+            <ng-icon name="lucideX" size="13" aria-hidden="true" />
           </button>
         }
       </div>

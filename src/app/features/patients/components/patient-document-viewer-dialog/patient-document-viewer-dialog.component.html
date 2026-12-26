@@ -9,16 +9,18 @@
     }
   </div>
   <p hlmDialogDescription class="text-xs">
-    {{ formattedSize() }}
-    @if (ctx.document.processedWidth && ctx.document.processedHeight) {
-      · {{ ctx.document.processedWidth }} × {{ ctx.document.processedHeight }} px (WebP)
+    {{ formattedSize() }} · {{ isImage() ? 'Imagen' : 'PDF' }}
+    @if (isImage()) {
+      <span class="hidden lg:inline"> · Atajos: + / - zoom, R rotar, 0 restablecer</span>
     }
   </p>
 </hlm-dialog-header>
 
 <div class="flex flex-col gap-3 pt-2">
+  <p class="sr-only" aria-live="polite">{{ viewAnnouncement() }}</p>
+
   @if (isImage()) {
-    <!-- Controles de zoom -->
+    <!-- Controles separados: Zoom vs Orientación y Descarga (44px en móvil y tablet) -->
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Controles de zoom">
         <button
@@ -26,7 +28,8 @@
           type="button"
           size="sm"
           [variant]="zoomPercent() === 'fit' ? 'default' : 'outline'"
-          class="min-h-9 text-xs"
+          [attr.aria-pressed]="zoomPercent() === 'fit'"
+          class="min-h-11 text-xs lg:min-h-9"
           (click)="setZoom('fit')"
         >
           Ajustar
@@ -36,7 +39,8 @@
           type="button"
           size="sm"
           [variant]="zoomPercent() === 100 ? 'default' : 'outline'"
-          class="min-h-9 text-xs"
+          [attr.aria-pressed]="zoomPercent() === 100"
+          class="min-h-11 text-xs lg:min-h-9"
           (click)="setZoom(100)"
         >
           100%
@@ -46,7 +50,8 @@
           type="button"
           size="sm"
           [variant]="zoomPercent() === 150 ? 'default' : 'outline'"
-          class="min-h-9 gap-1 text-xs"
+          [attr.aria-pressed]="zoomPercent() === 150"
+          class="min-h-11 gap-1 text-xs lg:min-h-9"
           (click)="setZoom(150)"
         >
           <ng-icon name="lucideZoomIn" size="13" aria-hidden="true" />
@@ -57,7 +62,8 @@
           type="button"
           size="sm"
           [variant]="zoomPercent() === 200 ? 'default' : 'outline'"
-          class="min-h-9 gap-1 text-xs"
+          [attr.aria-pressed]="zoomPercent() === 200"
+          class="min-h-11 gap-1 text-xs lg:min-h-9"
           (click)="setZoom(200)"
         >
           <ng-icon name="lucideZoomIn" size="13" aria-hidden="true" />
@@ -65,44 +71,78 @@
         </button>
       </div>
 
-      @if (signedUrl(); as url) {
-        <a
+      <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Orientación y descarga">
+        <button
           hlmBtn
-          variant="outline"
+          type="button"
           size="sm"
-          [href]="url"
-          target="_blank"
-          rel="noopener noreferrer"
-          [download]="ctx.document.title + '.webp'"
-          class="min-h-9 gap-1.5 text-xs"
+          variant="outline"
+          class="min-h-11 gap-1 text-xs lg:min-h-9"
+          aria-label="Rotar imagen 90 grados"
+          (click)="rotateRight()"
         >
-          <ng-icon name="lucideDownload" size="14" aria-hidden="true" />
-          Descargar
-        </a>
-      }
+          <ng-icon name="lucideRotateCw" size="13" aria-hidden="true" />
+          <span>Rotar@if (rotationDeg() !== 0) { ({{ rotationDeg() }}°) }</span>
+        </button>
+
+        @if (isTransformed()) {
+          <button
+            hlmBtn
+            type="button"
+            size="sm"
+            variant="ghost"
+            class="min-h-11 text-xs lg:min-h-9"
+            (click)="resetView()"
+          >
+            Restablecer
+          </button>
+        }
+
+        @if (signedUrl(); as url) {
+          <a
+            hlmBtn
+            variant="outline"
+            size="sm"
+            [href]="url"
+            target="_blank"
+            rel="noopener noreferrer"
+            [download]="downloadFilename()"
+            class="min-h-11 gap-1.5 text-xs lg:min-h-9"
+          >
+            <ng-icon name="lucideDownload" size="14" aria-hidden="true" />
+            Descargar
+          </a>
+        }
+      </div>
     </div>
   }
 
   <!-- Área de visualización -->
   <div class="border-border bg-muted/30 max-h-[65dvh] min-h-56 overflow-auto rounded-xl border p-2 [scrollbar-gutter:stable]">
     @if (loadingUrl()) {
-      <div class="text-muted-foreground flex h-56 items-center justify-center gap-2 text-xs">
+      <div
+        role="status"
+        aria-live="polite"
+        class="text-muted-foreground flex h-56 items-center justify-center gap-2 text-xs"
+      >
         <hlm-spinner />
         Cargando documento...
       </div>
-    } @else if (signedUrl(); as url) {
+    } @else if (displayImageUrl(); as imgUrl) {
       @if (isImage()) {
         @if (zoomPercent() === 'fit') {
           <img
-            [src]="url"
+            [src]="imgUrl"
             [alt]="ctx.document.title"
+            [style.transform]="rotatedDataUrl() ? null : 'rotate(' + rotationDeg() + 'deg)'"
             class="mx-auto max-h-[60dvh] w-auto max-w-full rounded-md object-contain"
           />
         } @else {
           <img
-            [src]="url"
+            [src]="imgUrl"
             [alt]="ctx.document.title"
             [style.width.%]="zoomPercent()"
+            [style.transform]="rotatedDataUrl() ? null : 'rotate(' + rotationDeg() + 'deg)'"
             class="mx-auto h-auto max-w-none rounded-md"
           />
         }
@@ -112,10 +152,10 @@
           <div class="flex flex-wrap items-center justify-center gap-2">
             <a
               hlmBtn
-              [href]="url"
+              [href]="imgUrl"
               target="_blank"
               rel="noopener noreferrer"
-              class="min-h-11 gap-1.5 sm:min-h-9"
+              class="min-h-11 gap-1.5 lg:min-h-9"
             >
               <ng-icon name="lucideExternalLink" size="15" aria-hidden="true" />
               Abrir PDF
@@ -123,9 +163,9 @@
             <a
               hlmBtn
               variant="outline"
-              [href]="url"
-              [download]="ctx.document.title + '.pdf'"
-              class="min-h-11 gap-1.5 sm:min-h-9"
+              [href]="imgUrl"
+              [download]="downloadFilename()"
+              class="min-h-11 gap-1.5 lg:min-h-9"
             >
               <ng-icon name="lucideDownload" size="15" aria-hidden="true" />
               Descargar
@@ -134,8 +174,25 @@
         </div>
       }
     } @else {
-      <div class="text-muted-foreground flex h-56 items-center justify-center text-xs">
-        No se pudo cargar la vista previa del documento.
+      <div
+        role="alert"
+        class="flex h-56 flex-col items-center justify-center gap-3 px-4 text-center"
+      >
+        <p class="text-muted-foreground max-w-sm text-xs">
+          {{ errorMessage() || 'No se pudo cargar la vista previa del documento.' }}
+        </p>
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          size="sm"
+          class="min-h-11 gap-1.5 text-xs lg:min-h-9"
+          [disabled]="loadingUrl()"
+          (click)="loadUrl()"
+        >
+          <ng-icon name="lucideRefreshCw" size="14" aria-hidden="true" />
+          <span>Reintentar</span>
+        </button>
       </div>
     }
   </div>
@@ -145,7 +202,7 @@
       hlmBtn
       type="button"
       variant="outline"
-      class="min-h-11 sm:min-h-9"
+      class="min-h-11 lg:min-h-9"
       (click)="close()"
     >
       Cerrar

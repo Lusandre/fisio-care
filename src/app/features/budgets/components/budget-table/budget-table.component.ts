@@ -15,6 +15,7 @@ import {
   lucideCopy,
   lucideEye,
   lucideFileText,
+  lucideMessageCircle,
   lucidePlus,
   lucideRotateCcw,
   lucideSearch,
@@ -27,8 +28,13 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
+import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { HlmTableImports } from '@spartan-ng/helm/table';
-import { BudgetDocument } from '../../../../models/budget.models';
+import {
+  BudgetDocument,
+  formatIsoDateShort,
+  isBudgetExpired,
+} from '../../../../models/budget.models';
 
 export type BudgetValidityFilter = 'all' | 'active' | 'expired';
 export type BudgetHistoryFilter = 'all' | 'linked' | 'unlinked';
@@ -45,6 +51,7 @@ export type BudgetHistoryFilter = 'all' | 'linked' | 'unlinked';
     HlmBadgeImports,
     HlmInput,
     HlmSkeleton,
+    HlmSpinner,
     HlmTableImports,
   ],
   providers: [
@@ -53,6 +60,7 @@ export type BudgetHistoryFilter = 'all' | 'linked' | 'unlinked';
       lucidePlus,
       lucideEye,
       lucideCopy,
+      lucideMessageCircle,
       lucideTrash2,
       lucideChevronLeft,
       lucideChevronRight,
@@ -66,18 +74,23 @@ export type BudgetHistoryFilter = 'all' | 'linked' | 'unlinked';
 export class BudgetTableComponent {
   readonly budgets = input.required<BudgetDocument[]>();
   readonly todayIso = input.required<string>();
+  readonly bcvRate = input<number>(0);
   readonly isAdmin = input<boolean>(false);
+  readonly canCreate = input<boolean>(true);
   readonly loading = input<boolean>(false);
+  readonly deletingId = input<string | null>(null);
 
   readonly createNew = output<void>();
   readonly viewBudget = output<BudgetDocument>();
   readonly copyBudget = output<BudgetDocument>();
+  readonly shareWhatsApp = output<BudgetDocument>();
   readonly deleteBudget = output<string>();
 
   readonly searchQuery = signal('');
   readonly validityFilter = signal<BudgetValidityFilter>('all');
   readonly historyFilter = signal<BudgetHistoryFilter>('all');
   readonly pageSize = signal<number>(10);
+  readonly confirmDeleteId = signal<string | null>(null);
 
   // Resetea automáticamente a la página 1 cuando cambian filtros o tamaño de página
   readonly currentPage = linkedSignal<number>(() => {
@@ -168,11 +181,24 @@ export class BudgetTableComponent {
   readonly pageSizeItemToString = (val: number): string => `${val} por página`;
 
   isExpired(item: BudgetDocument, todayIso: string): boolean {
-    const issuedMs = Date.parse(item.issuedDate);
-    const todayMs = Date.parse(todayIso);
-    if (!Number.isFinite(issuedMs) || !Number.isFinite(todayMs)) return false;
-    const expiresMs = issuedMs + item.validityDays * 86400000;
-    return todayMs > expiresMs;
+    return isBudgetExpired(item.issuedDate, item.validityDays, todayIso);
+  }
+
+  formatDate(isoDate: string): string {
+    return formatIsoDateShort(isoDate);
+  }
+
+  requestDelete(id: string): void {
+    this.confirmDeleteId.set(id);
+  }
+
+  cancelDelete(): void {
+    this.confirmDeleteId.set(null);
+  }
+
+  confirmDelete(id: string): void {
+    this.confirmDeleteId.set(null);
+    this.deleteBudget.emit(id);
   }
 
   onSearchInput(event: Event): void {

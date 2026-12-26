@@ -30,8 +30,8 @@
     showLoginLoadingSkeleton()
       ? 'hidden'
       : showAppShell()
-        ? 'bg-background text-foreground flex h-dvh flex-col overflow-hidden'
-        : 'bg-background text-foreground flex min-h-dvh flex-col'
+        ? 'bg-background text-foreground flex h-dvh flex-col overflow-hidden print:h-auto print:overflow-visible'
+        : 'bg-background text-foreground flex min-h-dvh flex-col print:h-auto print:overflow-visible'
   "
 >
   @if (!network.isOnline()) {
@@ -70,14 +70,18 @@
   }
 
   @if (showAppShell()) {
-    <app-topbar (openMobileMenu)="mobileMenuOpen.set(true)" />
+    <app-topbar
+      class="print:hidden"
+      [mobileMenuOpen]="mobileMenuOpen()"
+      (openMobileMenu)="mobileMenuOpen.set(true)"
+    />
   }
 
   <div
     [class]="
       showAppShell()
-        ? 'flex min-h-0 flex-1 overflow-hidden'
-        : 'flex min-h-0 flex-1 flex-col'
+        ? 'flex min-h-0 flex-1 overflow-hidden print:block print:overflow-visible'
+        : 'flex min-h-0 flex-1 flex-col print:block print:overflow-visible'
     "
   >
     @if (showAppShell()) {
@@ -91,8 +95,8 @@
     <main
       [class]="
         showAppShell()
-          ? 'min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] p-2 sm:p-3 lg:p-4'
-          : 'flex-1 overflow-y-auto [scrollbar-gutter:stable]'
+          ? 'min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] p-2 sm:p-3 lg:p-4 print:overflow-visible print:p-0'
+          : 'flex-1 overflow-y-auto [scrollbar-gutter:stable] print:overflow-visible'
       "
     >
       @if (!isShellReady() && showAppShell()) {
@@ -148,7 +152,7 @@
   <div
     role="alert"
     aria-live="assertive"
-    class="border-destructive/30 bg-card text-foreground fixed right-4 bottom-4 left-4 z-50 mx-auto flex max-w-md flex-col gap-3 rounded-xl border p-4 shadow-lg sm:left-auto"
+    class="border-destructive/30 bg-card text-foreground fixed right-4 bottom-4 left-4 z-50 mx-auto flex max-w-md flex-col gap-3 rounded-xl border p-4 shadow-lg sm:left-auto print:hidden"
   >
     <div class="flex flex-col gap-1">
       <p class="text-destructive text-sm font-semibold">{{ notice.title }}</p>

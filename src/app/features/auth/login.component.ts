@@ -6,14 +6,12 @@ import {
   lucideActivity,
   lucideAlertCircle,
   lucideArrowLeft,
-  lucideCalendar,
+  lucideArrowRight,
   lucideCheckCircle2,
   lucideEye,
   lucideEyeOff,
   lucideKeyRound,
   lucideLock,
-  lucideShieldCheck,
-  lucideWallet,
 } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
@@ -71,17 +69,16 @@ const DEMO_ROLE_OPTIONS: readonly DemoRoleOption[] = [
       lucideEyeOff,
       lucideAlertCircle,
       lucideCheckCircle2,
-      lucideCalendar,
       lucideActivity,
-      lucideWallet,
-      lucideShieldCheck,
       lucideKeyRound,
       lucideArrowLeft,
+      lucideArrowRight,
       lucideLock,
     }),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './login.component.html',
+  styleUrl: './login.component.css',
 })
 export class LoginComponent {
   private readonly auth = inject(AuthService);
@@ -90,6 +87,9 @@ export class LoginComponent {
 
   protected readonly useSupabase = environment.useSupabase;
   protected readonly demoRoles = DEMO_ROLE_OPTIONS;
+  protected readonly clinicBeds = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6'] as const;
+  protected readonly shiftGreeting = this.buildShiftGreeting();
+  protected readonly todayLabel = this.buildTodayLabel();
 
   private readonly initialRememberedEmail = this.loadRememberedEmail();
 
@@ -220,6 +220,26 @@ export class LoginComponent {
   protected async loginWithDemoRole(role: StaffRole): Promise<void> {
     this.auth.signInDemoRole(role);
     await this.router.navigateByUrl(this.auth.defaultRouteForRole(role));
+  }
+
+  private buildShiftGreeting(): string {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Buenos días, equipo';
+    if (hour < 19) return 'Buenas tardes, equipo';
+    return 'Buenas noches, equipo';
+  }
+
+  private buildTodayLabel(): string {
+    try {
+      const raw = new Intl.DateTimeFormat('es-VE', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+      }).format(new Date());
+      return raw.charAt(0).toUpperCase() + raw.slice(1);
+    } catch {
+      return '';
+    }
   }
 
   private loadRememberedEmail(): string {

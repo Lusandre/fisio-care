@@ -44,6 +44,7 @@ export class ClinicalTestsPanelComponent {
   readonly resultsChange = output<ClinicalTestResult[]>();
 
   protected readonly selectedRegion = signal<ClinicalTestRegion | null>(null);
+  protected readonly confirmClearRegion = signal(false);
 
   protected readonly activeRegion = computed<ClinicalTestRegion>(
     () => this.selectedRegion() ?? this.initialRegion() ?? this.suggestedRegion(),
@@ -88,6 +89,7 @@ export class ClinicalTestsPanelComponent {
 
   protected selectRegion(region: ClinicalTestRegion): void {
     this.selectedRegion.set(region);
+    this.confirmClearRegion.set(false);
   }
 
   protected getBinaryResult(testKey: string): BinaryClinicalTestResult | null {
@@ -241,6 +243,14 @@ export class ClinicalTestsPanelComponent {
     this.upsertResult(next);
   }
 
+  protected onBilateralInput(
+    def: ClinicalTestDefinition,
+    side: 'left' | 'right',
+    event: Event,
+  ): void {
+    this.updateBilateral(def, side, (event.target as HTMLInputElement).value);
+  }
+
   protected updateBilateral(
     def: ClinicalTestDefinition,
     side: 'left' | 'right',
@@ -276,6 +286,14 @@ export class ClinicalTestsPanelComponent {
     const res = this.getBilateralResult(testKey);
     if (!res || res.leftValue === null || res.rightValue === null) return null;
     return Math.abs(res.rightValue - res.leftValue).toFixed(1);
+  }
+
+  protected onMetricValueInput(def: ClinicalTestDefinition, event: Event): void {
+    this.updateMetricValue(def, (event.target as HTMLInputElement).value);
+  }
+
+  protected onMetricNotesInput(def: ClinicalTestDefinition, event: Event): void {
+    this.updateMetricNotes(def, (event.target as HTMLInputElement).value);
   }
 
   protected updateMetricValue(def: ClinicalTestDefinition, rawValue: string): void {
@@ -331,9 +349,18 @@ export class ClinicalTestsPanelComponent {
     this.removeResult(testKey);
   }
 
+  protected requestClearActiveRegion(): void {
+    this.confirmClearRegion.set(true);
+  }
+
+  protected cancelClearActiveRegion(): void {
+    this.confirmClearRegion.set(false);
+  }
+
   protected clearActiveRegion(): void {
     const region = this.activeRegion();
     const next = this.results().filter((r) => r.region !== region);
+    this.confirmClearRegion.set(false);
     this.resultsChange.emit(next);
   }
 

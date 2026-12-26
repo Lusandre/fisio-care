@@ -21,6 +21,7 @@ const STORAGE_KEY = 'fisio_station_timers_v1';
 })
 export class TherapyTimerService {
   private readonly destroyRef = inject(DestroyRef);
+  private audioCtx: AudioContext | null = null;
 
   private readonly timersSignal = signal<TherapyTimer[]>(this.loadFromStorage());
   private readonly nowMsSignal = signal<number>(Date.now());
@@ -40,7 +41,13 @@ export class TherapyTimerService {
       this.checkExpiredTimers(now);
     }, 1000);
 
-    this.destroyRef.onDestroy(() => clearInterval(interval));
+    this.destroyRef.onDestroy(() => {
+      clearInterval(interval);
+      if (this.audioCtx) {
+        void this.audioCtx.close().catch(() => undefined);
+        this.audioCtx = null;
+      }
+    });
   }
 
   getNotificationPermission(): NotificationPermission | 'unsupported' {
@@ -89,8 +96,20 @@ export class TherapyTimerService {
       dismissed: false,
     };
 
+    this.unlockAudioContext();
     this.nowMsSignal.set(now);
     this.timersSignal.update((prev) => [...prev.filter((t) => t.id !== id), timer]);
+    this.saveToStorage();
+  }
+
+  restoreTimer(timer: TherapyTimer): void {
+    const now = Date.now();
+    const restored: TherapyTimer =
+      timer.status === 'running' && now >= timer.endsAtMs
+        ? { ...timer, status: 'completed', notified: true, dismissed: false }
+        : { ...timer };
+    this.nowMsSignal.set(now);
+    this.timersSignal.update((prev) => [...prev.filter((t) => t.id !== restored.id), restored]);
     this.saveToStorage();
   }
 
@@ -115,6 +134,24 @@ export class TherapyTimerService {
   getTimerForTherapy(patientId: string, optionId: string): TherapyTimer | null {
     const id = `${patientId}:${optionId}`;
     return this.timersSignal().find((t) => t.id === id) ?? null;
+  }
+
+  getMostUrgentTimerForPatient(patientId: string | null): TherapyTimer | null {
+    if (!patientId) return null;
+    const patientTimers = this.timersSignal().filter(
+      (t) => t.patientId === patientId && !(t.status === 'completed' && t.dismissed),
+    );
+    if (patientTimers.length === 0) return null;
+    const completed = patientTimers.find((t) => t.status === 'completed');
+    if (completed) return completed;
+    return patientTimers.reduce((soonest, current) =>
+      current.endsAtMs < soonest.endsAtMs ? current : soonest,
+    );
+  }
+
+  hasRunningTimersForPatient(patientId: string | null): boolean {
+    if (!patientId) return false;
+    return this.timersSignal().some((t) => t.patientId === patientId && t.status === 'running');
   }
 
   formatRemaining(timer: TherapyTimer): string {
@@ -145,7 +182,7 @@ export class TherapyTimerService {
   }
 
   private async triggerAlert(timer: TherapyTimer): Promise<void> {
-    this.playChime();
+    void this.playChime();
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       try {
         navigator.vibrate([200, 100, 200]);
@@ -184,7 +221,7 @@ export class TherapyTimerService {
     }
   }
 
-  private playChime(): void {
+  private unlockAudioContext(): void {
     if (typeof window === 'undefined') return;
     const AudioCtx =
       window.AudioContext ||
@@ -192,7 +229,32 @@ export class TherapyTimerService {
     if (!AudioCtx) return;
 
     try {
-      const ctx = new AudioCtx();
+      if (!this.audioCtx || this.audioCtx.state === 'closed') {
+        this.audioCtx = new AudioCtx();
+      }
+      if (this.audioCtx.state === 'suspended') {
+        void this.audioCtx.resume().catch(() => undefined);
+      }
+    } catch {
+      // Ignorar si el navegador bloquea el contexto de audio
+    }
+  }
+
+  private async playChime(): Promise<void> {
+    if (typeof window === 'undefined') return;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+
+    try {
+      if (!this.audioCtx || this.audioCtx.state === 'closed') {
+        this.audioCtx = new AudioCtx();
+      }
+      const ctx = this.audioCtx;
+      if (ctx.state === 'suspended') {
+        await ctx.resume();
+      }
       const now = ctx.currentTime;
       const notes = [880, 1174.66];
       notes.forEach((freq, idx) => {

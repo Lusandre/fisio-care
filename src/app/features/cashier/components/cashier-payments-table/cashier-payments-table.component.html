@@ -3,9 +3,14 @@
   <div class="flex flex-col gap-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2">
-        <ng-icon name="lucideReceipt" class="h-4 w-4 text-primary" />
+        <ng-icon name="lucideReceipt" class="h-4 w-4 text-primary" aria-hidden="true" />
         <h2 class="text-sm font-semibold text-foreground">Movimientos de Caja</h2>
-        <span hlmBadge variant="secondary" class="text-xs">{{ totalItems() }}</span>
+        <span hlmBadge variant="secondary" class="text-xs tabular-nums">
+          {{ activeFilteredCount() }}
+          @if (voidedFilteredCount() > 0) {
+            <span class="text-destructive ml-1 font-medium">({{ voidedFilteredCount() }} anul.)</span>
+          }
+        </span>
       </div>
 
       @if (hasActiveFilters()) {
@@ -14,10 +19,10 @@
           type="button"
           variant="ghost"
           size="sm"
-          class="min-h-9 gap-1.5 text-xs"
+          class="min-h-11 gap-1.5 text-xs xl:min-h-9"
           (click)="resetFilters()"
         >
-          <ng-icon name="lucideRotateCcw" class="h-3.5 w-3.5" />
+          <ng-icon name="lucideRotateCcw" class="h-3.5 w-3.5" aria-hidden="true" />
           <span>Limpiar filtros</span>
         </button>
       }
@@ -28,11 +33,12 @@
         <ng-icon
           name="lucideSearch"
           class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
         />
         <input
           hlmInput
           type="search"
-          class="min-h-11 w-full pl-9 sm:min-h-10"
+          class="min-h-11 w-full pl-9 xl:min-h-10"
           [value]="searchQuery()"
           (input)="onSearchInput($event)"
           placeholder="Buscar paciente, concepto o ref..."
@@ -45,7 +51,7 @@
         [itemToString]="therapistItemToString"
         (valueChange)="onTherapistChange($event)"
       >
-        <hlm-select-trigger class="min-h-11 w-full sm:min-h-10" aria-label="Filtrar por fisioterapeuta">
+        <hlm-select-trigger class="min-h-11 w-full xl:min-h-10" aria-label="Filtrar por fisioterapeuta">
           <hlm-select-value />
         </hlm-select-trigger>
         <hlm-select-content *hlmSelectPortal>
@@ -61,7 +67,7 @@
         [itemToString]="methodItemToString"
         (valueChange)="onMethodChange($event)"
       >
-        <hlm-select-trigger class="min-h-11 w-full sm:min-h-10" aria-label="Filtrar por método de pago">
+        <hlm-select-trigger class="min-h-11 w-full xl:min-h-10" aria-label="Filtrar por método de pago">
           <hlm-select-value />
         </hlm-select-trigger>
         <hlm-select-content *hlmSelectPortal>
@@ -77,7 +83,7 @@
         [itemToString]="dateScopeItemToString"
         (valueChange)="onDateScopeChange($event)"
       >
-        <hlm-select-trigger class="min-h-11 w-full sm:min-h-10" aria-label="Filtrar por fecha">
+        <hlm-select-trigger class="min-h-11 w-full xl:min-h-10" aria-label="Filtrar por fecha">
           <hlm-select-value />
         </hlm-select-trigger>
         <hlm-select-content *hlmSelectPortal>
@@ -90,7 +96,7 @@
 
   @if (filteredPayments().length === 0) {
     <div class="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-muted/20 px-4 py-10 text-center">
-      <ng-icon name="lucideReceipt" class="h-7 w-7 text-muted-foreground/60" />
+      <ng-icon name="lucideReceipt" class="h-7 w-7 text-muted-foreground/60" aria-hidden="true" />
       <p class="text-sm font-medium text-foreground">No hay cobros registrados con estos filtros</p>
       <p class="text-xs text-muted-foreground">
         Registra un cobro en el panel izquierdo o cambia el filtro de fecha.
@@ -118,8 +124,8 @@
           @for (pay of paginatedPayments(); track pay.id) {
             @let isVoided = pay.status === 'voided';
             <tr hlmTr class="hover:bg-muted/40" [class.opacity-60]="isVoided">
-              <td hlmTd class="whitespace-nowrap text-xs text-muted-foreground">
-                <div class="font-medium text-foreground">{{ pay.date }}</div>
+              <td hlmTd class="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+                <div class="font-medium text-foreground">{{ formatEsDate(pay.date) }}</div>
                 <div>{{ pay.time }}</div>
               </td>
               <td hlmTd>
@@ -200,7 +206,7 @@
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      class="text-muted-foreground hover:text-destructive"
+                      class="min-h-11 min-w-11 text-muted-foreground hover:text-destructive xl:min-h-8 xl:min-w-8"
                       aria-label="Anular cobro"
                       title="Anular cobro"
                       (click)="voidPayment.emit(pay)"
@@ -236,8 +242,8 @@
                   <span hlmBadge variant="destructive" class="text-[10px]">Anulado</span>
                 }
               </div>
-              <p class="text-xs text-muted-foreground">
-                {{ pay.date }} · {{ pay.time }} · {{ getTherapistName(pay.therapistId) }}
+              <p class="text-xs tabular-nums text-muted-foreground">
+                {{ formatEsDate(pay.date) }} · {{ pay.time }} · {{ getTherapistName(pay.therapistId) }}
               </p>
             </div>
             <div class="text-right" [class.line-through]="isVoided">
@@ -264,7 +270,7 @@
             <div class="flex flex-wrap gap-1">
               @if (pay.paymentSplits && pay.paymentSplits.length > 0) {
                 @for (sp of pay.paymentSplits; track sp.id) {
-                  <span hlmBadge variant="secondary" class="text-[10px]">
+                  <span hlmBadge variant="secondary" class="text-xs tabular-nums">
                     {{ sp.methodName }}:
                     {{ sp.currency === 'USD' ? '$' + (sp.amountUsd | number: '1.2-2') : 'Bs ' + (sp.amountBs | number: '1.2-2') }}
                     @if (sp.reference) {
@@ -273,7 +279,7 @@
                   </span>
                 }
               } @else {
-                <span hlmBadge variant="secondary" class="text-[10px]">
+                <span hlmBadge variant="secondary" class="text-xs">
                   {{ pay.methodName }}
                   @if (pay.reference) {
                     · {{ pay.reference }}
@@ -287,8 +293,8 @@
                 hlmBtn
                 type="button"
                 variant="ghost"
-                size="xs"
-                class="text-muted-foreground hover:text-destructive min-h-9 gap-1 text-xs"
+                size="sm"
+                class="min-h-11 gap-1 text-xs text-muted-foreground hover:text-destructive xl:min-h-9"
                 (click)="voidPayment.emit(pay)"
               >
                 <ng-icon name="lucideBan" size="13" aria-hidden="true" />
@@ -310,7 +316,7 @@
           [itemToString]="pageSizeItemToString"
           (valueChange)="onPageSizeChange($event)"
         >
-          <hlm-select-trigger class="min-h-10 w-full sm:min-h-9" aria-label="Movimientos por página">
+          <hlm-select-trigger class="min-h-11 w-full xl:min-h-9" aria-label="Movimientos por página">
             <hlm-select-value />
           </hlm-select-trigger>
           <hlm-select-content *hlmSelectPortal>
@@ -327,11 +333,11 @@
           type="button"
           variant="outline"
           size="sm"
-          class="min-h-10 gap-1 sm:min-h-9"
+          class="min-h-11 gap-1 xl:min-h-9"
           [disabled]="safeCurrentPage() <= 1"
           (click)="prevPage()"
         >
-          <ng-icon name="lucideChevronLeft" class="h-4 w-4" />
+          <ng-icon name="lucideChevronLeft" class="h-4 w-4" aria-hidden="true" />
           <span>Anterior</span>
         </button>
         <span class="text-xs font-medium text-foreground tabular-nums">
@@ -342,12 +348,12 @@
           type="button"
           variant="outline"
           size="sm"
-          class="min-h-10 gap-1 sm:min-h-9"
+          class="min-h-11 gap-1 xl:min-h-9"
           [disabled]="safeCurrentPage() >= totalPages()"
           (click)="nextPage()"
         >
           <span>Siguiente</span>
-          <ng-icon name="lucideChevronRight" class="h-4 w-4" />
+          <ng-icon name="lucideChevronRight" class="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
     </div>

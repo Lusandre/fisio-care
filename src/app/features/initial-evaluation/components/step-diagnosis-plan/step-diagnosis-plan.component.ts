@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
 import { AbstractControl, ReactiveFormsModule } from '@angular/forms';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
+import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInput } from '@spartan-ng/helm/input';
@@ -35,6 +36,7 @@ const DIAGNOSIS_TEMPLATES = [
     HlmInput,
     HlmTextarea,
     HlmBadgeImports,
+    HlmButton,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './step-diagnosis-plan.component.html',
@@ -47,16 +49,39 @@ export class StepDiagnosisPlanComponent {
   protected readonly diagnosisTemplates = DIAGNOSIS_TEMPLATES;
   protected readonly suggestedTherapiesList = SUGGESTED_THERAPY_OPTIONS;
   protected readonly sessionQuickOptions = [5, 10, 15, 20];
+  protected readonly pendingTemplate = signal<{ label: string; template: string } | null>(null);
 
   protected showError(control: AbstractControl): boolean {
     return control.invalid && (control.touched || this.attempted());
   }
 
-  protected applyFunctionalTemplate(template: string): void {
+  protected requestFunctionalTemplate(tpl: { label: string; template: string }): void {
+    const current = this.form().controls.functionalDiagnosis.value.trim();
+    if (current.length > 0) {
+      this.pendingTemplate.set(tpl);
+      return;
+    }
+    this.applyFunctionalTemplate(tpl.template);
+  }
+
+  protected confirmFunctionalTemplate(): void {
+    const tpl = this.pendingTemplate();
+    if (tpl) {
+      this.applyFunctionalTemplate(tpl.template);
+    }
+    this.pendingTemplate.set(null);
+  }
+
+  protected cancelFunctionalTemplate(): void {
+    this.pendingTemplate.set(null);
+  }
+
+  private applyFunctionalTemplate(template: string): void {
     const zonesText = this.affectedZones().join(', ') || 'la zona afectada';
     const filled = template.replace('[zona]', zonesText);
     this.form().controls.functionalDiagnosis.setValue(filled);
     this.form().controls.functionalDiagnosis.markAsTouched();
+    this.form().controls.functionalDiagnosis.markAsDirty();
   }
 
   protected toggleTherapy(label: string): void {
@@ -65,11 +90,13 @@ export class StepDiagnosisPlanComponent {
     const next = current.includes(label) ? current.filter((i) => i !== label) : [...current, label];
     ctrl.setValue(next);
     ctrl.markAsTouched();
+    ctrl.markAsDirty();
   }
 
   protected setRecommendedSessions(count: number): void {
     this.form().controls.recommendedSessions.setValue(count);
     this.form().controls.recommendedSessions.markAsTouched();
+    this.form().controls.recommendedSessions.markAsDirty();
   }
 
   protected chipClass(active: boolean): string {

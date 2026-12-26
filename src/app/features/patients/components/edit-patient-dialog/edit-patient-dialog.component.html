@@ -2,6 +2,9 @@
   <h3 hlmDialogTitle>Editar datos del paciente</h3>
   <p hlmDialogDescription>
     Actualiza el nombre y datos de contacto de {{ ctx.patient.cedula }}.
+    @if (!ctx.patient.isMinorWithoutId) {
+      La cédula se mantiene fija para preservar la integridad de sus historias clínicas.
+    }
   </p>
 </hlm-dialog-header>
 
@@ -25,9 +28,12 @@
       autocomplete="name"
       class="min-h-11 w-full sm:min-h-10"
       [attr.aria-invalid]="hasError('fullName')"
+      [attr.aria-describedby]="hasError('fullName') ? 'edit-patient-fullname-err' : null"
     />
     @if (hasError('fullName')) {
-      <hlm-field-error>Ingresa el nombre completo (mínimo 3 caracteres).</hlm-field-error>
+      <hlm-field-error id="edit-patient-fullname-err">
+        Ingresa el nombre completo (mínimo 3 caracteres).
+      </hlm-field-error>
     }
   </div>
 
@@ -42,9 +48,16 @@
       placeholder="+58 414 000 0000"
       class="min-h-11 w-full sm:min-h-10"
       [attr.aria-invalid]="hasError('phone')"
+      [attr.aria-describedby]="hasError('phone') ? 'edit-patient-phone-err' : null"
     />
     @if (hasError('phone')) {
-      <hlm-field-error>Ingresa un número de teléfono válido.</hlm-field-error>
+      <hlm-field-error id="edit-patient-phone-err">
+        @if (form.controls.phone.hasError('required')) {
+          Ingresa un número de teléfono.
+        } @else {
+          Ingresa un número válido con al menos 7 dígitos.
+        }
+      </hlm-field-error>
     }
   </div>
 
@@ -59,10 +72,26 @@
       placeholder="paciente@correo.com"
       class="min-h-11 w-full sm:min-h-10"
       [attr.aria-invalid]="hasError('email')"
+      [attr.aria-describedby]="hasError('email') ? 'edit-patient-email-err' : null"
     />
     @if (hasError('email')) {
-      <hlm-field-error>El formato del correo electrónico no es válido.</hlm-field-error>
+      <hlm-field-error id="edit-patient-email-err">
+        El formato del correo electrónico no es válido.
+      </hlm-field-error>
     }
+  </div>
+
+  <div hlmField>
+    <label hlmFieldLabel for="edit-patient-address">Dirección (opcional)</label>
+    <input
+      hlmInput
+      id="edit-patient-address"
+      type="text"
+      formControlName="address"
+      autocomplete="street-address"
+      placeholder="Sector, urbanización o referencia"
+      class="min-h-11 w-full sm:min-h-10"
+    />
   </div>
 
   @if (ctx.patient.isMinorWithoutId) {
@@ -74,7 +103,50 @@
         type="text"
         formControlName="representativeName"
         class="min-h-11 w-full sm:min-h-10"
+        [attr.aria-invalid]="hasError('representativeName')"
+        [attr.aria-describedby]="hasError('representativeName') ? 'edit-patient-rep-err' : null"
       />
+      @if (hasError('representativeName')) {
+        <hlm-field-error id="edit-patient-rep-err">
+          Ingresa el nombre del representante (mínimo 3 caracteres).
+        </hlm-field-error>
+      }
+    </div>
+
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div hlmField>
+        <label hlmFieldLabel for="edit-patient-rep-doc-type">Tipo</label>
+        <select
+          hlmNativeSelect
+          id="edit-patient-rep-doc-type"
+          formControlName="representativeDocumentType"
+          class="min-h-11 w-full sm:min-h-10"
+        >
+          <option value="V">V</option>
+          <option value="E">E</option>
+        </select>
+      </div>
+      <div hlmField class="sm:col-span-2">
+        <label hlmFieldLabel for="edit-patient-rep-doc-num">Cédula del representante</label>
+        <input
+          hlmInput
+          id="edit-patient-rep-doc-num"
+          type="text"
+          inputmode="numeric"
+          formControlName="representativeDocumentNumber"
+          placeholder="Ej. 18456789"
+          class="min-h-11 w-full sm:min-h-10"
+          [attr.aria-invalid]="hasError('representativeDocumentNumber')"
+          [attr.aria-describedby]="
+            hasError('representativeDocumentNumber') ? 'edit-patient-rep-doc-err' : null
+          "
+        />
+        @if (hasError('representativeDocumentNumber')) {
+          <hlm-field-error id="edit-patient-rep-doc-err">
+            Ingresa una cédula válida del representante.
+          </hlm-field-error>
+        }
+      </div>
     </div>
   }
 
@@ -83,7 +155,7 @@
       hlmBtn
       type="button"
       variant="outline"
-      class="min-h-11 sm:min-h-9"
+      class="min-h-11 lg:min-h-9"
       [disabled]="saving()"
       (click)="cancel()"
     >
@@ -92,7 +164,7 @@
     <button
       hlmBtn
       type="submit"
-      class="min-h-11 gap-2 sm:min-h-9"
+      class="min-h-11 gap-2 lg:min-h-9"
       [disabled]="saving()"
     >
       @if (saving()) {

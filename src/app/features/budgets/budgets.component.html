@@ -1,12 +1,15 @@
-<div class="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 sm:p-6 print:p-0">
+<div class="flex flex-col gap-4 print:p-0">
   <!-- Encabezado (oculto al imprimir) -->
   <header class="flex flex-wrap items-center justify-between gap-3 print:hidden">
     <div class="flex items-center gap-3">
-      <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+      <div
+        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
+        aria-hidden="true"
+      >
         <ng-icon name="lucideFileText" class="h-5 w-5" />
       </div>
       <div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <h1 class="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
             Presupuestos
           </h1>
@@ -14,11 +17,17 @@
             <span hlmBadge variant="secondary" class="text-xs">
               {{ budgetService.budgets().length }}
             </span>
+          } @else if (viewMode() === 'view' && activeBudgetCode()) {
+            <span hlmBadge variant="outline" class="text-xs font-semibold">
+              {{ activeBudgetCode() }}
+            </span>
           }
         </div>
         <p class="text-xs text-muted-foreground sm:text-sm">
           @if (viewMode() === 'list') {
             Consulta, filtra, imprime o crea presupuestos clínicos vinculados a la historia inicial.
+          } @else if (viewMode() === 'view') {
+            Presupuesto emitido para {{ draft().patientName || 'Paciente' }}. Listo para imprimir o enviar por WhatsApp.
           } @else {
             Configura los pasos del plan y previsualiza el documento oficial en tiempo real.
           }
@@ -31,36 +40,71 @@
         <button
           hlmBtn
           type="button"
-          class="min-h-11 gap-2"
+          class="min-h-11 gap-2 xl:min-h-9"
           (click)="openCreateBudget()"
         >
-          <ng-icon name="lucidePlus" class="h-4 w-4" />
+          <ng-icon name="lucidePlus" class="h-4 w-4" aria-hidden="true" />
           <span>Crear presupuesto</span>
         </button>
-      } @else if (viewMode() === 'editor') {
+      } @else if (viewMode() !== 'list') {
         <button
           hlmBtn
           type="button"
           variant="outline"
-          class="min-h-11 gap-2"
+          class="min-h-11 gap-2 xl:min-h-9"
           (click)="backToList()"
         >
-          <ng-icon name="lucideArrowLeft" class="h-4 w-4" />
+          <ng-icon name="lucideArrowLeft" class="h-4 w-4" aria-hidden="true" />
           <span>Volver al listado</span>
         </button>
       }
     </div>
   </header>
 
+  <!-- Confirmación de descartar borrador sin guardar -->
+  @if (confirmDiscard()) {
+    <div
+      role="alert"
+      class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-100 print:hidden"
+    >
+      <div class="flex items-center gap-2.5">
+        <ng-icon name="lucideAlertCircle" class="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+        <span class="font-medium">Tienes cambios sin guardar en este presupuesto. ¿Deseas salir?</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          size="sm"
+          class="min-h-11 xl:min-h-9"
+          (click)="cancelDiscard()"
+        >
+          Seguir editando
+        </button>
+        <button
+          hlmBtn
+          type="button"
+          variant="destructive"
+          size="sm"
+          class="min-h-11 xl:min-h-9"
+          (click)="backToList()"
+        >
+          Descartar y volver
+        </button>
+      </div>
+    </div>
+  }
+
   <!-- Notificaciones -->
   @if (successMessage(); as msg) {
     <div
       role="status"
       aria-live="polite"
-      class="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 print:hidden"
+      class="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200 print:hidden"
     >
       <div class="flex items-center gap-2.5">
-        <ng-icon name="lucideCheckCircle2" class="h-5 w-5 shrink-0 text-emerald-600" />
+        <ng-icon name="lucideCheckCircle2" class="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
         <span class="font-medium">{{ msg }}</span>
       </div>
       <button
@@ -68,11 +112,11 @@
         type="button"
         variant="ghost"
         size="icon-sm"
-        class="min-h-9 min-w-9 text-emerald-800 hover:bg-emerald-100"
+        class="min-h-11 min-w-11 text-emerald-800 hover:bg-emerald-100 dark:text-emerald-200 dark:hover:bg-emerald-900/60 xl:min-h-9 xl:min-w-9"
         aria-label="Cerrar notificación"
         (click)="dismissFeedback()"
       >
-        <ng-icon name="lucideX" class="h-4 w-4" />
+        <ng-icon name="lucideX" class="h-4 w-4" aria-hidden="true" />
       </button>
     </div>
   }
@@ -83,7 +127,7 @@
       class="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive print:hidden"
     >
       <div class="flex items-center gap-2.5">
-        <ng-icon name="lucideAlertCircle" class="h-5 w-5 shrink-0" />
+        <ng-icon name="lucideAlertCircle" class="h-5 w-5 shrink-0" aria-hidden="true" />
         <span class="font-medium">{{ err }}</span>
       </div>
       <button
@@ -91,53 +135,145 @@
         type="button"
         variant="ghost"
         size="icon-sm"
-        class="min-h-9 min-w-9 text-destructive hover:bg-destructive/15"
+        class="min-h-11 min-w-11 text-destructive hover:bg-destructive/15 xl:min-h-9 xl:min-w-9"
         aria-label="Cerrar alerta"
         (click)="dismissFeedback()"
       >
-        <ng-icon name="lucideX" class="h-4 w-4" />
+        <ng-icon name="lucideX" class="h-4 w-4" aria-hidden="true" />
       </button>
     </div>
   }
 
   @if (viewMode() === 'list') {
+    <!-- Error de carga del servicio con opción de reintento -->
+    @if (budgetService.errorMessage(); as loadErr) {
+      @if (loadErr !== actionError()) {
+        <div
+          role="alert"
+          class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive print:hidden"
+        >
+          <div class="flex items-center gap-2.5">
+            <ng-icon name="lucideAlertCircle" class="h-5 w-5 shrink-0" aria-hidden="true" />
+            <span class="font-medium">{{ loadErr }}</span>
+          </div>
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            size="sm"
+            class="min-h-11 gap-1.5 border-destructive/40 text-destructive hover:bg-destructive/10 xl:min-h-9"
+            (click)="retryLoadBudgets()"
+          >
+            <ng-icon name="lucideRefreshCw" class="h-4 w-4" aria-hidden="true" />
+            <span>Reintentar</span>
+          </button>
+        </div>
+      }
+    }
+
     <!-- Vista principal: Tabla con filtros y paginación -->
     <app-budget-table
       [budgets]="budgetService.budgets()"
       [todayIso]="clinicState.todayIso"
+      [bcvRate]="clinicState.bcvRate()"
       [isAdmin]="isAdmin()"
+      [canCreate]="canCreateBudget()"
       [loading]="budgetService.loading()"
+      [deletingId]="budgetService.deletingId()"
       (createNew)="openCreateBudget()"
       (viewBudget)="onViewSavedBudget($event)"
       (copyBudget)="onCopyText($event)"
+      (shareWhatsApp)="onShareWhatsApp($event)"
       (deleteBudget)="onDeleteSavedBudget($event)"
     />
+  } @else if (viewMode() === 'view') {
+    <!-- Modo solo lectura de presupuesto guardado -->
+    <div class="mx-auto flex w-full max-w-3xl flex-col gap-4 print:max-w-none">
+      <div
+        class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-3 shadow-xs print:hidden"
+      >
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            hlmBtn
+            type="button"
+            class="min-h-11 gap-2 xl:min-h-9"
+            (click)="onPrint()"
+          >
+            <ng-icon name="lucidePrinter" class="h-4 w-4" aria-hidden="true" />
+            <span>Imprimir / PDF</span>
+          </button>
+
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            class="min-h-11 gap-2 xl:min-h-9"
+            (click)="onShareWhatsApp()"
+          >
+            <ng-icon name="lucideMessageCircle" class="h-4 w-4" aria-hidden="true" />
+            <span>WhatsApp</span>
+          </button>
+
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            class="min-h-11 gap-2 xl:min-h-9"
+            (click)="onCopyText()"
+          >
+            <ng-icon name="lucideCopy" class="h-4 w-4" aria-hidden="true" />
+            <span>{{ copiedFeedback() ? '¡Copiado!' : 'Copiar texto' }}</span>
+          </button>
+        </div>
+
+        @if (canCreateBudget()) {
+          <button
+            hlmBtn
+            type="button"
+            variant="secondary"
+            class="min-h-11 gap-2 xl:min-h-9"
+            (click)="onDuplicateActiveBudget()"
+          >
+            <ng-icon name="lucideCopyPlus" class="h-4 w-4" aria-hidden="true" />
+            <span>Duplicar como nuevo</span>
+          </button>
+        }
+      </div>
+
+      <app-budget-preview [data]="previewData()" />
+    </div>
   } @else {
     <!-- Vista editor: Pestañas móviles (< lg) + 2 columnas en desktop -->
-    <div class="grid grid-cols-2 gap-1 rounded-xl border border-border bg-muted p-1 lg:hidden print:hidden">
+    <div
+      role="group"
+      aria-label="Cambiar entre formulario y vista previa del documento"
+      class="grid grid-cols-2 gap-1 rounded-xl border border-border bg-muted p-1 lg:hidden print:hidden"
+    >
       <button
         type="button"
         (click)="editorMobileTab.set('form')"
+        [attr.aria-pressed]="editorMobileTab() === 'form'"
         class="flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-all"
         [class.bg-card]="editorMobileTab() === 'form'"
         [class.text-foreground]="editorMobileTab() === 'form'"
         [class.shadow-xs]="editorMobileTab() === 'form'"
         [class.text-muted-foreground]="editorMobileTab() !== 'form'"
       >
-        <ng-icon name="lucideFileSpreadsheet" class="h-4 w-4" />
+        <ng-icon name="lucideFileSpreadsheet" class="h-4 w-4" aria-hidden="true" />
         <span>Editar</span>
       </button>
 
       <button
         type="button"
         (click)="editorMobileTab.set('preview')"
+        [attr.aria-pressed]="editorMobileTab() === 'preview'"
         class="flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-all"
         [class.bg-card]="editorMobileTab() === 'preview'"
         [class.text-foreground]="editorMobileTab() === 'preview'"
         [class.shadow-xs]="editorMobileTab() === 'preview'"
         [class.text-muted-foreground]="editorMobileTab() !== 'preview'"
       >
-        <ng-icon name="lucideEye" class="h-4 w-4" />
+        <ng-icon name="lucideEye" class="h-4 w-4" aria-hidden="true" />
         <span>Documento</span>
       </button>
     </div>
@@ -154,20 +290,80 @@
           [bcvRate]="clinicState.bcvRate()"
           [saving]="budgetService.saving() || isSubmitting()"
           [copiedFeedback]="copiedFeedback()"
-          (draftChange)="draft.set($event)"
+          [actionError]="actionError()"
+          (draftChange)="onDraftChange($event)"
           (selectPatient)="onSelectPatient($event)"
           (selectHistory)="onSelectHistory($event)"
           (save)="onSave()"
           (copyText)="onCopyText()"
+          (shareWhatsApp)="onShareWhatsApp()"
           (printDoc)="onPrint()"
           (resetForm)="onResetDraft()"
         />
       </div>
 
       <div
-        class="lg:sticky lg:top-4 lg:col-span-6 lg:block print:static print:block"
+        class="flex flex-col gap-3 lg:sticky lg:top-4 lg:col-span-6 lg:block print:static print:block"
         [class.hidden]="editorMobileTab() !== 'preview'"
       >
+        <!-- Barra de acciones en pestaña Documento móvil (< lg) -->
+        <div
+          class="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3 shadow-xs lg:hidden print:hidden"
+        >
+          <button
+            hlmBtn
+            type="button"
+            class="min-h-11 flex-1 gap-1.5"
+            [disabled]="budgetService.saving() || isSubmitting()"
+            (click)="onSave()"
+          >
+            @if (budgetService.saving() || isSubmitting()) {
+              <hlm-spinner class="size-4" />
+              <span>Guardando...</span>
+            } @else {
+              <ng-icon name="lucideSave" class="h-4 w-4" aria-hidden="true" />
+              <span>Guardar</span>
+            }
+          </button>
+
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            class="min-h-11 gap-1.5"
+            (click)="onPrint()"
+          >
+            <ng-icon name="lucidePrinter" class="h-4 w-4" aria-hidden="true" />
+            <span>Imprimir / PDF</span>
+          </button>
+
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            size="icon"
+            class="min-h-11 min-w-11"
+            aria-label="Enviar por WhatsApp"
+            title="Enviar por WhatsApp"
+            (click)="onShareWhatsApp()"
+          >
+            <ng-icon name="lucideMessageCircle" class="h-4 w-4" aria-hidden="true" />
+          </button>
+
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            size="icon"
+            class="min-h-11 min-w-11"
+            [attr.aria-label]="copiedFeedback() ? 'Texto copiado' : 'Copiar texto'"
+            [title]="copiedFeedback() ? '¡Copiado!' : 'Copiar texto'"
+            (click)="onCopyText()"
+          >
+            <ng-icon name="lucideCopy" class="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
         <app-budget-preview [data]="previewData()" />
       </div>
     </div>

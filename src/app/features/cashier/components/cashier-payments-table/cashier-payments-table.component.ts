@@ -153,6 +153,12 @@ export class CashierPaymentsTableComponent {
   });
 
   readonly totalItems = computed(() => this.filteredPayments().length);
+  readonly activeFilteredCount = computed(
+    () => this.filteredPayments().filter((p) => p.status !== 'voided').length,
+  );
+  readonly voidedFilteredCount = computed(
+    () => this.filteredPayments().filter((p) => p.status === 'voided').length,
+  );
   readonly totalPages = computed(() =>
     Math.max(1, Math.ceil(this.totalItems() / this.pageSize())),
   );
@@ -199,6 +205,11 @@ export class CashierPaymentsTableComponent {
   getTherapistName(therapistId?: string | null): string {
     if (!therapistId) return 'Sin asignar';
     return this.therapistNameMap().get(therapistId) ?? 'Fisioterapeuta';
+  }
+
+  formatEsDate(iso: string): string {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((iso ?? '').trim());
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
   }
 
   onSearchInput(event: Event): void {

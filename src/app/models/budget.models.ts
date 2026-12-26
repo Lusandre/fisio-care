@@ -79,6 +79,45 @@ export function resolveBudgetImportantNote(extraNote: string): string {
   return clean;
 }
 
+export function formatIsoDateShort(isoDate: string): string {
+  const parts = isoDate.split('-');
+  if (parts.length !== 3) return isoDate;
+  const [year, month, day] = parts;
+  if (!year || !month || !day) return isoDate;
+  return `${day.padStart(2, '0')}/${month.padStart(2, '0')}/${year}`;
+}
+
+export function isBudgetExpired(
+  issuedDate: string,
+  validityDays: number,
+  todayIso: string,
+): boolean {
+  const issuedParts = issuedDate.split('-').map(Number);
+  const todayParts = todayIso.split('-').map(Number);
+  if (
+    issuedParts.length !== 3 ||
+    todayParts.length !== 3 ||
+    issuedParts.some((n) => !Number.isFinite(n)) ||
+    todayParts.some((n) => !Number.isFinite(n))
+  ) {
+    return false;
+  }
+
+  const cursor = new Date(Date.UTC(issuedParts[0], issuedParts[1] - 1, issuedParts[2]));
+  const targetDays = Math.max(0, Math.floor(validityDays));
+  let added = 0;
+  while (added < targetDays) {
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+    const dayOfWeek = cursor.getUTCDay();
+    if (dayOfWeek !== 0 && dayOfWeek !== 6) {
+      added += 1;
+    }
+  }
+
+  const todayUtc = Date.UTC(todayParts[0], todayParts[1] - 1, todayParts[2]);
+  return todayUtc > cursor.getTime();
+}
+
 export const BUDGET_ITEM_PRESETS: readonly {
   label: string;
   description: string;
@@ -87,18 +126,18 @@ export const BUDGET_ITEM_PRESETS: readonly {
 }[] = [
   {
     label: 'Sesiones de fisioterapia',
-    description: 'sesiones de fisioterapia',
+    description: 'Sesiones de fisioterapia',
     defaultPriceUsd: 30,
     isSeparateFromConventional: false,
   },
   {
-    label: 'Onda de Choque',
-    description: 'Aplicación de Onda de Choque',
+    label: 'Ondas de Choque',
+    description: 'Aplicación de Ondas de Choque',
     defaultPriceUsd: 80,
     isSeparateFromConventional: true,
   },
   {
-    label: 'Tecarterapia Radiofrecuencia Selectiva',
+    label: 'Tecarterapia (Radiofrecuencia Selectiva)',
     description: 'Aplicación de Tecarterapia Radiofrecuencia Selectiva',
     defaultPriceUsd: 50,
     isSeparateFromConventional: true,
@@ -107,12 +146,6 @@ export const BUDGET_ITEM_PRESETS: readonly {
     label: 'Láser de Alta Potencia',
     description: 'Aplicación de Láser de Alta Potencia',
     defaultPriceUsd: 40,
-    isSeparateFromConventional: true,
-  },
-  {
-    label: 'Punción Seca',
-    description: 'Aplicación de Punción Seca',
-    defaultPriceUsd: 35,
     isSeparateFromConventional: true,
   },
 ];

@@ -14,10 +14,13 @@ describe('App', () => {
           provide: AuthService,
           useValue: {
             loading: signal(false),
+            signingOut: signal(false),
             isAuthenticated: signal(false),
             role: signal(null),
+            roleLabel: signal(''),
             user: signal(null),
             profile: signal(null),
+            defaultRouteForRole: () => '/agenda',
           },
         },
       ],

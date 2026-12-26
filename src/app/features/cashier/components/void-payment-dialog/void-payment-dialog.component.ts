@@ -47,6 +47,11 @@ export class VoidPaymentDialogComponent {
     reason: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(240)]],
   });
 
+  protected formatEsDate(iso: string): string {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((iso ?? '').trim());
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
+  }
+
   protected hasReasonError(): boolean {
     const ctrl = this.form.controls.reason;
     return ctrl.invalid && (ctrl.touched || this.submitted());

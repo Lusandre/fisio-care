@@ -72,6 +72,7 @@ const MAX_PDF_BYTES = MAX_PATIENT_DOCUMENT_BYTES; // 1.5 MB
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'block w-full min-w-0',
+    '(document:paste)': 'onPaste($event)',
   },
   templateUrl: './patient-document-upload-dialog.component.html',
 })
@@ -87,6 +88,7 @@ export class PatientDocumentUploadDialogComponent implements OnInit {
   protected readonly submitted = signal(false);
   protected readonly processing = signal(false);
   protected readonly saving = signal(false);
+  protected readonly draggingOver = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
   protected readonly processedImage = signal<ProcessedDocumentImage | null>(null);
@@ -96,7 +98,7 @@ export class PatientDocumentUploadDialogComponent implements OnInit {
   private activeObjectUrl: string | null = null;
 
   protected readonly form = this.fb.nonNullable.group({
-    title: ['', [Validators.required, Validators.maxLength(120)]],
+    title: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(120)]],
     category: ['recipe' as PatientDocumentCategory, [Validators.required]],
     historyNumber: ['none'],
   });
@@ -130,6 +132,42 @@ export class PatientDocumentUploadDialogComponent implements OnInit {
     }
   }
 
+  protected onDragOver(event: DragEvent): void {
+    if (this.saving() || this.processing()) return;
+    event.preventDefault();
+    this.draggingOver.set(true);
+  }
+
+  protected onDragLeave(): void {
+    this.draggingOver.set(false);
+  }
+
+  protected onDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.draggingOver.set(false);
+    if (this.saving() || this.processing()) return;
+    const file = event.dataTransfer?.files?.[0];
+    if (file) {
+      void this.handleSelectedFile(file);
+    }
+  }
+
+  protected onPaste(event: ClipboardEvent): void {
+    if (this.saving() || this.processing()) return;
+    const items = event.clipboardData?.items;
+    if (!items) return;
+    for (const item of Array.from(items)) {
+      if (item.kind === 'file') {
+        const file = item.getAsFile();
+        if (file && (file.type.startsWith('image/') || file.type === 'application/pdf')) {
+          event.preventDefault();
+          void this.handleSelectedFile(file);
+          return;
+        }
+      }
+    }
+  }
+
   protected async handleFileInput(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement | null;
     const file = input?.files?.[0];
@@ -139,6 +177,7 @@ export class PatientDocumentUploadDialogComponent implements OnInit {
   }
 
   protected async handleSelectedFile(file: File): Promise<void> {
+    if (this.saving() || this.processing()) return;
     this.errorMessage.set(null);
     this.pdfFile.set(null);
     this.processedImage.set(null);
@@ -183,6 +222,7 @@ export class PatientDocumentUploadDialogComponent implements OnInit {
   }
 
   protected async submit(): Promise<void> {
+    if (this.saving() || this.processing()) return;
     this.submitted.set(true);
     this.errorMessage.set(null);
     this.form.markAllAsTouched();
@@ -239,12 +279,17 @@ export class PatientDocumentUploadDialogComponent implements OnInit {
       }
 
       this.dialogRef.close({ uploaded });
+    } catch {
+      this.errorMessage.set(
+        'Ocurrió un error inesperado al subir el documento. Verifica tu conexión e intenta nuevamente.',
+      );
     } finally {
       this.saving.set(false);
     }
   }
 
   protected cancel(): void {
+    if (this.saving()) return;
     this.dialogRef.close();
   }
 

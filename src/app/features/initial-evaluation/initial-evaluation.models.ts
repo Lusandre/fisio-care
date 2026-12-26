@@ -30,8 +30,8 @@ export const EXAM_LATERALITY_OPTIONS: readonly {
 export interface AmaMeasurement {
   joint: string;
   laterality?: ExamLaterality;
-  activeRom: number;
-  passiveRom: number;
+  activeRom: number | null;
+  passiveRom: number | null;
   danielsStrength: number;
   painOnMovement: boolean;
 }
@@ -52,6 +52,7 @@ export interface InitialEvaluationRecord {
   fullName: string;
   cedulaPrefix: CedulaPrefix;
   cedulaNumber: string;
+  isMinorWithoutId?: boolean;
   birthDate: string;
   age: number;
   dominantHand: DominantHand;
@@ -75,7 +76,7 @@ export interface InitialEvaluationRecord {
   anamnesis: string;
 
   affectedZones: string[];
-  evaIntensity: number;
+  evaIntensity: number | null;
   painTypes: string[];
   painDepth: PainDepth | null;
   painPhase: PainPhase | null;
@@ -105,7 +106,19 @@ export interface InitialEvaluationRecord {
   neurologicalNotes: string;
   functionalDiagnosis: string;
   suggestedTherapies: string[];
-  recommendedSessions: number;
+  recommendedSessions: number | null;
+}
+
+export function getCompletedStep(record: InitialEvaluationRecord): number {
+  if (record.status === 'completada') return 5;
+  if (typeof record.lastCompletedStep === 'number') {
+    return Math.max(0, Math.min(5, record.lastCompletedStep));
+  }
+  return record.status === undefined ? 5 : 1;
+}
+
+export function isStepCompleted(record: InitialEvaluationRecord, step: number): boolean {
+  return getCompletedStep(record) >= step;
 }
 
 export const DIAGNOSIS_QUICK_CHIPS: readonly string[] = [
@@ -213,11 +226,56 @@ export const SUGGESTED_THERAPY_OPTIONS: readonly TherapySuggestionOption[] = [
   { label: 'Terapia Manual', isPlus: false },
   { label: 'Ondas de Choque', isPlus: true },
   { label: 'Tecarterapia', isPlus: true },
+  { label: 'Láser de Alta Potencia', isPlus: true },
   { label: 'Kinesiotape', isPlus: false },
 ];
 
+export const SHOULDER_BATTERY_TEST_SET = new Set<string>([
+  'Arco Doloroso',
+  'Impingement Neer',
+  'Hawkins-Kennedy',
+  'Yocum',
+  'Supraespinoso',
+  'Jobe',
+  'Brazo Caído',
+  'Infraespinoso',
+  'Patte',
+  'RE Contra resistencia',
+  'SUBE',
+  'Sig. Napoleón',
+  'Gerber / Lift-off',
+  'PLB',
+  'Speed',
+  'Yergason',
+  'Popeye',
+  'Inestabilidad Ant/Post',
+  'Crank',
+  'Cajón Ant/Post',
+  'Test Surco Neer',
+  'Recolocación de Jobe',
+  'Jerk',
+  'AAC',
+  "O'Brien",
+  'Palpación AAC',
+]);
+
 export function normalizeLegacyTherapyName(name: string): string {
   return name.replace(/\s*\(\+Plus\)$/i, '').trim();
+}
+
+const PLUS_THERAPY_SET = new Set<string>(
+  SUGGESTED_THERAPY_OPTIONS.filter((t) => t.isPlus).map((t) => t.label.toLowerCase()),
+);
+
+export function isPlusTherapy(label: string): boolean {
+  return PLUS_THERAPY_SET.has(normalizeLegacyTherapyName(label).toLowerCase());
+}
+
+export function formatIsoToEsDate(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso.trim());
+  if (!match) return iso;
+  return `${match[3]}/${match[2]}/${match[1]}`;
 }
 
 export function formatCedulaThousands(raw: string): string {

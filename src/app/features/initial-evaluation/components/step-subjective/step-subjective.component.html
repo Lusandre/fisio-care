@@ -9,10 +9,10 @@
   <div hlmCardContent class="flex flex-col gap-5">
     <!-- Referencia a Historia Pasada del mismo paciente -->
     @if (pastHistories().length > 0) {
-      <div class="flex flex-col gap-3 rounded-xl border border-teal-200 bg-teal-50/50 p-4">
+      <div class="flex flex-col gap-3 rounded-xl border border-teal-200 bg-teal-50/50 p-4 dark:border-teal-800 dark:bg-teal-950/40">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
-            <ng-icon name="lucideHistory" class="h-4 w-4 text-primary" />
+            <ng-icon name="lucideHistory" class="h-4 w-4 text-primary" aria-hidden="true" />
             <span class="text-xs font-semibold uppercase tracking-wide text-primary">
               Historia Pasada del Paciente ({{ pastHistories().length }} disponibles)
             </span>
@@ -25,14 +25,14 @@
           [itemToString]="historyItemToString"
           (valueChange)="onReferencedHistoryChange($event)"
         >
-          <hlm-select-trigger class="min-h-11 w-full bg-background sm:min-h-10" aria-label="Referenciar historia pasada">
+          <hlm-select-trigger class="min-h-11 w-full bg-background xl:min-h-10" aria-label="Referenciar historia pasada">
             <hlm-select-value placeholder="Sin historia previa referenciada" />
           </hlm-select-trigger>
           <hlm-select-content *hlmSelectPortal>
             <hlm-select-item value="none">Sin historia previa referenciada</hlm-select-item>
             @for (hist of pastHistories(); track hist.historyNumber) {
               <hlm-select-item [value]="hist.historyNumber">
-                {{ hist.historyNumber }} · {{ hist.admissionDate }} · {{ hist.medicalDiagnosis }}
+                {{ hist.historyNumber }} · {{ formatDate(hist.admissionDate) }} · {{ hist.medicalDiagnosis }}
               </hlm-select-item>
             }
           </hlm-select-content>
@@ -42,22 +42,37 @@
           <div class="flex flex-col gap-2 rounded-lg border border-border bg-background p-3 text-xs">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-1.5">
-                <span hlmBadge variant="outline" class="border-teal-200 bg-teal-50 text-teal-800">
+                <span
+                  hlmBadge
+                  variant="outline"
+                  class="border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-200"
+                >
                   {{ refHist.historyNumber }}
                 </span>
-                <span class="text-muted-foreground">{{ refHist.admissionDate }}</span>
+                <span class="text-muted-foreground">{{ formatDate(refHist.admissionDate) }}</span>
               </div>
               <button
                 hlmBtn
                 type="button"
                 variant="outline"
                 size="sm"
-                class="min-h-9 gap-1.5 text-xs"
-                (click)="copyAntecedentsFromHistory.emit(refHist)"
+                class="min-h-11 gap-1.5 text-xs xl:min-h-9"
+                (click)="onCopyAntecedents(refHist)"
               >
-                <ng-icon name="lucideCopy" class="h-3.5 w-3.5" />
-                <span>Copiar antecedentes</span>
+                @if (copiedFromHistory() === refHist.historyNumber) {
+                  <ng-icon name="lucideCheck" class="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                  <span>Antecedentes copiados</span>
+                } @else {
+                  <ng-icon name="lucideCopy" class="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Copiar antecedentes</span>
+                }
               </button>
+            </div>
+
+            <div aria-live="polite" class="sr-only">
+              @if (copiedFromHistory(); as histNum) {
+                Antecedentes copiados desde la historia {{ histNum }}.
+              }
             </div>
 
             <p class="font-semibold text-foreground">
@@ -105,6 +120,8 @@
       @if (!hidePersonalHistoryNotes()) {
         <textarea
           hlmTextarea
+          id="ev-personal-notes"
+          aria-label="Detalle adicional de antecedentes personales"
           rows="2"
           formControlName="personalHistoryNotes"
           [placeholder]="
@@ -135,6 +152,8 @@
       @if (!hideFamilyHistoryNotes()) {
         <textarea
           hlmTextarea
+          id="ev-family-notes"
+          aria-label="Detalle de antecedentes familiares"
           rows="2"
           formControlName="familyHistoryNotes"
           placeholder="Parentesco o detalle relevante (ej. madre con HTA, padre con diabetes)..."
@@ -156,6 +175,8 @@
       @if (!hidePreviousTreatmentsNotes()) {
         <textarea
           hlmTextarea
+          id="ev-prev-tx-notes"
+          aria-label="Detalle de tratamientos previos"
           rows="2"
           formControlName="previousTreatmentsNotes"
           placeholder="Dónde se realizó, hace cuánto tiempo y respuesta obtenida (opcional)..."
@@ -181,7 +202,7 @@
           formControlName="pharmacologicalNotes"
           placeholder="Dosis, frecuencia o nombre comercial (opcional)"
           aria-label="Detalle farmacológico"
-          class="min-h-11 w-full sm:min-h-10"
+          class="min-h-11 w-full xl:min-h-10"
         />
       }
     </div>

@@ -1,12 +1,21 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormControl, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormControl,
+  ReactiveFormsModule,
+  ValidationErrors,
+  ValidatorFn,
+  Validators,
+} from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideAlertCircle,
@@ -43,7 +52,19 @@ import {
   nextWeekdayIso,
 } from '../../../../shared/utils/date.utils';
 import { venezuelanMobileValidator } from '../../../../shared/validators/phone.validator';
-import { DURATION_OPTIONS, TIME_SLOTS_30MIN, addMinutesToTime } from '../agenda-models';
+import {
+  CLINIC_TOTAL_BEDS,
+  DEFAULT_APPOINTMENT_DURATION_MINUTES,
+  DURATION_OPTIONS,
+  TIME_SLOTS_30MIN,
+  addMinutesToTime,
+  appointmentsOverlap,
+  countConcurrentClinicAppointments,
+  formatIsoDateEs,
+  getMaxDurationMinutesForStart,
+  getTherapistColor,
+  parseTimeToMinutes,
+} from '../agenda-models';
 
 export interface AppointmentFormDialogContext {
   mode: 'create' | 'edit';
@@ -86,10 +107,25 @@ function normalizeSearch(value: string): string {
     .replace(/\s+/g, ' ');
 }
 
+function trimmedMinLength(min: number): ValidatorFn {
+  return (control: AbstractControl): ValidationErrors | null => {
+    const val = String(control.value ?? '').trim();
+    if (!val) return { required: true };
+    return val.length >= min ? null : { minlength: true };
+  };
+}
+
+function cedulaDigitsRangeValidator(min = 6, max = 9): ValidatorFn {
+  return (control: AbstractControl): ValidationErrors | null => {
+    const digits = String(control.value ?? '').replace(/\D/g, '');
+    if (!digits) return { required: true };
+    return digits.length >= min && digits.length <= max ? null : { cedulaDigits: true };
+  };
+}
+
 @Component({
   selector: 'app-appointment-form-dialog',
   imports: [
-    FormsModule,
     ReactiveFormsModule,
     HlmDialogImports,
     HlmFieldImports,
@@ -116,6 +152,9 @@ function normalizeSearch(value: string): string {
     }),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(document:keydown.escape)': 'onEscapeKey($event)',
+  },
   templateUrl: './appointment-form-dialog.component.html',
 })
 export class AppointmentFormDialogComponent {
@@ -123,14 +162,20 @@ export class AppointmentFormDialogComponent {
   private readonly dialogRef = inject<BrnDialogRef<AppointmentFormDialogResult>>(BrnDialogRef);
   protected readonly ctx = injectBrnDialogContext<AppointmentFormDialogContext>();
 
+  private readonly patientSearchInput =
+    viewChild<ElementRef<HTMLInputElement>>('patientSearchInput');
+
   protected readonly timeSlots = TIME_SLOTS_30MIN;
-  protected readonly durationOptions = DURATION_OPTIONS;
   protected readonly appointmentTypes = APPOINTMENT_TYPES;
+  protected readonly totalBeds = CLINIC_TOTAL_BEDS;
 
   protected readonly isEditMode = this.ctx.mode === 'edit' && Boolean(this.ctx.appointment);
+  protected readonly submitted = signal(false);
   protected readonly quickPatientMode = signal(false);
+  protected readonly confirmingDiscard = signal(false);
   protected readonly patientPopoverState = signal<'open' | 'closed'>('closed');
   protected readonly patientSearchQuery = signal('');
+  protected readonly activeOptionIndex = signal(0);
   protected readonly saving = signal(false);
 
   protected readonly selectedTherapistId = signal(
@@ -148,22 +193,60 @@ export class AppointmentFormDialogComponent {
   });
   protected readonly time = signal(this.ctx.appointment?.time ?? this.ctx.initialTime);
   protected readonly durationMinutes = signal(
-    this.ctx.appointment?.durationMinutes ?? this.ctx.initialDurationMinutes ?? 120,
+    Math.min(
+      this.ctx.appointment?.durationMinutes ??
+        this.ctx.initialDurationMinutes ??
+        DEFAULT_APPOINTMENT_DURATION_MINUTES,
+      getMaxDurationMinutesForStart(this.ctx.appointment?.time ?? this.ctx.initialTime),
+    ),
   );
+
+  protected readonly availableDurationOptions = computed(() => {
+    const maxDur = getMaxDurationMinutesForStart(this.time());
+    return DURATION_OPTIONS.filter((opt) => opt.value <= maxDur);
+  });
 
   protected readonly selectedPatientId = signal(
     this.ctx.appointment?.patientId ?? this.ctx.initialPatientId ?? '',
   );
-  protected readonly quickName = signal('');
+  protected readonly quickNameControl = new FormControl('', {
+    nonNullable: true,
+    validators: [trimmedMinLength(3)],
+  });
+  protected readonly quickNameValue = toSignal(this.quickNameControl.valueChanges, {
+    initialValue: this.quickNameControl.value,
+  });
   protected readonly quickIsMinor = signal(false);
   protected readonly quickDocType = signal<DocumentType>('V');
-  protected readonly quickDocNumber = signal('');
-  protected readonly quickRepName = signal('');
+  protected readonly quickDocNumberControl = new FormControl('', {
+    nonNullable: true,
+    validators: [cedulaDigitsRangeValidator(6, 9)],
+  });
+  protected readonly quickDocNumberValue = toSignal(this.quickDocNumberControl.valueChanges, {
+    initialValue: this.quickDocNumberControl.value,
+  });
+  protected readonly quickRepNameControl = new FormControl('', {
+    nonNullable: true,
+    validators: [trimmedMinLength(3)],
+  });
+  protected readonly quickRepNameValue = toSignal(this.quickRepNameControl.valueChanges, {
+    initialValue: this.quickRepNameControl.value,
+  });
   protected readonly quickRepDocType = signal<DocumentType>('V');
-  protected readonly quickRepDocNumber = signal('');
+  protected readonly quickRepDocNumberControl = new FormControl('', {
+    nonNullable: true,
+    validators: [cedulaDigitsRangeValidator(6, 9)],
+  });
+  protected readonly quickRepDocNumberValue = toSignal(
+    this.quickRepDocNumberControl.valueChanges,
+    { initialValue: this.quickRepDocNumberControl.value },
+  );
   protected readonly quickPhoneControl = new FormControl('', {
     nonNullable: true,
     validators: [Validators.required, venezuelanMobileValidator()],
+  });
+  protected readonly quickPhoneValue = toSignal(this.quickPhoneControl.valueChanges, {
+    initialValue: this.quickPhoneControl.value,
   });
 
   protected readonly appointmentType = signal<AppointmentType>(
@@ -178,12 +261,39 @@ export class AppointmentFormDialogComponent {
   protected readonly therapyType = signal<TherapyType>(
     this.ctx.appointment?.therapyType ?? 'Fisioterapia',
   );
-  protected readonly notes = signal(this.ctx.appointment?.notes ?? '');
+  protected readonly notesControl = new FormControl(this.ctx.appointment?.notes ?? '', {
+    nonNullable: true,
+  });
   protected readonly formError = signal<string | null>(null);
 
   protected readonly selectedTherapistName = computed(
     () => this.state.getTherapistById(this.selectedTherapistId())?.fullName ?? 'este fisio',
   );
+
+  protected readonly selectedTherapistColor = computed<string | null>(() => {
+    const id = this.selectedTherapistId();
+    if (!id) return null;
+    return getTherapistColor(id, this.state.therapists()).dot;
+  });
+
+  protected therapistColor(id: string): string {
+    return getTherapistColor(id, this.state.therapists()).dot;
+  }
+
+  protected readonly formattedSelectedDate = computed(() =>
+    formatIsoDateEs(this.dateValue() || this.ctx.initialDate),
+  );
+
+  protected readonly hasUnsavedQuickPatientData = computed(() => {
+    if (this.isEditMode || !this.quickPatientMode()) return false;
+    return Boolean(
+      this.quickNameValue().trim() ||
+        this.quickDocNumberValue().trim() ||
+        this.quickRepNameValue().trim() ||
+        this.quickRepDocNumberValue().trim() ||
+        this.quickPhoneValue().trim(),
+    );
+  });
 
   protected readonly selectedPatient = computed(() =>
     this.state.getPatientById(this.selectedPatientId()) ?? null,
@@ -264,21 +374,68 @@ export class AppointmentFormDialogComponent {
       .slice(0, 12);
   });
 
+  protected readonly visiblePatientOptions = computed<Patient[]>(() => {
+    if (this.patientSearchQuery().trim()) {
+      return this.searchedPatients();
+    }
+    const therapistActive = this.therapistActivePatients();
+    const otherActive = this.otherActivePatients();
+    if (therapistActive.length > 0 || otherActive.length > 0) {
+      return [...therapistActive, ...otherActive];
+    }
+    return this.state.patients().slice(0, 6);
+  });
+
   protected readonly computedEndTime = computed(() =>
     addMinutesToTime(this.time(), this.durationMinutes()),
   );
 
-  protected readonly hasScheduleConflict = computed(() => {
+  protected readonly conflictingAppointments = computed<
+    readonly { id: string; patientName: string; timeRange: string }[]
+  >(() => {
     const therapistId = this.selectedTherapistId();
-    if (!therapistId) return false;
-    return this.state.hasAppointmentConflict({
-      therapistId,
+    if (!therapistId) return [];
+    const targetDate = this.dateValue() || this.ctx.initialDate;
+    const start = parseTimeToMinutes(this.time());
+    const end = start + Math.max(30, this.durationMinutes());
+    const excludeId = this.ctx.appointment?.id;
+
+    return this.state
+      .appointments()
+      .filter((apt) => {
+        if (apt.id === excludeId) return false;
+        if (apt.therapistId !== therapistId || apt.date !== targetDate) return false;
+        if (apt.status === 'Cancelada' || apt.status === 'No asistió') return false;
+        const aptStart = parseTimeToMinutes(apt.time);
+        const aptEnd = aptStart + (apt.durationMinutes ?? DEFAULT_APPOINTMENT_DURATION_MINUTES);
+        return appointmentsOverlap(start, end, aptStart, aptEnd);
+      })
+      .map((apt) => ({
+        id: apt.id,
+        patientName: this.state.getPatientById(apt.patientId)?.fullName ?? 'Paciente',
+        timeRange: `${apt.time}–${addMinutesToTime(
+          apt.time,
+          apt.durationMinutes ?? DEFAULT_APPOINTMENT_DURATION_MINUTES,
+        )}`,
+      }));
+  });
+
+  protected readonly hasScheduleConflict = computed(
+    () => this.conflictingAppointments().length > 0,
+  );
+
+  protected readonly concurrentClinicCount = computed(() =>
+    countConcurrentClinicAppointments(this.state.appointments(), {
       date: this.dateValue() || this.ctx.initialDate,
       time: this.time(),
       durationMinutes: this.durationMinutes(),
       excludeAppointmentId: this.ctx.appointment?.id,
-    });
-  });
+    }),
+  );
+
+  protected readonly hasClinicBedCapacityWarning = computed(
+    () => this.concurrentClinicCount() >= CLINIC_TOTAL_BEDS,
+  );
 
   protected readonly therapistItemToString = (id: string): string => {
     const t = this.state.getTherapistById(id);
@@ -286,20 +443,87 @@ export class AppointmentFormDialogComponent {
   };
 
   protected readonly durationItemToString = (value: number): string =>
-    this.durationOptions.find((d) => d.value === value)?.label ?? `${value} min`;
+    DURATION_OPTIONS.find((d) => d.value === value)?.label ?? `${value} min`;
 
   protected readonly appointmentTypeItemToString = (type: AppointmentType): string =>
     this.appointmentTypes.find((t) => t.value === type)?.label ?? type;
+
+  protected onPopoverStateChange(state: 'open' | 'closed'): void {
+    this.patientPopoverState.set(state);
+    if (state === 'open') {
+      this.activeOptionIndex.set(0);
+      queueMicrotask(() => {
+        this.patientSearchInput()?.nativeElement.focus();
+      });
+    }
+  }
+
+  protected onPatientSearchInput(event: Event): void {
+    const val = (event.target as HTMLInputElement | null)?.value ?? '';
+    this.patientSearchQuery.set(val);
+    this.activeOptionIndex.set(0);
+  }
+
+  protected readonly activeOptionId = computed<string | null>(() => {
+    const options = this.visiblePatientOptions();
+    const chosen = options[this.activeOptionIndex()];
+    return chosen ? `apt-patient-opt-${chosen.id}` : null;
+  });
+
+  protected onPatientSearchKeydown(event: KeyboardEvent): void {
+    const options = this.visiblePatientOptions();
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      if (options.length > 0) {
+        this.activeOptionIndex.update((i) => (i + 1) % options.length);
+        this.scrollActiveOptionIntoView();
+      }
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (options.length > 0) {
+        this.activeOptionIndex.update((i) => (i - 1 + options.length) % options.length);
+        this.scrollActiveOptionIntoView();
+      }
+    } else if (event.key === 'Enter') {
+      if (options.length > 0) {
+        event.preventDefault();
+        const chosen = options[this.activeOptionIndex()] ?? options[0];
+        if (chosen) {
+          this.selectExistingPatient(chosen);
+        }
+      }
+    }
+  }
+
+  private scrollActiveOptionIntoView(): void {
+    queueMicrotask(() => {
+      const id = this.activeOptionId();
+      if (!id || typeof document === 'undefined') return;
+      document.getElementById(id)?.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  private focusControlById(id: string): void {
+    if (typeof document === 'undefined') return;
+    queueMicrotask(() => {
+      document.getElementById(id)?.focus();
+    });
+  }
+
+  protected isHighlightedPatient(patientId: string): boolean {
+    const options = this.visiblePatientOptions();
+    return options[this.activeOptionIndex()]?.id === patientId;
+  }
 
   protected openQuickPatientFromSearch(): void {
     const q = this.patientSearchQuery().trim();
     const digits = q.replace(/\D/g, '');
     if (q) {
       if (digits.length >= 5 && digits.length === q.replace(/[\s.-]/g, '').length) {
-        this.quickDocNumber.set(digits.slice(0, 9));
-        this.quickName.set('');
+        this.quickDocNumberControl.setValue(digits.slice(0, 9));
+        this.quickNameControl.setValue('');
       } else {
-        this.quickName.set(q);
+        this.quickNameControl.setValue(q);
       }
     }
     this.patientPopoverState.set('closed');
@@ -349,8 +573,10 @@ export class AppointmentFormDialogComponent {
       : 'Primera valoración';
   }
 
-  protected onDigitsInput(target: { set: (v: string) => void }, raw: string): void {
-    target.set(String(raw ?? '').replace(/\D/g, '').slice(0, 9));
+  protected onControlDigitsInput(control: FormControl<string>, event: Event): void {
+    const raw = (event.target as HTMLInputElement | null)?.value ?? '';
+    const clean = raw.replace(/\D/g, '').slice(0, 9);
+    control.setValue(clean);
   }
 
   protected onDocTypeChange(
@@ -367,6 +593,18 @@ export class AppointmentFormDialogComponent {
   ): void {
     const resolved = Array.isArray(value) ? value[0] : value;
     if (resolved) target.set(resolved);
+  }
+
+  protected onTimeChange(value: string | string[] | null | undefined): void {
+    const resolved = Array.isArray(value) ? value[0] : value;
+    if (!resolved) return;
+    this.time.set(resolved);
+    const maxDur = getMaxDurationMinutesForStart(resolved);
+    if (this.durationMinutes() > maxDur) {
+      const validOptions = DURATION_OPTIONS.filter((o) => o.value <= maxDur);
+      const fallback = validOptions[validOptions.length - 1]?.value ?? 30;
+      this.durationMinutes.set(fallback);
+    }
   }
 
   protected onDurationChange(value: number | number[] | null | undefined): void {
@@ -401,17 +639,48 @@ export class AppointmentFormDialogComponent {
     if (resolved) this.therapyType.set(resolved);
   }
 
+  protected hasControlError(control: AbstractControl): boolean {
+    return control.invalid && (control.touched || this.submitted());
+  }
+
+  protected onEscapeKey(event: Event): void {
+    if (this.saving()) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (this.patientPopoverState() === 'open') return;
+    if (this.hasUnsavedQuickPatientData() && !this.confirmingDiscard()) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.confirmingDiscard.set(true);
+    }
+  }
+
   protected cancel(): void {
+    if (this.saving()) return;
+    if (this.hasUnsavedQuickPatientData() && !this.confirmingDiscard()) {
+      this.confirmingDiscard.set(true);
+      return;
+    }
+    this.dialogRef.close({ saved: false });
+  }
+
+  protected confirmDiscardAndClose(): void {
+    if (this.saving()) return;
+    this.confirmingDiscard.set(false);
     this.dialogRef.close({ saved: false });
   }
 
   protected async submit(): Promise<void> {
     if (this.saving()) return;
+    this.submitted.set(true);
     this.formError.set(null);
     this.dateControl.markAsTouched();
 
     if (!this.selectedTherapistId()) {
       this.formError.set('Selecciona un fisioterapeuta para la cita.');
+      this.focusControlById('apt-therapist');
       return;
     }
 
@@ -423,88 +692,105 @@ export class AppointmentFormDialogComponent {
             ? 'Solo se pueden agendar citas de lunes a viernes.'
             : 'Ingresa una fecha válida en formato DD/MM/AAAA.',
       );
+      this.focusControlById('apt-date');
       return;
     }
 
     if (isWeekendIso(this.dateControl.value)) {
       this.formError.set('Solo se pueden agendar citas de lunes a viernes.');
+      this.focusControlById('apt-date');
       return;
     }
 
-    let patientId = this.selectedPatientId();
-    if (!this.isEditMode && this.quickPatientMode()) {
-      const fullName = this.quickName().trim();
+    const maxAllowedDuration = getMaxDurationMinutesForStart(this.time());
+    if (this.durationMinutes() > maxAllowedDuration) {
+      this.formError.set(
+        `La cita excede el horario de cierre (16:00). Duración máxima desde las ${this.time()}: ${maxAllowedDuration} min.`,
+      );
+      this.focusControlById('apt-duration');
+      return;
+    }
+
+    const isQuickCreate = !this.isEditMode && this.quickPatientMode();
+    if (isQuickCreate) {
+      this.quickNameControl.markAsTouched();
       this.quickPhoneControl.markAsTouched();
-      const phone = this.quickPhoneControl.value.trim();
-
-      if (fullName.length < 3) {
-        this.formError.set('Ingresa el nombre completo del paciente (mínimo 3 caracteres).');
-        return;
-      }
-
-      if (this.quickPhoneControl.invalid || !phone) {
-        this.formError.set('Ingresa un número de teléfono válido.');
-        return;
-      }
-
       if (this.quickIsMinor()) {
-        const repName = this.quickRepName().trim();
-        const repDoc = this.quickRepDocNumber().replace(/\D/g, '');
-        if (repName.length < 3 || repDoc.length < 6 || repDoc.length > 9) {
-          this.formError.set(
-            'Para un menor sin cédula, completa el nombre y cédula (6–9 dígitos) del representante.',
-          );
-          return;
-        }
+        this.quickRepNameControl.markAsTouched();
+        this.quickRepDocNumberControl.markAsTouched();
       } else {
-        const doc = this.quickDocNumber().replace(/\D/g, '');
-        if (doc.length < 6 || doc.length > 9) {
-          this.formError.set('La cédula debe tener entre 6 y 9 dígitos numéricos.');
-          return;
-        }
+        this.quickDocNumberControl.markAsTouched();
       }
 
-      this.saving.set(true);
-      try {
+      if (this.quickNameControl.invalid) {
+        this.formError.set('Revisa los campos obligatorios del registro rápido de paciente.');
+        this.focusControlById('quick-apt-name');
+        return;
+      }
+      if (this.quickIsMinor()) {
+        if (this.quickRepNameControl.invalid) {
+          this.formError.set('Revisa los campos obligatorios del registro rápido de paciente.');
+          this.focusControlById('quick-apt-rep-name');
+          return;
+        }
+        if (this.quickRepDocNumberControl.invalid) {
+          this.formError.set('Revisa los campos obligatorios del registro rápido de paciente.');
+          this.focusControlById('quick-apt-rep-doc');
+          return;
+        }
+      } else if (this.quickDocNumberControl.invalid) {
+        this.formError.set('Revisa los campos obligatorios del registro rápido de paciente.');
+        this.focusControlById('quick-apt-doc');
+        return;
+      }
+      if (this.quickPhoneControl.invalid) {
+        this.formError.set('Revisa los campos obligatorios del registro rápido de paciente.');
+        this.focusControlById('quick-apt-phone');
+        return;
+      }
+    } else if (!this.selectedPatientId()) {
+      this.formError.set('Selecciona o registra un paciente para la cita.');
+      this.focusControlById('apt-patient');
+      return;
+    }
+
+    this.saving.set(true);
+    try {
+      let patientId = this.selectedPatientId();
+
+      if (isQuickCreate) {
         const { patient, error } = await this.state.quickCreatePatient({
-          fullName,
+          fullName: this.quickNameControl.value.trim(),
           isMinorWithoutId: this.quickIsMinor(),
           documentType: this.quickDocType(),
-          documentNumber: this.quickDocNumber(),
-          representativeName: this.quickRepName(),
+          documentNumber: this.quickDocNumberControl.value,
+          representativeName: this.quickRepNameControl.value.trim(),
           representativeDocumentType: this.quickRepDocType(),
-          representativeDocumentNumber: this.quickRepDocNumber(),
-          phone,
+          representativeDocumentNumber: this.quickRepDocNumberControl.value,
+          phone: this.quickPhoneControl.value.trim(),
         });
 
         if (error || !patient) {
           this.formError.set(error ?? 'No se pudo registrar el paciente.');
           return;
         }
+        // Fijar inmediatamente el paciente creado para evitar duplicados si falla el paso de cita
         patientId = patient.id;
-      } finally {
-        this.saving.set(false);
+        this.selectedPatientId.set(patient.id);
+        this.quickPatientMode.set(false);
       }
-    }
 
-    if (!patientId) {
-      this.formError.set('Selecciona o registra un paciente para la cita.');
-      return;
-    }
+      const payload = {
+        patientId,
+        therapistId: this.selectedTherapistId(),
+        date: this.dateControl.value || this.ctx.initialDate,
+        time: this.time(),
+        durationMinutes: this.durationMinutes(),
+        type: this.appointmentType(),
+        therapyType: this.therapyType(),
+        notes: this.notesControl.value.trim(),
+      };
 
-    const payload = {
-      patientId,
-      therapistId: this.selectedTherapistId(),
-      date: this.dateControl.value || this.ctx.initialDate,
-      time: this.time(),
-      durationMinutes: this.durationMinutes(),
-      type: this.appointmentType(),
-      therapyType: this.therapyType(),
-      notes: this.notes(),
-    };
-
-    this.saving.set(true);
-    try {
       if (this.isEditMode && this.ctx.appointment) {
         const result = await this.state.updateAppointment(this.ctx.appointment.id, payload);
         if (!result.ok) {
@@ -520,6 +806,10 @@ export class AppointmentFormDialogComponent {
       }
 
       this.dialogRef.close({ saved: true });
+    } catch {
+      this.formError.set(
+        'Error de conexión al guardar la cita. Verifica tu Wi-Fi e intenta nuevamente.',
+      );
     } finally {
       this.saving.set(false);
     }

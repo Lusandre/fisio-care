@@ -1,5 +1,5 @@
 <hlm-dialog-header>
-  <h3 hlmDialogTitle>Anular cobro</h3>
+  <h2 hlmDialogTitle>Anular cobro</h2>
   <p hlmDialogDescription>
     El registro no se elimina de la base de datos: quedará marcado como <strong>Anulado</strong> con motivo auditable y se descontará del cierre y del saldo del paciente.
   </p>
@@ -8,7 +8,7 @@
 <div class="border-border bg-muted/40 mt-3 flex flex-col gap-1 rounded-xl border p-3 text-xs">
   <div class="flex items-center justify-between gap-2">
     <span class="text-foreground font-semibold">{{ ctx.patientName }}</span>
-    <span class="text-muted-foreground">{{ ctx.payment.date }} · {{ ctx.payment.time }}</span>
+    <span class="text-muted-foreground tabular-nums">{{ formatEsDate(ctx.payment.date) }} · {{ ctx.payment.time }}</span>
   </div>
   <p class="text-muted-foreground">{{ ctx.payment.concept }}</p>
   <div class="text-foreground mt-1 flex items-center justify-between gap-2 font-bold tabular-nums">
@@ -35,11 +35,12 @@
       type="text"
       formControlName="reason"
       placeholder="Ej. Monto duplicado, método equivocado, error en tasa..."
-      class="min-h-11 w-full sm:min-h-10"
+      class="min-h-11 w-full xl:min-h-10"
       [attr.aria-invalid]="hasReasonError()"
+      [attr.aria-describedby]="hasReasonError() ? 'void-reason-error' : null"
     />
     @if (hasReasonError()) {
-      <hlm-field-error>Escribe un motivo de anulación (mínimo 3 caracteres).</hlm-field-error>
+      <hlm-field-error id="void-reason-error">Escribe un motivo de anulación (mínimo 3 caracteres).</hlm-field-error>
     }
   </div>
 
@@ -48,7 +49,7 @@
       hlmBtn
       type="button"
       variant="outline"
-      class="min-h-11 sm:min-h-9"
+      class="min-h-11 xl:min-h-9"
       [disabled]="saving()"
       (click)="cancel()"
     >
@@ -58,7 +59,7 @@
       hlmBtn
       type="submit"
       variant="destructive"
-      class="min-h-11 gap-2 sm:min-h-9"
+      class="min-h-11 gap-2 xl:min-h-9"
       [disabled]="saving()"
     >
       @if (saving()) {

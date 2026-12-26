@@ -1,8 +1,13 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideChevronRight, lucideSearch, lucideX } from '@ng-icons/lucide';
-import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInput } from '@spartan-ng/helm/input';
@@ -29,12 +34,17 @@ export interface PatientFilterCounts {
 
 @Component({
   selector: 'app-patient-list',
-  imports: [FormsModule, NgIcon, HlmCardImports, HlmInput, HlmBadgeImports, HlmButton],
+  imports: [NgIcon, HlmCardImports, HlmInput, HlmButton],
   providers: [provideIcons({ lucideSearch, lucideChevronRight, lucideX })],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(document:keydown)': 'onDocumentKeydown($event)',
+  },
   templateUrl: './patient-list.component.html',
 })
 export class PatientListComponent {
+  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+
   readonly items = input.required<PatientListItem[]>();
   readonly selectedPatientId = input<string | null>(null);
   readonly searchQuery = input<string>('');
@@ -56,8 +66,32 @@ export class PatientListComponent {
     { id: 'quick_profile', label: 'Ficha rápida', countKey: 'quickProfile' },
   ];
 
+  protected onSearchInput(event: Event): void {
+    const value = (event.target as HTMLInputElement | null)?.value ?? '';
+    this.searchQueryChange.emit(value);
+  }
+
+  protected clearSearch(): void {
+    this.searchQueryChange.emit('');
+    this.searchInput()?.nativeElement.focus();
+  }
+
   protected clearFilters(): void {
     this.searchQueryChange.emit('');
     this.quickFilterChange.emit('all');
+  }
+
+  protected onDocumentKeydown(event: KeyboardEvent): void {
+    if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target as HTMLElement | null;
+    const tag = target?.tagName?.toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+      return;
+    }
+    const el = this.searchInput()?.nativeElement;
+    if (!el || el.offsetParent === null) return;
+    event.preventDefault();
+    el.focus();
+    el.select();
   }
 }

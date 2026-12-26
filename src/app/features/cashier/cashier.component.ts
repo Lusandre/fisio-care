@@ -5,6 +5,9 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
+import { map } from 'rxjs';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideAlertCircle,
@@ -65,6 +68,12 @@ export class CashierComponent {
   readonly budgetService = inject(BudgetService);
   private readonly auth = inject(AuthService);
   private readonly dialogService = inject(HlmDialogService);
+  private readonly route = inject(ActivatedRoute);
+
+  readonly initialPatientId = toSignal(
+    this.route.queryParamMap.pipe(map((params) => params.get('patientId'))),
+    { initialValue: this.route.snapshot.queryParamMap.get('patientId') },
+  );
 
   readonly mobileTab = signal<CashierMobileTab>('form');
   readonly successMessage = signal<string | null>(null);
@@ -94,14 +103,29 @@ export class CashierComponent {
     }
   };
 
-  onUpdateBcvRate(newRate: number): void {
-    void this.state.updateManualBcvRate(newRate);
-  }
+  readonly handleSaveBcvRate = async (newRate: number): Promise<boolean> => {
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    try {
+      const ok = await this.state.updateManualBcvRate(newRate);
+      if (ok) {
+        this.successMessage.set(`Tasa BCV actualizada a ${newRate.toFixed(2)} Bs/USD.`);
+        return true;
+      }
+      this.errorMessage.set('No se pudo actualizar la tasa BCV. Intenta nuevamente.');
+      return false;
+    } catch (err) {
+      this.errorMessage.set(
+        toFriendlyNetworkError(err, 'No se pudo actualizar la tasa BCV.'),
+      );
+      return false;
+    }
+  };
 
   openClosingDialog(): void {
     this.dialogService.open(CashierClosingDialogComponent, {
       contentClass:
-        'w-[calc(100vw-1.5rem)] max-w-2xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6',
+        'w-[calc(100vw-1.5rem)] max-w-2xl max-h-[90dvh] overflow-y-auto [scrollbar-gutter:stable] p-4 sm:p-6',
     });
   }
 

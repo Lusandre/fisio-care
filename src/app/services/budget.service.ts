@@ -5,8 +5,8 @@ import { toFriendlyNetworkError } from '../core/network/network-status.service';
 import { BUDGET_REPOSITORY } from '../core/repositories/budget.repository';
 import {
   BudgetDocument,
-  BudgetItem,
   CreateBudgetDto,
+  DEFAULT_BUDGET_SETTINGS,
   resolveBudgetImportantNote,
 } from '../models/budget.models';
 
@@ -27,63 +27,6 @@ const MONTHS_ES = [
   'Diciembre',
 ];
 
-const UNITS_ES = [
-  'cero',
-  'un',
-  'dos',
-  'tres',
-  'cuatro',
-  'cinco',
-  'seis',
-  'siete',
-  'ocho',
-  'nueve',
-  'diez',
-  'once',
-  'doce',
-  'trece',
-  'catorce',
-  'quince',
-  'dieciséis',
-  'diecisiete',
-  'dieciocho',
-  'diecinueve',
-  'veinte',
-  'veintiún',
-  'veintidós',
-  'veintitrés',
-  'veinticuatro',
-  'veinticinco',
-  'veintiséis',
-  'veintisiete',
-  'veintiocho',
-  'veintinueve',
-];
-
-const TENS_ES = [
-  '',
-  '',
-  'veinte',
-  'treinta',
-  'cuarenta',
-  'cincuenta',
-  'sesenta',
-  'setenta',
-  'ochenta',
-  'noventa',
-];
-
-export function spanishNumberWord(n: number): string {
-  const num = Math.max(0, Math.floor(n));
-  if (num < UNITS_ES.length) return UNITS_ES[num];
-  if (num < 100) {
-    const t = Math.floor(num / 10);
-    const u = num % 10;
-    return u === 0 ? TENS_ES[t] : `${TENS_ES[t]} y ${UNITS_ES[u]}`;
-  }
-  return String(num);
-}
-
 export function formatSpanishDateLong(isoDate: string): string {
   const parts = isoDate.split('-').map((p) => Number(p));
   if (parts.length !== 3 || parts.some((p) => !Number.isFinite(p))) {
@@ -93,38 +36,6 @@ export function formatSpanishDateLong(isoDate: string): string {
   const monthName = MONTHS_ES[month - 1] ?? '';
   const dd = String(day).padStart(2, '0');
   return `${dd} de ${monthName} del ${year}`;
-}
-
-export function formatStepText(index: number, item: BudgetItem): {
-  label: string;
-  subtotal: number;
-} {
-  const qty = Math.max(1, Math.floor(item.quantity));
-  const unit = Math.max(0, Number(item.unitPriceUsd));
-  const subtotal = qty * unit;
-  const desc = item.description.trim() || 'Sesión de fisioterapia';
-  const word = spanishNumberWord(qty);
-  const capitalizedWord = word.charAt(0).toUpperCase() + word.slice(1);
-  const isFirst = index === 0;
-  const qtyText =
-    qty === 1
-      ? '(1)'
-      : `${isFirst ? capitalizedWord : word} (${qty})`;
-
-  // Si empieza con "Aplicación de", insertamos la cantidad después de "Aplicación de"
-  const lower = desc.toLowerCase();
-  let phrase: string;
-  if (lower.startsWith('aplicación de ')) {
-    const rest = desc.slice('aplicación de '.length);
-    phrase = `Aplicación de ${qtyText} ${rest}`;
-  } else {
-    phrase = `${qtyText} ${desc}`;
-  }
-
-  return {
-    label: `Paso ${index + 1} ${phrase} ${unit}c/u.`,
-    subtotal,
-  };
 }
 
 @Injectable({
@@ -137,6 +48,7 @@ export class BudgetService {
   readonly budgets = signal<BudgetDocument[]>([]);
   readonly loading = signal(false);
   readonly saving = signal(false);
+  readonly deletingId = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
 
   constructor() {
@@ -211,6 +123,8 @@ export class BudgetService {
   }
 
   async deleteBudget(id: string): Promise<boolean> {
+    if (this.deletingId() === id) return false;
+    this.deletingId.set(id);
     this.errorMessage.set(null);
     try {
       if (environment.useSupabase && this.repo && this.auth.user()) {
@@ -235,6 +149,8 @@ export class BudgetService {
         toFriendlyNetworkError(err, 'No se pudo eliminar el presupuesto.'),
       );
       return false;
+    } finally {
+      this.deletingId.set(null);
     }
   }
 
@@ -242,26 +158,33 @@ export class BudgetService {
     doc: Omit<BudgetDocument, 'id' | 'budgetCode' | 'createdAt'>,
     bcvRate = 0,
   ): string {
-    const city = doc.city.trim().toUpperCase() || 'PUERTO LA CRUZ';
+    const city = doc.city.trim().toUpperCase() || DEFAULT_BUDGET_SETTINGS.city;
     const dateStr = formatSpanishDateLong(doc.issuedDate);
     const docText = doc.patientDocument.trim() || 'S/C';
     const ageText = doc.patientAge > 0 ? `${doc.patientAge} años` : '—';
     const diagText = doc.medicalDiagnosis.trim() || 'Evaluación fisioterapéutica';
     const rate = Math.max(0, Number(bcvRate) || 0);
     const totalBs = doc.totalUsd * rate;
+    const therapistName = doc.therapistName.trim() || DEFAULT_BUDGET_SETTINGS.therapistName;
+    const therapistTitle = doc.therapistTitle.trim() || DEFAULT_BUDGET_SETTINGS.therapistTitle;
+    const therapistCreds =
+      doc.therapistCredentials.trim() || DEFAULT_BUDGET_SETTINGS.therapistCredentials;
+    const beneficiary =
+      doc.paymentBeneficiary.trim() || DEFAULT_BUDGET_SETTINGS.paymentBeneficiary;
+    const validity = Math.max(1, Math.floor(doc.validityDays || DEFAULT_BUDGET_SETTINGS.validityDays));
 
     const lines: string[] = [
-      'FISIOTERAPIA Y REHABILITACIÓN — PRESUPUESTO DE REHABILITACIÓN',
-      `Lcda. Yudleydis José León Quintero | RIF: V-17.406.808-5 | ${doc.therapistCredentials.trim()}`,
+      '*FISIOTERAPIA Y REHABILITACIÓN — PRESUPUESTO DE REHABILITACIÓN*',
+      `${therapistName} | ${therapistCreds}`,
       `Lugar y Fecha: ${city}, ${dateStr}`,
       `Tasa Ref. BCV: ${rate.toFixed(2)} Bs./USD`,
       '',
-      '1. DATOS DEL PACIENTE',
-      `Paciente: ${doc.patientName.trim()} | C.I.: ${docText} | Edad: ${ageText} | Validez: ${doc.validityDays} días hábiles`,
+      '*1. DATOS DEL PACIENTE*',
+      `Paciente: ${doc.patientName.trim()} | C.I.: ${docText} | Edad: ${ageText} | Validez: ${validity} días hábiles`,
       'Diagnóstico Médico:',
       diagText,
       '',
-      '2. PLAN DE REHABILITACIÓN FÍSICA Y COSTOS',
+      '*2. PLAN DE REHABILITACIÓN FÍSICA Y COSTOS*',
     ];
 
     doc.items.forEach((item) => {
@@ -275,23 +198,22 @@ export class BudgetService {
     });
 
     lines.push(
-      `MONTO TOTAL A CANCELAR: $${doc.totalUsd.toFixed(2)} | Bs. ${totalBs.toFixed(2)}`,
+      `*MONTO TOTAL A CANCELAR: $${doc.totalUsd.toFixed(2)} | Bs. ${totalBs.toFixed(2)}*`,
       '',
-      '3. CONDICIONES DE PAGO Y DATOS BANCARIOS',
-      'Banco: Banesco (Cuenta Corriente) | Cuenta N°: 0134-0062-81-0621047660',
-      'Titular: Yudleydis José León Quintero | C.I. / RIF: V-17.406.808-5',
+      '*3. CONDICIONES DE PAGO Y DATOS BANCARIOS*',
+      `Datos bancarios: ${beneficiary}`,
     );
     if (doc.zelleEmail.trim()) {
       lines.push(`Zelle: ${doc.zelleEmail.trim()}`);
     }
     lines.push(
-      `Modalidad: Cancelación previa al tratamiento. | Validez: ${doc.validityDays} días hábiles desde su emisión.`,
+      `Modalidad: Cancelación previa al tratamiento. | Validez: ${validity} días hábiles desde su emisión.`,
     );
     const importantNote = resolveBudgetImportantNote(doc.extraNote);
     if (importantNote) {
       lines.push(`Nota importante: ${importantNote}`);
     }
-    lines.push('', `${doc.therapistName.trim()} — ${doc.therapistTitle.trim()} | ${doc.therapistCredentials.trim()}`);
+    lines.push('', `${therapistName} — ${therapistTitle} | ${therapistCreds}`);
 
     return lines.join('\n');
   }

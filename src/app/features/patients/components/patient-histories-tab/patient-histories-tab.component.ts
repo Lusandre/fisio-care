@@ -1,16 +1,19 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   effect,
   inject,
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
+  lucideChevronDown,
   lucideEye,
   lucideFileText,
   lucideImage,
@@ -18,6 +21,7 @@ import {
   lucidePencil,
   lucidePlus,
   lucidePrinter,
+  lucideRefreshCw,
   lucideTrash2,
   lucideUpload,
 } from '@ng-icons/lucide';
@@ -39,7 +43,16 @@ import {
 } from '../../../../models/patient-document.models';
 import { PatientDocumentsService } from '../../../../services/patient-documents.service';
 import { formatFileSize } from '../../../../shared/utils/image-document-processor';
-import { InitialEvaluationRecord } from '../../../initial-evaluation/initial-evaluation.models';
+import {
+  InitialEvaluationRecord,
+  isStepCompleted,
+} from '../../../initial-evaluation/initial-evaluation.models';
+import {
+  STATUS_BADGE_CLASSES,
+  evaBadgeClass,
+  formatEsDate,
+  isClinicalSafetyTag,
+} from '../../patients.utils';
 import {
   PatientDocumentUploadDialogComponent,
   PatientDocumentUploadDialogContext,
@@ -54,10 +67,12 @@ import {
   imports: [RouterLink, NgIcon, HlmCardImports, HlmButton, HlmBadgeImports, HlmSpinner],
   providers: [
     provideIcons({
+      lucideChevronDown,
       lucidePlus,
       lucideFileText,
       lucidePrinter,
       lucidePencil,
+      lucideRefreshCw,
       lucideUpload,
       lucidePaperclip,
       lucideImage,
@@ -73,6 +88,8 @@ export class PatientHistoriesTabComponent {
   private readonly dialogService = inject(HlmDialogService);
   protected readonly documentsService = inject(PatientDocumentsService);
 
+  private readonly cancelDeleteBtn = viewChild<ElementRef<HTMLButtonElement>>('cancelDeleteBtn');
+
   readonly patient = input.required<Patient>();
   readonly histories = input.required<InitialEvaluationRecord[]>();
   readonly canManageHistories = input<boolean>(false);
@@ -82,9 +99,20 @@ export class PatientHistoriesTabComponent {
   readonly previewHistory = output<InitialEvaluationRecord>();
   readonly editHistory = output<InitialEvaluationRecord>();
   readonly openReferencedHistory = output<string>();
+  readonly documentFeedback = output<string>();
+
+  protected readonly badgeClasses = STATUS_BADGE_CLASSES;
+  protected readonly formatEsDate = formatEsDate;
+  protected readonly evaBadgeClass = evaBadgeClass;
+  protected readonly isAlertHistoryTag = isClinicalSafetyTag;
+  protected readonly isStepCompleted = isStepCompleted;
 
   protected readonly confirmDeleteDocId = signal<string | null>(null);
+  protected readonly deleteErrorByDocId = signal<Record<string, string>>({});
   protected readonly expandedTests = signal<Record<string, boolean>>({});
+  protected readonly expandedHistories = signal<Record<string, boolean>>({});
+  protected readonly isDraggingFile = signal(false);
+  private dragDepth = 0;
 
   protected readonly canManageDocuments = computed(() => {
     const role = this.auth.role();
@@ -103,10 +131,28 @@ export class PatientHistoriesTabComponent {
     effect(() => {
       const pid = this.patient().id;
       if (pid) {
-        // Carga únicamente metadatos ligeros desde BD; el archivo en Storage solo se descarga al pulsar "Ver".
         void this.documentsService.loadForPatient(pid);
       }
     });
+  }
+
+  protected isHistoryExpanded(hist: InitialEvaluationRecord): boolean {
+    return Boolean(this.expandedHistories()[hist.historyNumber]);
+  }
+
+  protected toggleHistoryExpanded(hist: InitialEvaluationRecord): void {
+    const current = this.isHistoryExpanded(hist);
+    this.expandedHistories.update((prev) => ({
+      ...prev,
+      [hist.historyNumber]: !current,
+    }));
+  }
+
+  protected retryLoadDocuments(): void {
+    const pid = this.patient().id;
+    if (pid) {
+      void this.documentsService.loadForPatient(pid);
+    }
   }
 
   protected isTestsExpanded(historyNumber: string): boolean {
@@ -133,16 +179,62 @@ export class PatientHistoriesTabComponent {
     const file = inputEl?.files?.[0];
     if (inputEl) inputEl.value = '';
     if (!file) return;
+    this.openUploadDialog(file);
+  }
 
-    this.dialogService.open(PatientDocumentUploadDialogComponent, {
-      contentClass:
-        'w-[calc(100vw-1.5rem)] max-w-[580px] max-h-[90dvh] overflow-y-auto p-4 sm:p-6',
-      context: {
-        patientId: this.patient().id,
-        patientName: this.patient().fullName,
-        histories: this.histories(),
-        initialFile: file,
-      } satisfies PatientDocumentUploadDialogContext,
+  protected onDragEnter(event: DragEvent): void {
+    if (!this.canManageDocuments()) return;
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    this.dragDepth += 1;
+    this.isDraggingFile.set(true);
+  }
+
+  protected onDragOver(event: DragEvent): void {
+    if (!this.canManageDocuments()) return;
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  }
+
+  protected onDragLeave(event: DragEvent): void {
+    if (!this.canManageDocuments()) return;
+    event.preventDefault();
+    this.dragDepth = Math.max(0, this.dragDepth - 1);
+    if (this.dragDepth === 0) {
+      this.isDraggingFile.set(false);
+    }
+  }
+
+  protected onFileDrop(event: DragEvent): void {
+    if (!this.canManageDocuments()) return;
+    event.preventDefault();
+    this.dragDepth = 0;
+    this.isDraggingFile.set(false);
+    const file = event.dataTransfer?.files?.[0];
+    if (!file) return;
+    this.openUploadDialog(file);
+  }
+
+  private openUploadDialog(file: File): void {
+    const ref = this.dialogService.open<{ uploaded?: PatientDocument }>(
+      PatientDocumentUploadDialogComponent,
+      {
+        contentClass:
+          'w-[calc(100vw-1.5rem)] max-w-[580px] max-h-[90dvh] overflow-y-auto p-4 sm:p-6',
+        context: {
+          patientId: this.patient().id,
+          patientName: this.patient().fullName,
+          histories: this.histories(),
+          initialFile: file,
+        } satisfies PatientDocumentUploadDialogContext,
+      },
+    );
+
+    ref.closed$.subscribe((result) => {
+      if (result?.uploaded) {
+        this.documentFeedback.emit(`Documento "${result.uploaded.title}" adjuntado correctamente.`);
+      }
     });
   }
 
@@ -157,17 +249,46 @@ export class PatientHistoriesTabComponent {
   }
 
   protected requestDeleteDocument(id: string): void {
+    this.deleteErrorByDocId.update((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
     this.confirmDeleteDocId.set(id);
+    queueMicrotask(() => {
+      this.cancelDeleteBtn()?.nativeElement.focus();
+    });
   }
 
   protected cancelDeleteDocument(): void {
+    const currentId = this.confirmDeleteDocId();
+    if (currentId && this.documentsService.deletingId() === currentId) return;
     this.confirmDeleteDocId.set(null);
   }
 
   protected async confirmDeleteDocument(doc: PatientDocument): Promise<void> {
-    const ok = await this.documentsService.deleteDocument(doc);
-    if (ok) {
-      this.confirmDeleteDocId.set(null);
+    if (this.documentsService.deletingId() === doc.id) return;
+    try {
+      const ok = await this.documentsService.deleteDocument(doc);
+      if (ok) {
+        this.confirmDeleteDocId.set(null);
+        this.deleteErrorByDocId.update((prev) => {
+          const next = { ...prev };
+          delete next[doc.id];
+          return next;
+        });
+        this.documentFeedback.emit(`Documento "${doc.title}" eliminado.`);
+      } else {
+        const msg =
+          this.documentsService.errorMessage() ??
+          'No se pudo eliminar el documento. Intenta nuevamente.';
+        this.deleteErrorByDocId.update((prev) => ({ ...prev, [doc.id]: msg }));
+      }
+    } catch {
+      this.deleteErrorByDocId.update((prev) => ({
+        ...prev,
+        [doc.id]: 'Error de conexión al eliminar el documento. Intenta nuevamente.',
+      }));
     }
   }
 
@@ -183,28 +304,12 @@ export class PatientHistoriesTabComponent {
 
   protected formatDocDate(iso: string): string {
     const datePart = (iso ?? '').slice(0, 10);
-    return this.formatEsDate(datePart);
+    return formatEsDate(datePart);
   }
 
-  protected formatEsDate(iso: string): string {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec((iso ?? '').trim());
-    return match ? `${match[3]}/${match[2]}/${match[1]}` : iso;
-  }
-
-  protected evaBadgeClass(eva: number): string {
-    if (eva >= 7) return 'border-rose-200 bg-rose-50 text-rose-800';
-    if (eva >= 4) return 'border-amber-200 bg-amber-50 text-amber-800';
-    return 'border-emerald-200 bg-emerald-50 text-emerald-800';
-  }
-
-  protected isAlertHistoryTag(tag: string): boolean {
-    const lower = tag.toLowerCase();
-    return (
-      lower.includes('alergia') ||
-      lower.includes('cirug') ||
-      lower.includes('marcapaso') ||
-      lower.includes('implante')
-    );
+  protected formatProgressLabel(hist: InitialEvaluationRecord): string {
+    const step = hist.lastCompletedStep ?? 0;
+    return step > 0 ? `En progreso · Paso ${step}/5` : 'Borrador';
   }
 
   protected formatPainMeta(hist: InitialEvaluationRecord): string {
@@ -228,9 +333,7 @@ export class PatientHistoriesTabComponent {
         res.value === 'Positivo (+)' ||
         res.leftValue === 'Positivo (+)' ||
         res.rightValue === 'Positivo (+)';
-      return hasPositive
-        ? 'border-rose-200 bg-rose-50 text-rose-800'
-        : 'border-emerald-200 bg-emerald-50 text-emerald-800';
+      return hasPositive ? STATUS_BADGE_CLASSES.rose : STATUS_BADGE_CLASSES.emerald;
     }
     return 'border-primary/25 bg-primary/5 text-foreground';
   }

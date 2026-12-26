@@ -1,61 +1,24 @@
-<div class="flex h-[calc(100dvh-4.5rem)] flex-col gap-3 sm:h-[calc(100dvh-5rem)] sm:gap-4">
-  <!-- Encabezado de módulo (fijo arriba) -->
+<div class="flex flex-col gap-3 pb-20 sm:gap-4 sm:pb-0">
+  <!-- Encabezado de módulo -->
   <div class="flex shrink-0 items-center justify-between gap-2">
     <div class="flex min-w-0 flex-col gap-0.5">
       <h1 class="text-foreground text-xl font-bold tracking-tight sm:text-2xl">
         {{ isReadOnlySchedule() ? 'Mi Agenda' : 'Agenda Clínica' }}
       </h1>
-      <p class="text-muted-foreground hidden text-xs sm:block sm:text-sm">
+      <p class="text-muted-foreground text-xs sm:text-sm">
         @if (isReadOnlySchedule()) {
-          Consulta tus citas programadas de la semana y haz clic en una cita para iniciar atención en sala.
+          <span class="sm:hidden">Lun–Vie 07:00–16:00 · Toca una cita para iniciar atención.</span>
+          <span class="hidden sm:inline">
+            Consulta tus citas programadas (Lun–Vie 07:00–16:00) y haz clic en una cita para iniciar atención en sala.
+          </span>
         } @else {
-          Arrastra bloques libres para agendar, haz clic en una cita para gestionarla o arrastra citas para reprogramar.
+          <span class="sm:hidden">Lun–Vie 07:00–16:00 · Toca una cita o pulsa + para agendar.</span>
+          <span class="hidden sm:inline">
+            Horario Lun–Vie 07:00–16:00 · Arrastra bloques libres para agendar, haz clic en una cita para gestionarla o arrastra para reprogramar.
+          </span>
         }
       </p>
     </div>
-
-    <!-- En móvil (< sm): Filtro de fisioterapeutas en la esquina superior derecha -->
-    @if (!isReadOnlySchedule()) {
-      <div class="w-44 shrink-0 sm:hidden">
-        <hlm-select
-          class="w-full"
-          [value]="selectedTherapistId()"
-          [itemToString]="therapistItemToString"
-          (valueChange)="onSelectTherapist($event)"
-        >
-          <hlm-select-trigger
-            class="min-h-10 w-full text-xs"
-            aria-label="Filtrar por fisioterapeuta"
-          >
-            <span class="flex min-w-0 items-center gap-1.5">
-              @if (selectedTherapistColor(); as dotColor) {
-                <span
-                  class="size-2 shrink-0 rounded-full"
-                  [style.backgroundColor]="dotColor"
-                  aria-hidden="true"
-                ></span>
-              }
-              <hlm-select-value placeholder="Todos los fisios" />
-            </span>
-          </hlm-select-trigger>
-          <hlm-select-content *hlmSelectPortal>
-            <hlm-select-item value="all">Todos los fisios</hlm-select-item>
-            @for (t of state.therapists(); track t.id) {
-              <hlm-select-item [value]="t.id">
-                <span class="flex items-center gap-2">
-                  <span
-                    class="size-2 shrink-0 rounded-full"
-                    [style.backgroundColor]="therapistColor(t.id)"
-                    aria-hidden="true"
-                  ></span>
-                  <span class="truncate">{{ t.fullName }}</span>
-                </span>
-              </hlm-select-item>
-            }
-          </hlm-select-content>
-        </hlm-select>
-      </div>
-    }
   </div>
 
   <!-- Alerta si falla reprogramación por drag & drop -->
@@ -72,20 +35,72 @@
         hlmBtn
         type="button"
         variant="ghost"
-        size="icon-xs"
+        size="icon-sm"
+        class="min-h-11 min-w-11 lg:min-h-8 lg:min-w-8"
         aria-label="Cerrar alerta"
         (click)="rescheduleError.set(null)"
       >
-        <ng-icon name="lucideX" size="14" aria-hidden="true" />
+        <ng-icon name="lucideX" size="15" aria-hidden="true" />
       </button>
     </div>
   }
 
-  <!-- Contenedor principal del Calendario (Header fijo + Área de calendario con scroll) -->
+  <!-- Toast flotante de confirmación + Deshacer reprogramación -->
+  @if (feedbackMessage(); as msg) {
+    <div
+      role="status"
+      aria-live="polite"
+      class="fixed inset-x-4 bottom-20 z-50 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs text-emerald-950 shadow-lg sm:inset-x-auto sm:right-6 sm:bottom-5 sm:max-w-md sm:text-sm dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-100"
+    >
+      <div class="flex min-w-0 items-center gap-2">
+        <ng-icon
+          name="lucideCheckCircle2"
+          size="17"
+          class="shrink-0 text-emerald-600 dark:text-emerald-400"
+          aria-hidden="true"
+        />
+        <span class="font-medium">{{ msg }}</span>
+      </div>
+      <div class="flex shrink-0 items-center gap-1">
+        @if (lastUndoableMove()) {
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            size="sm"
+            class="min-h-11 gap-1.5 border-emerald-400 bg-emerald-100/70 px-2.5 text-xs font-semibold text-emerald-950 hover:bg-emerald-200/70 lg:min-h-8 dark:border-emerald-600 dark:bg-emerald-900/60 dark:text-emerald-100"
+            [disabled]="undoingMove()"
+            (click)="undoLastReschedule()"
+          >
+            @if (undoingMove()) {
+              <hlm-spinner class="size-3.5" aria-label="Revirtiendo reprogramación" />
+              <span>Revirtiendo...</span>
+            } @else {
+              <ng-icon name="lucideUndo2" size="13" aria-hidden="true" />
+              <span>Deshacer</span>
+            }
+          </button>
+        }
+        <button
+          hlmBtn
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          class="min-h-11 min-w-11 text-emerald-800 hover:bg-emerald-100 lg:min-h-8 lg:min-w-8 dark:text-emerald-200 dark:hover:bg-emerald-900/50"
+          aria-label="Cerrar notificación"
+          (click)="dismissFeedback()"
+        >
+          <ng-icon name="lucideX" size="15" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- Contenedor principal del Calendario (Header + Área de calendario ajustada al contenido) -->
   <section
     hlmCard
     aria-label="Calendario de citas"
-    class="flex min-h-0 flex-1 flex-col gap-0 overflow-hidden py-0"
+    class="flex flex-col gap-0 overflow-hidden py-0"
   >
     <div hlmCardHeader class="border-border grid-cols-1 shrink-0 border-b px-3 py-3 sm:px-6 sm:py-4">
       <app-agenda-toolbar
@@ -95,7 +110,10 @@
         [selectedTherapistId]="selectedTherapistId()"
         [therapists]="state.therapists()"
         [selectedStatusFilter]="selectedStatusFilter()"
+        [searchQuery]="searchQuery()"
         [statusCounts]="statusCounts()"
+        [activeBedsCount]="activeInRoomBeds()"
+        [totalBeds]="totalBeds"
         [readOnly]="isReadOnlySchedule()"
         (goToday)="onGoToday()"
         (goPrev)="onGoPrev()"
@@ -103,25 +121,65 @@
         (viewChange)="onViewChange($event)"
         (therapistChange)="selectedTherapistId.set($event)"
         (statusFilterChange)="toggleStatusFilter($event)"
+        (searchQueryChange)="searchQuery.set($event)"
+        (clearFilters)="clearAllFilters()"
         (newAppointment)="openCreateDialog()"
       />
     </div>
 
-    <div hlmCardContent class="min-h-0 flex-1 overflow-auto px-2 py-3 sm:px-6 sm:py-4">
+    <div hlmCardContent class="overflow-x-auto px-2 py-3 sm:px-6 sm:py-4">
+      @if (calendarEvents().length === 0 && hasActiveFilters()) {
+        <div
+          role="status"
+          aria-live="polite"
+          class="border-border bg-muted/40 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed px-3.5 py-2.5 text-xs"
+        >
+          <span class="text-muted-foreground font-medium">
+            No hay citas con los filtros seleccionados en este período.
+          </span>
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            size="sm"
+            class="min-h-11 gap-1.5 text-xs lg:min-h-8"
+            (click)="clearAllFilters()"
+          >
+            <ng-icon name="lucideX" size="13" aria-hidden="true" />
+            <span>Limpiar filtros</span>
+          </button>
+        </div>
+      }
+
       <full-calendar [options]="calendarOptions()" [events]="calendarEvents()">
         <ng-template #eventContent let-arg>
           @let props = arg.event.extendedProps;
           <div class="flex h-full min-w-0 flex-col justify-start gap-0.5 overflow-hidden px-1 py-0.5 leading-tight">
             <div class="flex min-w-0 items-center gap-1">
+              <span
+                class="size-2 shrink-0 rounded-full ring-1 ring-white/70"
+                [class]="props.statusDotClass"
+                [attr.title]="'Estado: ' + props.status"
+                aria-hidden="true"
+              ></span>
+              <span class="sr-only">Estado {{ props.status }}. </span>
               <span class="truncate text-[11px] font-semibold">
                 {{ props.patientName }}
               </span>
+              @if (props.isFirstEvaluation) {
+                <span class="shrink-0 rounded bg-black/10 px-1 py-0 text-[9px] font-bold uppercase dark:bg-white/15">
+                  1ª val.
+                </span>
+              }
             </div>
-            <div class="flex min-w-0 items-center gap-1 text-[10px] opacity-85">
-              <span class="shrink-0 font-medium">{{ props.timeRange }}</span>
-              @if (props.therapistName) {
+            <div class="flex min-w-0 items-center gap-1 text-[10px] font-medium">
+              <span class="shrink-0">{{ props.timeRange }}</span>
+              @if (!isReadOnlySchedule() && props.therapistName) {
                 <span aria-hidden="true">·</span>
                 <span class="truncate">{{ props.therapistName }}</span>
+              } @else {
+                <span aria-hidden="true">·</span>
+                <span class="truncate">{{ props.status }}</span>
               }
             </div>
           </div>

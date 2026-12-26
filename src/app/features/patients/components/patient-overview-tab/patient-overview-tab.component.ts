@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
+import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { Patient, PatientTreatmentBalance } from '../../../../models/clinic.models';
+import { STATUS_BADGE_CLASSES } from '../../patients.utils';
 
 export interface BillableBalanceRow {
   key: string;
@@ -15,7 +17,7 @@ export interface BillableBalanceRow {
 
 @Component({
   selector: 'app-patient-overview-tab',
-  imports: [HlmCardImports, HlmBadgeImports, HlmTableImports],
+  imports: [HlmCardImports, HlmBadgeImports, HlmButton, HlmTableImports],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './patient-overview-tab.component.html',
 })
@@ -24,6 +26,12 @@ export class PatientOverviewTabComponent {
   readonly balance = input.required<PatientTreatmentBalance>();
   readonly treatmentStartDateFormatted = input<string | null>(null);
   readonly treatmentWeeks = input.required<number>();
+  readonly canManageHistories = input<boolean>(false);
+
+  readonly openEvolutionTab = output<void>();
+  readonly startEvaluation = output<void>();
+
+  protected readonly badgeClasses = STATUS_BADGE_CLASSES;
 
   protected readonly billableRows = computed<BillableBalanceRow[]>(() => {
     const bal = this.balance();
@@ -58,5 +66,9 @@ export class PatientOverviewTabComponent {
 
   protected readonly hasAnyCredit = computed(() =>
     this.billableRows().some((r) => r.balance > 0),
+  );
+
+  protected readonly hasAnyActivity = computed(() =>
+    this.billableRows().some((r) => r.paid > 0 || r.used > 0),
   );
 }

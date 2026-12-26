@@ -5,11 +5,12 @@
       <ng-icon
         name="lucideSearch"
         class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+        aria-hidden="true"
       />
       <input
         hlmInput
         type="search"
-        class="min-h-11 w-full pl-9 sm:min-h-10"
+        class="min-h-11 w-full pl-9 xl:min-h-9"
         [value]="searchQuery()"
         (input)="onSearchInput($event)"
         placeholder="Buscar paciente, cédula, código o historia..."
@@ -24,7 +25,7 @@
         [itemToString]="validityItemToString"
         (valueChange)="onValidityChange($event)"
       >
-        <hlm-select-trigger class="min-h-11 w-full sm:min-h-10" aria-label="Filtrar por vigencia">
+        <hlm-select-trigger class="min-h-11 w-full xl:min-h-9" aria-label="Filtrar por vigencia">
           <hlm-select-value />
         </hlm-select-trigger>
         <hlm-select-content *hlmSelectPortal>
@@ -40,7 +41,7 @@
         [itemToString]="historyItemToString"
         (valueChange)="onHistoryChange($event)"
       >
-        <hlm-select-trigger class="min-h-11 w-full sm:min-h-10" aria-label="Filtrar por historia inicial">
+        <hlm-select-trigger class="min-h-11 w-full xl:min-h-9" aria-label="Filtrar por historia inicial">
           <hlm-select-value />
         </hlm-select-trigger>
         <hlm-select-content *hlmSelectPortal>
@@ -56,10 +57,10 @@
           type="button"
           variant="ghost"
           size="sm"
-          class="min-h-11 gap-1.5 sm:min-h-10"
+          class="min-h-11 gap-1.5 xl:min-h-9"
           (click)="resetFilters()"
         >
-          <ng-icon name="lucideRotateCcw" class="h-3.5 w-3.5" />
+          <ng-icon name="lucideRotateCcw" class="h-3.5 w-3.5" aria-hidden="true" />
           <span>Limpiar</span>
         </button>
       }
@@ -125,7 +126,10 @@
     </div>
   } @else if (filteredBudgets().length === 0) {
     <div class="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-muted/20 px-4 py-12 text-center">
-      <div class="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+      <div
+        class="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground"
+        aria-hidden="true"
+      >
         <ng-icon name="lucideFileText" class="h-6 w-6" />
       </div>
       <div class="max-w-sm">
@@ -137,16 +141,22 @@
           }
         </p>
         <p class="mt-1 text-xs text-muted-foreground">
-          Crea un nuevo presupuesto vinculado a una historia inicial o limpia los filtros actuales.
+          @if (hasActiveFilters()) {
+            Prueba limpiar los filtros actuales para ver el historial completo.
+          } @else if (canCreate()) {
+            Crea un nuevo presupuesto vinculado a una historia inicial para comenzar.
+          } @else {
+            Los presupuestos emitidos por la clínica aparecerán aquí.
+          }
         </p>
       </div>
       @if (hasActiveFilters()) {
-        <button hlmBtn type="button" variant="outline" class="min-h-11" (click)="resetFilters()">
+        <button hlmBtn type="button" variant="outline" class="min-h-11 xl:min-h-9" (click)="resetFilters()">
           Restablecer filtros
         </button>
-      } @else {
-        <button hlmBtn type="button" class="min-h-11 gap-1.5" (click)="createNew.emit()">
-          <ng-icon name="lucidePlus" class="h-4 w-4" />
+      } @else if (canCreate()) {
+        <button hlmBtn type="button" class="min-h-11 gap-1.5 xl:min-h-9" (click)="createNew.emit()">
+          <ng-icon name="lucidePlus" class="h-4 w-4" aria-hidden="true" />
           <span>Crear primer presupuesto</span>
         </button>
       }
@@ -157,23 +167,27 @@
       <table hlmTable>
         <thead hlmTHead>
           <tr hlmTr>
-            <th hlmTh>Código / Fecha</th>
-            <th hlmTh>Paciente</th>
-            <th hlmTh>Historia Inicial</th>
-            <th hlmTh>Diagnóstico</th>
-            <th hlmTh>Vigencia</th>
-            <th hlmTh class="text-right">Total</th>
-            <th hlmTh class="text-right">Acciones</th>
+            <th hlmTh scope="col">Código / Fecha</th>
+            <th hlmTh scope="col">Paciente</th>
+            <th hlmTh scope="col">Historia Inicial</th>
+            <th hlmTh scope="col">Diagnóstico</th>
+            <th hlmTh scope="col">Vigencia</th>
+            <th hlmTh scope="col" class="text-right">Total</th>
+            <th hlmTh scope="col" class="text-right">Acciones</th>
           </tr>
         </thead>
         <tbody hlmTBody>
           @for (item of paginatedBudgets(); track item.id) {
             @let expired = isExpired(item, todayIso());
+            @let isDeleting = deletingId() === item.id;
+            @let isConfirming = confirmDeleteId() === item.id;
             <tr hlmTr class="hover:bg-muted/40">
               <td hlmTd>
                 <div class="flex flex-col">
                   <span class="font-semibold text-foreground">{{ item.budgetCode }}</span>
-                  <span class="text-xs text-muted-foreground">{{ item.issuedDate }}</span>
+                  <span class="text-xs text-muted-foreground tabular-nums">
+                    {{ formatDate(item.issuedDate) }}
+                  </span>
                 </div>
               </td>
               <td hlmTd>
@@ -184,7 +198,11 @@
               </td>
               <td hlmTd>
                 @if (item.historyNumber) {
-                  <span hlmBadge variant="outline" class="border-teal-200 bg-teal-50 text-xs text-teal-800">
+                  <span
+                    hlmBadge
+                    variant="outline"
+                    class="border-teal-200 bg-teal-50 text-xs text-teal-800 dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-200"
+                  >
                     {{ item.historyNumber }}
                   </span>
                 } @else {
@@ -202,54 +220,113 @@
                     Vencido
                   </span>
                 } @else {
-                  <span hlmBadge variant="outline" class="border-emerald-200 bg-emerald-50 text-xs text-emerald-700">
-                    Vigente ({{ item.validityDays }}d)
+                  <span
+                    hlmBadge
+                    variant="outline"
+                    class="border-emerald-200 bg-emerald-50 text-xs text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                  >
+                    Vigente ({{ item.validityDays }}d háb.)
                   </span>
                 }
               </td>
-              <td hlmTd class="text-right font-bold text-foreground tabular-nums">
-                ${{ item.totalUsd | number: '1.2-2' }}
+              <td hlmTd class="text-right tabular-nums">
+                <div class="flex flex-col items-end">
+                  <span class="font-bold text-foreground">
+                    ${{ item.totalUsd | number: '1.2-2' }}
+                  </span>
+                  @if (bcvRate() > 0) {
+                    <span class="text-[11px] text-muted-foreground">
+                      Bs. {{ item.totalUsd * bcvRate() | number: '1.2-2' }}
+                    </span>
+                  }
+                </div>
               </td>
               <td hlmTd class="text-right">
-                <div class="inline-flex items-center justify-end gap-1">
-                  <button
-                    hlmBtn
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    class="min-h-9 gap-1"
-                    (click)="viewBudget.emit(item)"
-                  >
-                    <ng-icon name="lucideEye" class="h-3.5 w-3.5" />
-                    <span>Ver / Imprimir</span>
-                  </button>
-                  <button
-                    hlmBtn
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    class="min-h-9 min-w-9"
-                    title="Copiar texto para WhatsApp"
-                    aria-label="Copiar texto"
-                    (click)="copyBudget.emit(item)"
-                  >
-                    <ng-icon name="lucideCopy" class="h-4 w-4" />
-                  </button>
-                  @if (isAdmin()) {
+                @if (isConfirming) {
+                  <div class="inline-flex items-center justify-end gap-1.5">
+                    <button
+                      hlmBtn
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      class="min-h-11 xl:min-h-9"
+                      (click)="cancelDelete()"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      hlmBtn
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      class="min-h-11 gap-1.5 xl:min-h-9"
+                      [disabled]="isDeleting"
+                      (click)="confirmDelete(item.id)"
+                    >
+                      @if (isDeleting) {
+                        <hlm-spinner class="size-3.5" />
+                      }
+                      <span>Eliminar</span>
+                    </button>
+                  </div>
+                } @else {
+                  <div class="inline-flex items-center justify-end gap-1">
+                    <button
+                      hlmBtn
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      class="min-h-11 gap-1 xl:min-h-9"
+                      (click)="viewBudget.emit(item)"
+                    >
+                      <ng-icon name="lucideEye" class="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Ver / Imprimir</span>
+                    </button>
                     <button
                       hlmBtn
                       type="button"
                       variant="ghost"
                       size="icon-sm"
-                      class="min-h-9 min-w-9 text-destructive hover:bg-destructive/10"
-                      title="Eliminar presupuesto"
-                      aria-label="Eliminar presupuesto"
-                      (click)="deleteBudget.emit(item.id)"
+                      class="min-h-11 min-w-11 xl:min-h-9 xl:min-w-9"
+                      title="Enviar por WhatsApp"
+                      [attr.aria-label]="'Enviar ' + item.budgetCode + ' por WhatsApp'"
+                      (click)="shareWhatsApp.emit(item)"
                     >
-                      <ng-icon name="lucideTrash2" class="h-4 w-4" />
+                      <ng-icon name="lucideMessageCircle" class="h-4 w-4" aria-hidden="true" />
                     </button>
-                  }
-                </div>
+                    <button
+                      hlmBtn
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      class="min-h-11 min-w-11 xl:min-h-9 xl:min-w-9"
+                      title="Copiar texto para WhatsApp"
+                      [attr.aria-label]="'Copiar texto de ' + item.budgetCode"
+                      (click)="copyBudget.emit(item)"
+                    >
+                      <ng-icon name="lucideCopy" class="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    @if (isAdmin()) {
+                      <button
+                        hlmBtn
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        class="min-h-11 min-w-11 text-destructive hover:bg-destructive/10 xl:min-h-9 xl:min-w-9"
+                        title="Eliminar presupuesto"
+                        [attr.aria-label]="'Eliminar presupuesto ' + item.budgetCode"
+                        [disabled]="isDeleting"
+                        (click)="requestDelete(item.id)"
+                      >
+                        @if (isDeleting) {
+                          <hlm-spinner class="size-4" />
+                        } @else {
+                          <ng-icon name="lucideTrash2" class="h-4 w-4" aria-hidden="true" />
+                        }
+                      </button>
+                    }
+                  </div>
+                }
               </td>
             </tr>
           }
@@ -261,6 +338,8 @@
     <div class="flex flex-col gap-2.5 md:hidden">
       @for (item of paginatedBudgets(); track item.id) {
         @let expired = isExpired(item, todayIso());
+        @let isDeleting = deletingId() === item.id;
+        @let isConfirming = confirmDeleteId() === item.id;
         <article class="flex flex-col gap-2.5 rounded-xl border border-border bg-background p-3.5">
           <div class="flex items-start justify-between gap-2">
             <div>
@@ -271,19 +350,30 @@
                 @if (expired) {
                   <span hlmBadge variant="secondary" class="text-[11px]">Vencido</span>
                 } @else {
-                  <span hlmBadge variant="outline" class="border-emerald-200 bg-emerald-50 text-[11px] text-emerald-700">
-                    Vigente
+                  <span
+                    hlmBadge
+                    variant="outline"
+                    class="border-emerald-200 bg-emerald-50 text-[11px] text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                  >
+                    Vigente ({{ item.validityDays }}d háb.)
                   </span>
                 }
               </div>
               <h3 class="mt-1 text-sm font-bold text-foreground">{{ item.patientName }}</h3>
-              <p class="text-xs text-muted-foreground">
-                {{ item.patientDocument || 'S/C' }} · {{ item.issuedDate }}
+              <p class="text-xs text-muted-foreground tabular-nums">
+                {{ item.patientDocument || 'S/C' }} · {{ formatDate(item.issuedDate) }}
               </p>
             </div>
-            <span class="text-base font-extrabold text-primary tabular-nums">
-              ${{ item.totalUsd | number: '1.2-2' }}
-            </span>
+            <div class="text-right tabular-nums">
+              <span class="block text-base font-extrabold text-primary">
+                ${{ item.totalUsd | number: '1.2-2' }}
+              </span>
+              @if (bcvRate() > 0) {
+                <span class="block text-[11px] text-muted-foreground">
+                  Bs. {{ item.totalUsd * bcvRate() | number: '1.2-2' }}
+                </span>
+              }
+            </div>
           </div>
 
           <p class="line-clamp-2 text-xs text-foreground">
@@ -292,49 +382,106 @@
 
           @if (item.historyNumber) {
             <div>
-              <span hlmBadge variant="outline" class="border-teal-200 bg-teal-50 text-[11px] text-teal-800">
+              <span
+                hlmBadge
+                variant="outline"
+                class="border-teal-200 bg-teal-50 text-[11px] text-teal-800 dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-200"
+              >
                 Historia: {{ item.historyNumber }}
               </span>
             </div>
           }
 
-          <div class="flex flex-wrap items-center gap-2 border-t border-border pt-2.5">
-            <button
-              hlmBtn
-              type="button"
-              variant="outline"
-              size="sm"
-              class="min-h-11 flex-1 gap-1.5"
-              (click)="viewBudget.emit(item)"
+          @if (isConfirming) {
+            <div
+              role="alert"
+              class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
             >
-              <ng-icon name="lucideEye" class="h-4 w-4" />
-              <span>Ver / Imprimir</span>
-            </button>
-            <button
-              hlmBtn
-              type="button"
-              variant="outline"
-              size="icon"
-              class="min-h-11 min-w-11"
-              aria-label="Copiar texto"
-              (click)="copyBudget.emit(item)"
-            >
-              <ng-icon name="lucideCopy" class="h-4 w-4" />
-            </button>
-            @if (isAdmin()) {
+              <span class="font-medium">¿Eliminar {{ item.budgetCode }}?</span>
+              <div class="flex items-center gap-2">
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  class="min-h-11"
+                  (click)="cancelDelete()"
+                >
+                  Cancelar
+                </button>
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  class="min-h-11 gap-1.5"
+                  [disabled]="isDeleting"
+                  (click)="confirmDelete(item.id)"
+                >
+                  @if (isDeleting) {
+                    <hlm-spinner class="size-3.5" />
+                  }
+                  <span>Eliminar</span>
+                </button>
+              </div>
+            </div>
+          } @else {
+            <div class="flex flex-wrap items-center gap-2 border-t border-border pt-2.5">
               <button
                 hlmBtn
                 type="button"
-                variant="ghost"
-                size="icon"
-                class="min-h-11 min-w-11 text-destructive hover:bg-destructive/10"
-                aria-label="Eliminar presupuesto"
-                (click)="deleteBudget.emit(item.id)"
+                variant="outline"
+                size="sm"
+                class="min-h-11 flex-1 gap-1.5"
+                (click)="viewBudget.emit(item)"
               >
-                <ng-icon name="lucideTrash2" class="h-4 w-4" />
+                <ng-icon name="lucideEye" class="h-4 w-4" aria-hidden="true" />
+                <span>Ver / Imprimir</span>
               </button>
-            }
-          </div>
+              <button
+                hlmBtn
+                type="button"
+                variant="outline"
+                size="icon"
+                class="min-h-11 min-w-11"
+                [attr.aria-label]="'Enviar ' + item.budgetCode + ' por WhatsApp'"
+                title="Enviar por WhatsApp"
+                (click)="shareWhatsApp.emit(item)"
+              >
+                <ng-icon name="lucideMessageCircle" class="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                hlmBtn
+                type="button"
+                variant="outline"
+                size="icon"
+                class="min-h-11 min-w-11"
+                [attr.aria-label]="'Copiar texto de ' + item.budgetCode"
+                title="Copiar texto"
+                (click)="copyBudget.emit(item)"
+              >
+                <ng-icon name="lucideCopy" class="h-4 w-4" aria-hidden="true" />
+              </button>
+              @if (isAdmin()) {
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  class="min-h-11 min-w-11 text-destructive hover:bg-destructive/10"
+                  [attr.aria-label]="'Eliminar presupuesto ' + item.budgetCode"
+                  [disabled]="isDeleting"
+                  (click)="requestDelete(item.id)"
+                >
+                  @if (isDeleting) {
+                    <hlm-spinner class="size-4" />
+                  } @else {
+                    <ng-icon name="lucideTrash2" class="h-4 w-4" aria-hidden="true" />
+                  }
+                </button>
+              }
+            </div>
+          }
         </article>
       }
     </div>
@@ -349,7 +496,7 @@
           [itemToString]="pageSizeItemToString"
           (valueChange)="onPageSizeChange($event)"
         >
-          <hlm-select-trigger class="min-h-10 w-full sm:min-h-9" aria-label="Registros por página">
+          <hlm-select-trigger class="min-h-11 w-full xl:min-h-9" aria-label="Registros por página">
             <hlm-select-value />
           </hlm-select-trigger>
           <hlm-select-content *hlmSelectPortal>
@@ -366,11 +513,11 @@
           type="button"
           variant="outline"
           size="sm"
-          class="min-h-10 gap-1 sm:min-h-9"
+          class="min-h-11 gap-1 xl:min-h-9"
           [disabled]="safeCurrentPage() <= 1"
           (click)="prevPage()"
         >
-          <ng-icon name="lucideChevronLeft" class="h-4 w-4" />
+          <ng-icon name="lucideChevronLeft" class="h-4 w-4" aria-hidden="true" />
           <span>Anterior</span>
         </button>
         <span class="text-xs font-medium text-foreground tabular-nums">
@@ -381,12 +528,12 @@
           type="button"
           variant="outline"
           size="sm"
-          class="min-h-10 gap-1 sm:min-h-9"
+          class="min-h-11 gap-1 xl:min-h-9"
           [disabled]="safeCurrentPage() >= totalPages()"
           (click)="nextPage()"
         >
           <span>Siguiente</span>
-          <ng-icon name="lucideChevronRight" class="h-4 w-4" />
+          <ng-icon name="lucideChevronRight" class="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
     </div>

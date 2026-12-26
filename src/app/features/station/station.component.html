@@ -1,9 +1,9 @@
-<div class="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 sm:p-6">
+<div class="flex flex-col gap-4">
   <!-- Encabezado -->
   <header class="flex flex-wrap items-center justify-between gap-3">
     <div class="flex items-center gap-3">
       <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-        <ng-icon name="lucideStethoscope" class="h-5 w-5" />
+        <ng-icon name="lucideStethoscope" class="h-5 w-5" aria-hidden="true" />
       </div>
       <div>
         <h1 class="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
@@ -11,7 +11,7 @@
         </h1>
         <p class="text-xs text-muted-foreground sm:text-sm">
           @if (stationService.isAdminView()) {
-            Supervisión de las 6 camillas y pacientes confirmados de hoy
+            Supervisión de las {{ stationService.stations().length }} camillas y pacientes confirmados de hoy
           } @else {
             Tus pacientes confirmados de hoy y atención en camilla
           }
@@ -20,11 +20,11 @@
     </div>
 
     <div class="flex items-center gap-2">
-      <span hlmBadge variant="outline" class="gap-1.5 px-2.5 py-1 text-xs">
-        <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
-        {{ stationService.occupiedStations().length }}/6 ocupadas
+      <span hlmBadge variant="outline" class="gap-1.5 px-2.5 py-1 text-xs tabular-nums">
+        <span class="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true"></span>
+        {{ stationService.occupiedStations().length }}/{{ stationService.stations().length }} ocupadas
       </span>
-      <span hlmBadge variant="secondary" class="px-2.5 py-1 text-xs">
+      <span hlmBadge variant="secondary" class="px-2.5 py-1 text-xs tabular-nums">
         {{ stationService.waitingPatients().length }} en espera
       </span>
     </div>
@@ -34,24 +34,35 @@
   @for (alert of timerService.completedAlerts(); track alert.id) {
     <div
       role="alert"
-      class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400 bg-amber-50 px-4 py-3 text-sm text-amber-950 shadow-xs dark:bg-amber-950/40 dark:text-amber-100"
+      class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400 bg-amber-50 px-4 py-3 text-sm text-amber-950 shadow-xs dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-100"
     >
       <div class="flex items-center gap-2.5">
-        <ng-icon name="lucideBellRing" class="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
+        <ng-icon name="lucideBellRing" class="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
         <span class="font-semibold">
           ¡Tiempo cumplido! {{ alert.therapyName }} ({{ alert.durationMinutes }} min) · {{ alert.stationLabel }} — {{ alert.patientName }}
         </span>
       </div>
-      <button
-        hlmBtn
-        type="button"
-        variant="outline"
-        size="sm"
-        class="min-h-9 border-amber-400 bg-white/80 text-xs text-amber-950 hover:bg-white dark:bg-amber-900/40 dark:text-amber-100"
-        (click)="timerService.dismissAlert(alert.id)"
-      >
-        Descartar
-      </button>
+      <div class="flex items-center gap-2">
+        <button
+          hlmBtn
+          type="button"
+          size="sm"
+          class="min-h-11 text-xs lg:min-h-9"
+          (click)="onJumpToAlertStation(alert.stationLabel)"
+        >
+          Ir a {{ alert.stationLabel }}
+        </button>
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          size="sm"
+          class="min-h-11 border-amber-400 bg-background/80 text-xs text-amber-950 hover:bg-background xl:min-h-9 dark:border-amber-700 dark:bg-amber-900/50 dark:text-amber-100"
+          (click)="timerService.dismissAlert(alert.id)"
+        >
+          Descartar
+        </button>
+      </div>
     </div>
   }
 
@@ -60,10 +71,10 @@
     <div
       role="status"
       aria-live="polite"
-      class="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 shadow-xs"
+      class="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 shadow-xs dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-100"
     >
       <div class="flex items-center gap-2.5">
-        <ng-icon name="lucideCheckCircle2" class="h-5 w-5 shrink-0 text-emerald-600" />
+        <ng-icon name="lucideCheckCircle2" class="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
         <span class="font-medium">{{ msg }}</span>
       </div>
       <button
@@ -71,11 +82,11 @@
         type="button"
         variant="ghost"
         size="icon-sm"
-        class="min-h-9 min-w-9 text-emerald-800 hover:bg-emerald-100"
+        class="min-h-11 min-w-11 text-emerald-800 hover:bg-emerald-100 lg:min-h-9 lg:min-w-9 dark:text-emerald-200 dark:hover:bg-emerald-900/50"
         aria-label="Cerrar notificación"
         (click)="stationService.dismissFeedback()"
       >
-        <ng-icon name="lucideX" class="h-4 w-4" />
+        <ng-icon name="lucideX" class="h-4 w-4" aria-hidden="true" />
       </button>
     </div>
   }
@@ -83,23 +94,73 @@
   @if (stationService.actionError(); as err) {
     <div
       role="alert"
-      class="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive shadow-xs"
+      class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive shadow-xs"
     >
-      <div class="flex items-center gap-2.5">
-        <ng-icon name="lucideAlertCircle" class="h-5 w-5 shrink-0" />
+      <div class="flex min-w-0 flex-1 items-center gap-2.5">
+        <ng-icon name="lucideAlertCircle" class="h-5 w-5 shrink-0" aria-hidden="true" />
         <span class="font-medium">{{ err }}</span>
       </div>
-      <button
-        hlmBtn
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        class="min-h-9 min-w-9 text-destructive hover:bg-destructive/15"
-        aria-label="Cerrar alerta"
-        (click)="stationService.dismissFeedback()"
-      >
-        <ng-icon name="lucideX" class="h-4 w-4" />
-      </button>
+      <div class="flex shrink-0 items-center gap-1.5">
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          size="sm"
+          class="min-h-11 gap-1.5 border-destructive/40 text-xs text-destructive hover:bg-destructive/15 lg:min-h-9"
+          (click)="onRetryRefresh()"
+        >
+          <ng-icon name="lucideRefreshCw" size="14" aria-hidden="true" />
+          <span>Actualizar camillas</span>
+        </button>
+        <button
+          hlmBtn
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          class="min-h-11 min-w-11 text-destructive hover:bg-destructive/15 lg:min-h-9 lg:min-w-9"
+          aria-label="Cerrar alerta"
+          (click)="stationService.dismissFeedback()"
+        >
+          <ng-icon name="lucideX" class="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- Toast flotante para deshacer remoción de terapia -->
+  @if (lastRemovedTherapy(); as removed) {
+    <div
+      role="status"
+      aria-live="polite"
+      class="fixed inset-x-4 bottom-5 z-50 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border bg-card px-4 py-3 text-xs text-foreground shadow-lg sm:inset-x-auto sm:right-6 sm:max-w-md sm:text-sm"
+    >
+      <span class="font-medium">
+        Se quitó <strong>{{ removed.therapy.name }}</strong> de la sesión.
+      </span>
+      <div class="flex shrink-0 items-center gap-1">
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          size="sm"
+          class="min-h-11 gap-1 text-xs font-semibold xl:min-h-9"
+          (click)="onUndoRemoveTherapy()"
+        >
+          <ng-icon name="lucideUndo2" size="13" aria-hidden="true" />
+          <span>Deshacer</span>
+        </button>
+        <button
+          hlmBtn
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          class="min-h-11 min-w-11 xl:min-h-9 xl:min-w-9"
+          aria-label="Cerrar aviso"
+          (click)="dismissUndoToast()"
+        >
+          <ng-icon name="lucideX" size="14" aria-hidden="true" />
+        </button>
+      </div>
     </div>
   }
 
@@ -107,36 +168,43 @@
   <app-station-beds-bar
     [stations]="stationService.stations()"
     [selectedStationId]="stationService.selectedStationId()"
+    [preferredFreeBedId]="preferredFreeBedId()"
     [patientNames]="patientNamesMap()"
-    [hasWaitingPatients]="stationService.waitingPatients().length > 0"
+    [nowMs]="stationService.nowMs()"
     (selectBed)="onSelectBed($event)"
   />
 
-  <!-- Selector de pestañas en móvil (< lg) -->
-  <div class="grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-muted p-1 lg:hidden">
+  <!-- Selector de vista en móvil (< lg) -->
+  <div
+    role="group"
+    aria-label="Cambiar vista de Estación en Sala"
+    class="grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-muted p-1 lg:hidden"
+  >
     <button
       type="button"
+      [attr.aria-pressed]="mobileTab() === 'queue'"
       (click)="mobileTab.set('queue')"
-      class="flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-all"
+      class="focus-visible:ring-ring flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-all focus-visible:ring-2 focus-visible:outline-none"
       [class.bg-card]="mobileTab() === 'queue'"
       [class.text-foreground]="mobileTab() === 'queue'"
       [class.shadow-xs]="mobileTab() === 'queue'"
       [class.text-muted-foreground]="mobileTab() !== 'queue'"
     >
-      <ng-icon name="lucideUsers" class="h-4 w-4" />
+      <ng-icon name="lucideUsers" class="h-4 w-4" aria-hidden="true" />
       <span>En Espera ({{ stationService.waitingPatients().length }})</span>
     </button>
 
     <button
       type="button"
+      [attr.aria-pressed]="mobileTab() === 'attention'"
       (click)="mobileTab.set('attention')"
-      class="flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-all"
+      class="focus-visible:ring-ring flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-all focus-visible:ring-2 focus-visible:outline-none"
       [class.bg-card]="mobileTab() === 'attention'"
       [class.text-foreground]="mobileTab() === 'attention'"
       [class.shadow-xs]="mobileTab() === 'attention'"
       [class.text-muted-foreground]="mobileTab() !== 'attention'"
     >
-      <ng-icon name="lucideBedDouble" class="h-4 w-4" />
+      <ng-icon name="lucideBedDouble" class="h-4 w-4" aria-hidden="true" />
       <span>Atención ({{ stationService.occupiedStations().length }})</span>
     </button>
   </div>
@@ -144,22 +212,26 @@
   <!-- Contenido principal: 2 columnas en desktop, pestañas en móvil -->
   <div class="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-6">
     <div
+      id="station-panel-queue"
       class="lg:col-span-4 lg:block"
       [class.hidden]="mobileTab() !== 'queue'"
     >
       <app-station-waiting-list
         [waitingPatients]="stationService.waitingPatients()"
         [freeStations]="stationService.freeStations()"
+        [preferredBedId]="preferredFreeBedId()"
         [isAdminView]="stationService.isAdminView()"
         [therapistOptions]="therapistOptions()"
         [selectedTherapistFilter]="stationService.adminTherapistFilter()"
         [saving]="stationService.saving() || isSubmitting()"
+        [assigningAppointmentId]="stationService.assigningAppointmentId()"
         (therapistFilterChange)="onTherapistFilterChange($event)"
         (assignPatient)="onAssignPatient($event)"
       />
     </div>
 
     <div
+      id="station-panel-attention"
       class="lg:col-span-8 lg:block"
       [class.hidden]="mobileTab() !== 'attention'"
     >
@@ -167,15 +239,22 @@
         [patient]="stationService.activePatient()"
         [station]="stationService.activePatientStation()"
         [draft]="stationService.activeDraft()"
+        [clinicalContext]="activePatientClinicalContext()"
         [freeStations]="stationService.freeStations()"
         [therapyCatalog]="stationService.therapyCatalog"
         [hasAdditionalTechSelected]="stationService.hasAdditionalTechSelected()"
         [saving]="stationService.saving() || isSubmitting()"
+        [movingStation]="stationService.movingStation()"
+        [releasingStation]="stationService.releasingStation()"
+        [nowMs]="stationService.nowMs()"
         (moveStation)="onMoveStation($event)"
+        (releaseStation)="onReleaseStation()"
+        (viewPatient)="onViewPatient($event)"
         (painScaleChange)="onPainScaleChange($event)"
         (mobilityLevelChange)="onMobilityLevelChange($event)"
         (clinicalNotesChange)="onClinicalNotesChange($event)"
         (toggleTherapy)="onToggleTherapy($event)"
+        (startTimerForTherapy)="onStartTimerForTherapy($event)"
         (updateTherapyDetail)="onUpdateTherapyDetail($event)"
         (finalize)="onFinalizeSession()"
       />

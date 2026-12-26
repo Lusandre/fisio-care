@@ -42,6 +42,9 @@
         @if (showError(form().controls.evaIntensity)) {
           <hlm-field-error>Selecciona un valor en la escala EVA (0–10).</hlm-field-error>
         }
+        <p class="text-muted-foreground text-[11px]">
+          0 Sin dolor · 1–3 Leve · 4–6 Moderado · 7–10 Severo
+        </p>
       </div>
 
       <!-- Profundidad y Fase -->
@@ -144,7 +147,7 @@
           formControlName="painBehaviorNotes"
           placeholder="Notas cortas de comportamiento (ej. empeora al final de la tarde)"
           aria-label="Notas de comportamiento del dolor"
-          class="min-h-11 w-full text-xs sm:min-h-10"
+          class="min-h-11 w-full text-xs xl:min-h-10"
         />
       </div>
 
@@ -182,7 +185,7 @@
             formControlName="sleepNotes"
             placeholder="Especifica en qué postura o momento despierta al paciente (opcional)"
             aria-label="Detalle de interrupción del sueño"
-            class="bg-card min-h-11 w-full text-xs sm:min-h-10"
+            class="bg-card min-h-11 w-full text-xs xl:min-h-10"
           />
         }
       </div>

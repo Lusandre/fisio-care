@@ -1,4 +1,4 @@
-import { AppointmentStatus, Therapist } from '../../../models/clinic.models';
+import { Appointment, AppointmentStatus, Therapist } from '../../../models/clinic.models';
 
 export type CalendarViewType = 'timeGridWeek' | 'timeGridDay' | 'dayGridMonth';
 
@@ -31,12 +31,42 @@ export interface TherapistColorScheme {
 }
 
 const THERAPIST_PALETTE: readonly TherapistColorScheme[] = [
-  { dot: '#0F766E', bg: '#CCFBF1', border: '#0F766E', text: '#115E59' },
-  { dot: '#0284C7', bg: '#E0F2FE', border: '#0284C7', text: '#075985' },
-  { dot: '#7C3AED', bg: '#EDE9FE', border: '#7C3AED', text: '#5B21B6' },
-  { dot: '#D97706', bg: '#FEF3C7', border: '#D97706', text: '#92400E' },
-  { dot: '#E11D48', bg: '#FFE4E6', border: '#E11D48', text: '#9F1239' },
-  { dot: '#059669', bg: '#D1FAE5', border: '#059669', text: '#065F46' },
+  {
+    dot: 'var(--agenda-th-0-dot)',
+    bg: 'var(--agenda-th-0-bg)',
+    border: 'var(--agenda-th-0-border)',
+    text: 'var(--agenda-th-0-text)',
+  },
+  {
+    dot: 'var(--agenda-th-1-dot)',
+    bg: 'var(--agenda-th-1-bg)',
+    border: 'var(--agenda-th-1-border)',
+    text: 'var(--agenda-th-1-text)',
+  },
+  {
+    dot: 'var(--agenda-th-2-dot)',
+    bg: 'var(--agenda-th-2-bg)',
+    border: 'var(--agenda-th-2-border)',
+    text: 'var(--agenda-th-2-text)',
+  },
+  {
+    dot: 'var(--agenda-th-3-dot)',
+    bg: 'var(--agenda-th-3-bg)',
+    border: 'var(--agenda-th-3-border)',
+    text: 'var(--agenda-th-3-text)',
+  },
+  {
+    dot: 'var(--agenda-th-4-dot)',
+    bg: 'var(--agenda-th-4-bg)',
+    border: 'var(--agenda-th-4-border)',
+    text: 'var(--agenda-th-4-text)',
+  },
+  {
+    dot: 'var(--agenda-th-5-dot)',
+    bg: 'var(--agenda-th-5-bg)',
+    border: 'var(--agenda-th-5-border)',
+    text: 'var(--agenda-th-5-text)',
+  },
 ];
 
 export function getTherapistColor(
@@ -54,9 +84,83 @@ export interface AppointmentEventExtendedProps {
   therapistName: string;
   therapistInitials: string;
   status: AppointmentStatus;
+  statusDotClass: string;
+  isFirstEvaluation: boolean;
   timeRange: string;
-  sessionCounter: string | null;
   dotColor: string;
+}
+
+export function getStatusDotClass(status: AppointmentStatus): string {
+  switch (status) {
+    case 'Pendiente':
+      return 'bg-amber-500';
+    case 'Confirmada':
+      return 'bg-sky-500';
+    case 'En sala':
+      return 'bg-teal-600';
+    case 'Completada':
+      return 'bg-emerald-600';
+    case 'No asistió':
+      return 'bg-orange-500';
+    case 'Cancelada':
+      return 'bg-rose-500';
+  }
+}
+
+export const CLINIC_CLOSE_MINUTES = 16 * 60; // 16:00
+export const CLINIC_TOTAL_BEDS = 6;
+export const DEFAULT_APPOINTMENT_DURATION_MINUTES = 120;
+
+export function parseTimeToMinutes(time: string): number {
+  const [h, m] = time.split(':').map(Number);
+  return (Number.isFinite(h) ? h : 9) * 60 + (Number.isFinite(m) ? m : 0);
+}
+
+export function getMaxDurationMinutesForStart(time: string): number {
+  const startMinutes = parseTimeToMinutes(time);
+  return Math.max(30, CLINIC_CLOSE_MINUTES - startMinutes);
+}
+
+export function appointmentsOverlap(
+  startA: number,
+  endA: number,
+  startB: number,
+  endB: number,
+): boolean {
+  return startA < endB && endA > startB;
+}
+
+export function countConcurrentClinicAppointments(
+  appointments: readonly Appointment[],
+  params: {
+    date: string;
+    time: string;
+    durationMinutes: number;
+    excludeAppointmentId?: string;
+  },
+): number {
+  const start = parseTimeToMinutes(params.time);
+  const end = start + Math.max(30, params.durationMinutes);
+  let count = 0;
+
+  for (const apt of appointments) {
+    if (apt.id === params.excludeAppointmentId) continue;
+    if (apt.date !== params.date) continue;
+    if (apt.status === 'Cancelada' || apt.status === 'No asistió') continue;
+    const aptStart = parseTimeToMinutes(apt.time);
+    const aptEnd = aptStart + (apt.durationMinutes ?? DEFAULT_APPOINTMENT_DURATION_MINUTES);
+    if (appointmentsOverlap(start, end, aptStart, aptEnd)) {
+      count++;
+    }
+  }
+
+  return count;
+}
+
+export function formatIsoDateEs(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec((iso ?? '').trim());
+  if (!match) return iso;
+  return `${match[3]}/${match[2]}/${match[1]}`;
 }
 
 export const TIME_SLOTS_30MIN: readonly string[] = Array.from({ length: 18 }, (_, idx) => {

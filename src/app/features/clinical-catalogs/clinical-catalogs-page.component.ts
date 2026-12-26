@@ -126,6 +126,11 @@ export class ClinicalCatalogsPageComponent {
       return;
     }
 
+    if (result.reason === 'offline') {
+      this.createFeedback.set({ message: 'Sin conexión a internet para guardar el término.' });
+      return;
+    }
+
     if (result.reason === 'duplicate_active') {
       this.createFeedback.set({
         message: `"${result.existingItem.label}" ya existe y está activo en esta categoría.`,

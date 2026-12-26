@@ -15,6 +15,7 @@ export type Step1FormGroup = FormGroup<{
   fullName: FormControl<string>;
   cedulaPrefix: FormControl<CedulaPrefix>;
   cedulaNumber: FormControl<string>;
+  isMinorWithoutId: FormControl<boolean>;
   birthDate: FormControl<string>;
   dominantHand: FormControl<DominantHand>;
   occupation: FormControl<string>;
@@ -57,8 +58,8 @@ export type Step3FormGroup = FormGroup<{
 export type AmaRowFormGroup = FormGroup<{
   joint: FormControl<string>;
   laterality: FormControl<ExamLaterality | ''>;
-  activeRom: FormControl<number>;
-  passiveRom: FormControl<number>;
+  activeRom: FormControl<number | null>;
+  passiveRom: FormControl<number | null>;
   danielsStrength: FormControl<number>;
   painOnMovement: FormControl<boolean>;
 }>;
@@ -88,7 +89,7 @@ export type Step4FormGroup = FormGroup<{
 export type Step5FormGroup = FormGroup<{
   functionalDiagnosis: FormControl<string>;
   suggestedTherapies: FormControl<string[]>;
-  recommendedSessions: FormControl<number>;
+  recommendedSessions: FormControl<number | null>;
 }>;
 
 export function notFutureDateValidator(todayIso: string): ValidatorFn {

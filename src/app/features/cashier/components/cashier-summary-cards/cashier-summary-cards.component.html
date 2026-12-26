@@ -1,88 +1,137 @@
 <section aria-label="Resumen de cierre de caja" class="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-  <article hlmCard class="flex flex-col justify-center gap-0.5 border-emerald-200/80 px-3.5 py-2.5">
+  <article hlmCard class="flex flex-col justify-center gap-0.5 border-emerald-200/80 px-3.5 py-2.5 dark:border-emerald-800/70">
     <div class="flex items-center justify-between gap-1.5">
-      <span class="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
+      <span class="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
         Recibido USD
       </span>
-      <ng-icon name="lucideDollarSign" class="h-3.5 w-3.5 text-emerald-600" />
+      <ng-icon name="lucideDollarSign" class="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
     </div>
     <p class="text-lg font-extrabold leading-tight text-foreground tabular-nums sm:text-xl">
       ${{ usdTotal() | number: '1.2-2' }}
     </p>
-    <p class="truncate text-[10px] text-muted-foreground">
+    <p class="truncate text-xs text-muted-foreground">
       Efectivo, Zelle, Binance
     </p>
   </article>
 
-  <article hlmCard class="flex flex-col justify-center gap-0.5 border-sky-200/80 px-3.5 py-2.5">
+  <article hlmCard class="flex flex-col justify-center gap-0.5 border-sky-200/80 px-3.5 py-2.5 dark:border-sky-800/70">
     <div class="flex items-center justify-between gap-1.5">
-      <span class="text-[11px] font-semibold uppercase tracking-wide text-sky-700">
+      <span class="text-xs font-semibold uppercase tracking-wide text-sky-700 dark:text-sky-300">
         Recibido Bs
       </span>
-      <ng-icon name="lucideBanknote" class="h-3.5 w-3.5 text-sky-600" />
+      <ng-icon name="lucideBanknote" class="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
     </div>
     <p class="text-lg font-extrabold leading-tight text-foreground tabular-nums sm:text-xl">
       Bs {{ bsTotal() | number: '1.2-2' }}
     </p>
-    <p class="truncate text-[10px] text-muted-foreground">
+    <p class="truncate text-xs text-muted-foreground">
       Pago Móvil, Transf., Efectivo
     </p>
   </article>
 
   <article hlmCard class="flex flex-col justify-center gap-0.5 px-3.5 py-2.5">
     <div class="flex items-center justify-between gap-1.5">
-      <span class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+      <span class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         Movimientos Hoy
       </span>
-      <ng-icon name="lucideActivity" class="h-3.5 w-3.5 text-primary" />
+      <ng-icon name="lucideActivity" class="h-3.5 w-3.5 text-primary" aria-hidden="true" />
     </div>
     <p class="text-lg font-extrabold leading-tight text-primary tabular-nums sm:text-xl">
       {{ movementsCount() }}
     </p>
-    <p class="truncate text-[10px] text-muted-foreground">
-      {{ todayIso() }}
+    <p class="truncate text-xs text-muted-foreground tabular-nums">
+      {{ formattedToday() }}
     </p>
   </article>
 
   <article hlmCard class="flex flex-col justify-center gap-1 border-primary/25 px-3.5 py-2.5">
     <div class="flex items-center justify-between gap-2">
-      <span class="text-[11px] font-semibold uppercase tracking-wide text-primary">
+      <span class="text-xs font-semibold uppercase tracking-wide text-primary">
         Tasa BCV
       </span>
-      <div class="flex items-center gap-1 text-[10px] text-muted-foreground">
+      <div class="flex items-center gap-1 text-xs text-muted-foreground">
         <span
           hlmBadge
           variant="outline"
-          class="px-1.5 py-0 text-[10px]"
-          [class.border-emerald-200]="bcvSource() === 'dolarapi'"
-          [class.bg-emerald-50]="bcvSource() === 'dolarapi'"
-          [class.text-emerald-700]="bcvSource() === 'dolarapi'"
+          class="px-1.5 py-0 text-[11px]"
+          [class]="
+            bcvSource() === 'dolarapi'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
+              : ''
+          "
         >
           {{ bcvSource() === 'dolarapi' ? 'BCV' : 'Manual' }}
         </span>
         @if (bcvUpdatedAt(); as updated) {
-          <span class="hidden sm:inline">{{ updated | date: 'dd/MM HH:mm' }}</span>
+          <span class="hidden text-[11px] tabular-nums sm:inline">{{ updated | date: 'dd/MM HH:mm' }}</span>
         }
       </div>
     </div>
 
-    @if (canEditBcv()) {
-      <input
-        hlmInput
-        type="number"
-        step="0.01"
-        min="0.01"
-        class="h-8 px-2 text-right text-base font-extrabold text-primary tabular-nums"
-        [value]="bcvDraft()"
-        (input)="onRateInput($event)"
-        (blur)="commitRate()"
-        (keydown.enter)="commitRate()"
-        aria-label="Tasa BCV en Bolívares por dólar"
-      />
+    @if (canEditBcv() && editingBcv()) {
+      <div class="flex items-center gap-1">
+        <input
+          hlmInput
+          type="number"
+          inputmode="decimal"
+          step="0.0001"
+          min="0.01"
+          class="min-h-11 min-w-0 flex-1 px-2 text-right text-sm font-extrabold text-primary tabular-nums xl:min-h-9"
+          [value]="bcvDraft()"
+          [disabled]="savingBcv()"
+          (input)="onRateInput($event)"
+          (keydown.enter)="commitRate()"
+          (keydown.escape)="cancelEditingBcv()"
+          aria-label="Nueva tasa BCV en Bolívares por dólar"
+        />
+        <button
+          hlmBtn
+          type="button"
+          size="icon-sm"
+          class="min-h-11 min-w-11 shrink-0 xl:min-h-9 xl:min-w-9"
+          [disabled]="savingBcv()"
+          aria-label="Guardar tasa BCV"
+          (click)="commitRate()"
+        >
+          @if (savingBcv()) {
+            <hlm-spinner class="size-3.5" aria-label="Guardando tasa BCV" />
+          } @else {
+            <ng-icon name="lucideCheck" size="15" aria-hidden="true" />
+          }
+        </button>
+        <button
+          hlmBtn
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          class="min-h-11 min-w-11 shrink-0 xl:min-h-9 xl:min-w-9"
+          [disabled]="savingBcv()"
+          aria-label="Cancelar edición de tasa BCV"
+          (click)="cancelEditingBcv()"
+        >
+          <ng-icon name="lucideX" size="15" aria-hidden="true" />
+        </button>
+      </div>
     } @else {
-      <p class="text-lg font-extrabold leading-tight text-primary tabular-nums sm:text-xl">
-        {{ bcvRate() | number: '1.2-2' }}
-      </p>
+      <div class="flex items-center justify-between gap-2">
+        <p class="text-lg font-extrabold leading-tight text-primary tabular-nums sm:text-xl">
+          {{ bcvRate() | number: '1.2-2' }}
+        </p>
+        @if (canEditBcv()) {
+          <button
+            hlmBtn
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            class="min-h-11 min-w-11 shrink-0 text-muted-foreground hover:text-foreground xl:min-h-8 xl:min-w-8"
+            aria-label="Editar tasa BCV manualmente"
+            title="Editar tasa BCV"
+            (click)="startEditingBcv()"
+          >
+            <ng-icon name="lucidePencil" size="14" aria-hidden="true" />
+          </button>
+        }
+      </div>
     }
   </article>
 </section>

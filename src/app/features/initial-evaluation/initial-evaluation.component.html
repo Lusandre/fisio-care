@@ -2,24 +2,39 @@
   <!-- Header -->
   <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
     <div class="flex flex-col gap-1">
-      <h1 class="text-foreground text-2xl font-bold tracking-tight">
-        @if (isEditMode() && initialRecord(); as rec) {
-          Editar Historia Clínica · {{ rec.historyNumber }}
-        } @else {
-          Nueva Historia Clínica
+      <div class="flex flex-wrap items-center gap-2">
+        <h1 class="text-foreground text-2xl font-bold tracking-tight">
+          @if (isEditMode() && initialRecord(); as rec) {
+            Editar Historia Clínica · {{ rec.historyNumber }}
+          } @else {
+            Nueva Historia Clínica
+          }
+        </h1>
+        @if (defaultBattery() === 'hombro' || initialRecord()?.historyKind === 'hombro') {
+          <span
+            hlmBadge
+            variant="secondary"
+            class="border border-primary/30 bg-primary/10 text-primary text-xs font-semibold"
+          >
+            Historia de Hombro
+          </span>
         }
-      </h1>
+      </div>
       <p class="text-muted-foreground text-sm">
         Evaluación inicial fisioterapéutica en 5 pasos · cada paso se guarda automáticamente en la base de datos al avanzar
       </p>
-      @if (lastSavedAt(); as savedTime) {
-        <div class="flex flex-wrap items-center gap-2 pt-0.5 text-xs">
-          <span hlmBadge variant="secondary" class="gap-1.5 border border-emerald-200 bg-emerald-50 text-emerald-800">
-            <span class="size-1.5 rounded-full bg-emerald-600" aria-hidden="true"></span>
+      <div class="flex flex-wrap items-center gap-2 pt-0.5 text-xs" aria-live="polite" aria-atomic="true">
+        @if (lastSavedAt(); as savedTime) {
+          <span
+            hlmBadge
+            variant="secondary"
+            class="gap-1.5 border border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200"
+          >
+            <span class="size-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" aria-hidden="true"></span>
             Avance guardado en base de datos · {{ savedTime }}
           </span>
-        </div>
-      }
+        }
+      </div>
     </div>
 
     <button
@@ -27,44 +42,71 @@
       type="button"
       variant="outline"
       size="sm"
-      class="min-h-11 shrink-0 gap-1.5 sm:min-h-9"
-      (click)="cancelled.emit()"
+      class="min-h-11 shrink-0 gap-1.5 xl:min-h-9"
+      (click)="requestCancel()"
     >
       <ng-icon name="lucideArrowLeft" size="15" aria-hidden="true" />
       Volver al listado
     </button>
   </header>
 
-  @if (stepSaveError(); as err) {
+  @if (confirmLeave()) {
     <div
-      role="alert"
-      class="border-destructive/40 bg-destructive/10 text-destructive rounded-xl border px-4 py-3 text-xs font-medium"
+      role="alertdialog"
+      aria-label="Confirmar salida con cambios sin guardar"
+      class="border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-100 flex flex-col gap-3 rounded-xl border px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between"
     >
-      {{ err }}
+      <p class="font-medium">
+        Tienes cambios sin guardar en el paso actual. ¿Deseas salir al listado y descartarlos?
+      </p>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          size="sm"
+          class="min-h-11 xl:min-h-9"
+          (click)="cancelLeavePrompt()"
+        >
+          Seguir editando
+        </button>
+        <button
+          hlmBtn
+          type="button"
+          variant="destructive"
+          size="sm"
+          class="min-h-11 xl:min-h-9"
+          (click)="confirmDiscardAndLeave()"
+        >
+          Salir sin guardar
+        </button>
+      </div>
     </div>
   }
 
-  <!-- Resumen persistente en Desktop -->
+  <!-- Resumen persistente del paciente (Móvil/Tablet compacto + Desktop completo) -->
   @if (step1Values().fullName) {
     <div
-      class="border-primary/25 bg-primary/5 hidden rounded-xl border px-5 py-3 lg:flex lg:items-center lg:justify-between"
+      class="border-primary/25 bg-primary/5 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 lg:px-5 lg:py-3"
     >
-      <div class="text-foreground flex flex-wrap items-center gap-4 text-xs">
+      <div class="text-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
         <span class="text-primary font-bold">{{ step1Form.controls.historyNumber.value }}</span>
-        <span><strong>Paciente:</strong> {{ step1Values().fullName }}</span>
-        @if (step1Values().cedulaNumber) {
-          <span>
-            <strong>C.I.:</strong> {{ step1Values().cedulaPrefix }}{{ step1Values().cedulaNumber }}
+        <span class="font-semibold">{{ step1Values().fullName }}</span>
+        @if (step1Values().isMinorWithoutId) {
+          <span class="text-muted-foreground">Menor sin C.I.</span>
+        } @else if (step1Values().cedulaNumber) {
+          <span class="text-muted-foreground">
+            {{ step1Values().cedulaPrefix }}{{ step1Values().cedulaNumber }}
           </span>
         }
         @if (computedAge() > 0) {
-          <span><strong>Edad:</strong> {{ computedAge() }} años</span>
+          <span class="hidden lg:inline"><strong>Edad:</strong> {{ computedAge() }} años</span>
         }
         @if (step1Values().mobilePhone) {
-          <span><strong>Tel:</strong> {{ step1Values().mobilePhone }}</span>
+          <span class="hidden lg:inline"><strong>Tel:</strong> {{ step1Values().mobilePhone }}</span>
         }
       </div>
-      <span class="text-primary text-xs font-semibold">Paso {{ currentStep() }} de 5</span>
+      <span class="text-primary hidden shrink-0 text-xs font-semibold md:inline">Paso {{ currentStep() }} de 5</span>
     </div>
   }
 
@@ -73,15 +115,43 @@
     aria-label="Progreso de evaluación"
     class="border-border bg-card rounded-2xl border p-3 shadow-xs"
   >
-    <div class="flex items-center justify-between md:hidden">
-      <span class="text-primary text-xs font-bold">Paso {{ currentStep() }} de 5</span>
-      <span class="text-foreground text-xs font-semibold">{{ stepTitles[currentStep() - 1] }}</span>
-    </div>
-    <div class="bg-muted mt-2 h-1.5 w-full overflow-hidden rounded-full md:hidden">
-      <div
-        class="bg-primary h-full rounded-full transition-all duration-200"
-        [style.width.%]="(currentStep() / 5) * 100"
-      ></div>
+    <div class="flex flex-col gap-2.5 md:hidden">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-primary text-xs font-bold">Paso {{ currentStep() }} de 5</span>
+        <span class="text-foreground truncate text-xs font-semibold">{{ stepTitles[currentStep() - 1] }}</span>
+      </div>
+      <ol class="grid grid-cols-5 gap-1.5">
+        @for (title of stepTitles; track $index) {
+          @let stepNum = $index + 1;
+          @let isCurrent = currentStep() === stepNum;
+          @let isCompleted = isStepCompleted(stepNum) && stepNum !== currentStep();
+          @let canJump = canNavigateDirectlyTo(stepNum);
+          <li>
+            <button
+              type="button"
+              (click)="goToStep(stepNum)"
+              [attr.aria-current]="isCurrent ? 'step' : null"
+              [attr.aria-label]="'Paso ' + stepNum + ': ' + title"
+              [class]="
+                isCurrent
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : isCompleted
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
+                    : canJump
+                      ? 'border-border bg-card text-foreground'
+                      : 'border-border bg-muted/40 text-muted-foreground opacity-70'
+              "
+              class="focus-visible:outline-primary flex min-h-11 w-full items-center justify-center rounded-xl border text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              @if (isCompleted) {
+                <ng-icon name="lucideCheck" size="14" aria-hidden="true" />
+              } @else {
+                {{ stepNum }}
+              }
+            </button>
+          </li>
+        }
+      </ol>
     </div>
 
     <ol class="hidden grid-cols-5 gap-2 md:grid">
@@ -99,7 +169,7 @@
               isCurrent
                 ? 'border-primary bg-primary/10 text-primary'
                 : isCompleted
-                  ? 'border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-50'
+                  ? 'border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200 dark:hover:bg-emerald-950/60'
                   : canJump
                     ? 'border-border bg-card text-foreground hover:bg-muted/60'
                     : 'border-border bg-card text-muted-foreground opacity-75'
@@ -137,7 +207,7 @@
         [attempted]="step1Attempted()"
         [todayIso]="todayIso"
         [computedAge]="computedAge()"
-        [isEditMode]="isEditMode()"
+        [allowPatientPrefill]="!initialRecord()"
         (prefillPatient)="onPrefillFromPatient($event)"
       />
     }
@@ -164,6 +234,7 @@
     @case (4) {
       <app-step-physical-exam
         [form]="step4Form"
+        [attempted]="step4Attempted()"
         [zonePresets]="zonePresets()"
         [suggestedTestRegion]="suggestedTestRegion()"
         [hideParaclinicalNotes]="hideParaclinicalNotes()"

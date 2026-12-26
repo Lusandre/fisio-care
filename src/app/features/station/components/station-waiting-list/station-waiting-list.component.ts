@@ -6,6 +6,7 @@ import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
+import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { Station, StationId, WaitingRoomPatient } from '../../../../models/station.models';
 
 @Component({
@@ -17,6 +18,7 @@ import { Station, StationId, WaitingRoomPatient } from '../../../../models/stati
     HlmButtonImports,
     HlmBadgeImports,
     HlmCardImports,
+    HlmSpinner,
   ],
   providers: [provideIcons({ lucideUsers, lucideClock, lucideArrowRight, lucideUserCheck })],
   templateUrl: './station-waiting-list.component.html',
@@ -25,10 +27,12 @@ import { Station, StationId, WaitingRoomPatient } from '../../../../models/stati
 export class StationWaitingListComponent {
   readonly waitingPatients = input.required<WaitingRoomPatient[]>();
   readonly freeStations = input.required<Station[]>();
+  readonly preferredBedId = input<StationId | null>(null);
   readonly isAdminView = input<boolean>(false);
   readonly therapistOptions = input<{ id: string; fullName: string }[]>([]);
   readonly selectedTherapistFilter = input<string>('all');
   readonly saving = input<boolean>(false);
+  readonly assigningAppointmentId = input<string | null>(null);
 
   readonly therapistFilterChange = output<string>();
   readonly assignPatient = output<{ appointmentId: string; stationId: StationId }>();
@@ -36,6 +40,10 @@ export class StationWaitingListComponent {
   private readonly chosenBedByAppointment = signal<Record<string, StationId>>({});
 
   readonly defaultFreeStationId = computed<StationId | null>(() => {
+    const preferred = this.preferredBedId();
+    if (preferred && this.freeStations().some((s) => s.id === preferred)) {
+      return preferred;
+    }
     return this.freeStations()[0]?.id ?? null;
   });
 

@@ -5,33 +5,78 @@
   <section hlmCard class="flex flex-col gap-4 p-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="text-sm font-semibold text-foreground">Datos del Paciente e Historia</h2>
-      <button
-        hlmBtn
-        type="button"
-        variant="ghost"
-        size="sm"
-        class="min-h-9 gap-1.5 text-xs"
-        (click)="resetForm.emit()"
-      >
-        <ng-icon name="lucideRotateCcw" class="h-3.5 w-3.5" />
-        <span>Limpiar</span>
-      </button>
+      @if (confirmReset()) {
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs font-medium text-muted-foreground">¿Limpiar borrador?</span>
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            size="sm"
+            class="min-h-11 text-xs xl:min-h-9"
+            (click)="cancelReset()"
+          >
+            Cancelar
+          </button>
+          <button
+            hlmBtn
+            type="button"
+            variant="destructive"
+            size="sm"
+            class="min-h-11 text-xs xl:min-h-9"
+            (click)="confirmResetForm()"
+          >
+            Sí, limpiar
+          </button>
+        </div>
+      } @else {
+        <button
+          hlmBtn
+          type="button"
+          variant="ghost"
+          size="sm"
+          class="min-h-11 gap-1.5 text-xs xl:min-h-9"
+          (click)="requestReset()"
+        >
+          <ng-icon name="lucideRotateCcw" class="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Limpiar</span>
+        </button>
+      }
     </div>
 
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <div class="flex flex-col gap-1.5">
-        <label hlmLabel class="text-xs text-muted-foreground">Paciente registrado</label>
+        <label hlmLabel for="budget-patient-search" class="text-xs text-muted-foreground">
+          Paciente registrado
+        </label>
+        <div class="relative">
+          <ng-icon
+            name="lucideSearch"
+            class="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <input
+            hlmInput
+            id="budget-patient-search"
+            type="search"
+            class="min-h-11 w-full pl-8 text-xs xl:min-h-9"
+            [value]="patientSearch()"
+            (input)="onPatientSearchInput($event)"
+            placeholder="Filtrar paciente por nombre o C.I...."
+            aria-label="Filtrar lista de pacientes"
+          />
+        </div>
         <hlm-select
           [value]="d.patientId ?? 'manual'"
           [itemToString]="patientItemToString"
           (valueChange)="onPatientChange($event)"
         >
-          <hlm-select-trigger class="min-h-11 w-full sm:min-h-10" aria-label="Seleccionar paciente">
+          <hlm-select-trigger class="min-h-11 w-full xl:min-h-9" aria-label="Seleccionar paciente">
             <hlm-select-value placeholder="Seleccionar paciente" />
           </hlm-select-trigger>
           <hlm-select-content *hlmSelectPortal>
             <hlm-select-item value="manual">Ingreso manual (sin vincular)</hlm-select-item>
-            @for (pt of patients(); track pt.id) {
+            @for (pt of filteredPatients(); track pt.id) {
               <hlm-select-item [value]="pt.id">
                 {{ pt.fullName }} ({{ pt.cedula }})
               </hlm-select-item>
@@ -40,14 +85,14 @@
         </hlm-select>
       </div>
 
-      <div class="flex flex-col gap-1.5">
+      <div class="flex flex-col justify-end gap-1.5">
         <label hlmLabel class="text-xs text-muted-foreground">Historia Inicial vinculada</label>
         <hlm-select
           [value]="d.historyNumber ?? 'none'"
           [itemToString]="historyItemToString"
           (valueChange)="onHistoryChange($event)"
         >
-          <hlm-select-trigger class="min-h-11 w-full sm:min-h-10" aria-label="Vincular historia inicial">
+          <hlm-select-trigger class="min-h-11 w-full xl:min-h-9" aria-label="Vincular historia inicial">
             <hlm-select-value placeholder="Sin historia inicial" />
           </hlm-select-trigger>
           <hlm-select-content *hlmSelectPortal>
@@ -65,13 +110,13 @@
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-12">
       <div class="flex flex-col gap-1.5 sm:col-span-6">
         <label hlmLabel for="budget-patient-name" class="text-xs text-muted-foreground">
-          Nombre completo
+          Nombre completo <span class="text-destructive">*</span>
         </label>
         <input
           hlmInput
           id="budget-patient-name"
           type="text"
-          class="min-h-11 sm:min-h-10"
+          class="min-h-11 xl:min-h-9"
           [value]="d.patientName"
           (input)="onStringField('patientName', $event)"
           placeholder="Ej. Lusandre Marcano"
@@ -86,7 +131,7 @@
           hlmInput
           id="budget-patient-doc"
           type="text"
-          class="min-h-11 sm:min-h-10"
+          class="min-h-11 xl:min-h-9"
           [value]="d.patientDocument"
           (input)="onStringField('patientDocument', $event)"
           placeholder="V- 28.349.644"
@@ -101,51 +146,36 @@
           hlmInput
           id="budget-patient-age"
           type="number"
+          inputmode="numeric"
           min="0"
-          class="min-h-11 sm:min-h-10"
-          [value]="d.patientAge"
+          class="min-h-11 xl:min-h-9"
+          [value]="d.patientAge > 0 ? d.patientAge : ''"
           (input)="onNumberField('patientAge', $event)"
+          placeholder="Ej. 35"
         />
       </div>
     </div>
 
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-12">
-      <div class="flex flex-col gap-1.5 sm:col-span-4">
-        <label hlmLabel class="text-xs text-muted-foreground">Género en texto</label>
-        <hlm-select
-          [value]="d.patientGender"
-          [itemToString]="genderItemToString"
-          (valueChange)="onGenderChange($event)"
-        >
-          <hlm-select-trigger class="min-h-11 w-full sm:min-h-10" aria-label="Género del paciente">
-            <hlm-select-value />
-          </hlm-select-trigger>
-          <hlm-select-content *hlmSelectPortal>
-            <hlm-select-item value="masculino">Masculino</hlm-select-item>
-            <hlm-select-item value="femenino">Femenino</hlm-select-item>
-          </hlm-select-content>
-        </hlm-select>
-      </div>
-
-      <div class="flex flex-col gap-1.5 sm:col-span-4">
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div class="flex flex-col gap-1.5">
         <label hlmLabel for="budget-city" class="text-xs text-muted-foreground">Ciudad</label>
         <input
           hlmInput
           id="budget-city"
           type="text"
-          class="min-h-11 sm:min-h-10"
+          class="min-h-11 xl:min-h-9"
           [value]="d.city"
           (input)="onStringField('city', $event)"
         />
       </div>
 
-      <div class="flex flex-col gap-1.5 sm:col-span-4">
-        <label hlmLabel for="budget-date" class="text-xs text-muted-foreground">Fecha</label>
+      <div class="flex flex-col gap-1.5">
+        <label hlmLabel for="budget-date" class="text-xs text-muted-foreground">Fecha de emisión</label>
         <input
           hlmInput
           id="budget-date"
           type="date"
-          class="min-h-11 sm:min-h-10"
+          class="min-h-11 xl:min-h-9"
           [value]="d.issuedDate"
           (input)="onStringField('issuedDate', $event)"
         />
@@ -160,10 +190,10 @@
         hlmInput
         id="budget-diagnosis"
         type="text"
-        class="min-h-11 sm:min-h-10"
+        class="min-h-11 xl:min-h-9"
         [value]="d.medicalDiagnosis"
         (input)="onStringField('medicalDiagnosis', $event)"
-        placeholder="Ej. 1) Cervicalgia"
+        placeholder="Ej. Cervicalgia postraumática"
       />
     </div>
   </section>
@@ -180,10 +210,10 @@
         type="button"
         variant="outline"
         size="sm"
-        class="min-h-10 gap-1.5"
+        class="min-h-11 gap-1.5 xl:min-h-9"
         (click)="addBlankItem()"
       >
-        <ng-icon name="lucidePlus" class="h-4 w-4" />
+        <ng-icon name="lucidePlus" class="h-4 w-4" aria-hidden="true" />
         <span>Paso libre</span>
       </button>
     </div>
@@ -196,11 +226,21 @@
           type="button"
           variant="secondary"
           size="sm"
-          class="min-h-9 gap-1 text-xs"
+          class="min-h-11 gap-1.5 text-xs xl:min-h-9"
           (click)="addPresetItem(preset)"
         >
-          <ng-icon name="lucideFilePlus2" class="h-3.5 w-3.5" />
+          <ng-icon name="lucideFilePlus2" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{{ preset.label }}</span>
+          <span class="text-muted-foreground tabular-nums">
+            ${{ preset.defaultPriceUsd | number: '1.2-2' }}
+          </span>
+          @if (preset.isSeparateFromConventional) {
+            <span
+              class="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold text-primary"
+            >
+              +Plus
+            </span>
+          }
         </button>
       }
     </div>
@@ -222,49 +262,75 @@
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                class="min-h-9 min-w-9 text-destructive hover:bg-destructive/10"
-                aria-label="Eliminar paso"
+                class="min-h-11 min-w-11 text-destructive hover:bg-destructive/10 xl:min-h-9 xl:min-w-9"
+                [attr.aria-label]="'Eliminar paso ' + ($index + 1)"
                 (click)="removeItem(item.id)"
               >
-                <ng-icon name="lucideTrash2" class="h-4 w-4" />
+                <ng-icon name="lucideTrash2" class="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 gap-2 sm:grid-cols-12">
-            <div class="sm:col-span-6">
+          <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-12 sm:items-end">
+            <div class="flex flex-col gap-1 sm:col-span-6">
+              <label
+                [for]="'budget-item-desc-' + item.id"
+                class="text-[11px] font-medium text-muted-foreground"
+              >
+                Descripción del paso
+              </label>
               <input
                 hlmInput
+                [id]="'budget-item-desc-' + item.id"
                 type="text"
-                class="min-h-11 text-xs sm:min-h-9"
+                class="min-h-11 text-xs xl:min-h-9"
                 [value]="item.description"
                 (input)="onItemDesc(item.id, $event)"
-                placeholder="Descripción del paso"
-                [attr.aria-label]="'Descripción del paso ' + ($index + 1)"
+                placeholder="Ej. Sesiones de fisioterapia"
               />
             </div>
             <div class="grid grid-cols-2 gap-2 sm:col-span-6">
-              <input
-                hlmInput
-                type="number"
-                min="1"
-                class="min-h-11 text-xs sm:min-h-9"
-                [value]="item.quantity"
-                (input)="onItemQty(item.id, $event)"
-                placeholder="Cant."
-                [attr.aria-label]="'Cantidad del paso ' + ($index + 1)"
-              />
-              <input
-                hlmInput
-                type="number"
-                min="0"
-                step="0.01"
-                class="min-h-11 text-xs sm:min-h-9"
-                [value]="item.unitPriceUsd"
-                (input)="onItemPrice(item.id, $event)"
-                placeholder="USD c/u"
-                [attr.aria-label]="'Costo unitario del paso ' + ($index + 1)"
-              />
+              <div class="flex flex-col gap-1">
+                <label
+                  [for]="'budget-item-qty-' + item.id"
+                  class="text-[11px] font-medium text-muted-foreground"
+                >
+                  Cantidad
+                </label>
+                <input
+                  hlmInput
+                  [id]="'budget-item-qty-' + item.id"
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  class="min-h-11 text-xs tabular-nums xl:min-h-9"
+                  [value]="item.quantity"
+                  (input)="onItemQty(item.id, $event)"
+                  (blur)="onItemQtyBlur(item.id, $event)"
+                  placeholder="1"
+                />
+              </div>
+              <div class="flex flex-col gap-1">
+                <label
+                  [for]="'budget-item-price-' + item.id"
+                  class="text-[11px] font-medium text-muted-foreground"
+                >
+                  Precio unit. (USD)
+                </label>
+                <input
+                  hlmInput
+                  [id]="'budget-item-price-' + item.id"
+                  type="number"
+                  inputmode="decimal"
+                  min="0"
+                  step="0.01"
+                  class="min-h-11 text-xs tabular-nums xl:min-h-9"
+                  [value]="item.unitPriceUsd"
+                  (input)="onItemPrice(item.id, $event)"
+                  (blur)="onItemPriceBlur(item.id, $event)"
+                  placeholder="0.00"
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -298,31 +364,36 @@
   <section hlmCard class="flex flex-col gap-3 p-4">
     <button
       type="button"
-      class="flex min-h-10 w-full items-center justify-between text-left text-sm font-semibold text-foreground"
+      class="flex min-h-11 w-full items-center justify-between text-left text-sm font-semibold text-foreground xl:min-h-9"
+      [attr.aria-expanded]="showSettings()"
+      aria-controls="budget-settings-panel"
       (click)="showSettings.set(!showSettings())"
     >
       <span>Datos de pago, vigencia y firma</span>
       <ng-icon
         [name]="showSettings() ? 'lucideChevronUp' : 'lucideChevronDown'"
         class="h-4 w-4 text-muted-foreground"
+        aria-hidden="true"
       />
     </button>
 
     @if (showSettings()) {
-      <div class="flex flex-col gap-3 border-t border-border pt-3">
+      <div id="budget-settings-panel" class="flex flex-col gap-3 border-t border-border pt-3">
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div class="flex flex-col gap-1.5">
             <label hlmLabel for="budget-validity" class="text-xs text-muted-foreground">
-              Vigencia (días)
+              Vigencia (días hábiles)
             </label>
             <input
               hlmInput
               id="budget-validity"
               type="number"
+              inputmode="numeric"
               min="1"
-              class="min-h-11 sm:min-h-9"
+              class="min-h-11 xl:min-h-9"
               [value]="d.validityDays"
               (input)="onNumberField('validityDays', $event)"
+              (blur)="onValidityBlur($event)"
             />
           </div>
 
@@ -333,8 +404,8 @@
             <input
               hlmInput
               id="budget-zelle"
-              type="text"
-              class="min-h-11 sm:min-h-9"
+              type="email"
+              class="min-h-11 xl:min-h-9"
               [value]="d.zelleEmail"
               (input)="onStringField('zelleEmail', $event)"
             />
@@ -378,7 +449,7 @@
               hlmInput
               id="budget-therapist-name"
               type="text"
-              class="min-h-11 sm:min-h-9"
+              class="min-h-11 xl:min-h-9"
               [value]="d.therapistName"
               (input)="onStringField('therapistName', $event)"
             />
@@ -391,20 +462,20 @@
               hlmInput
               id="budget-therapist-title"
               type="text"
-              class="min-h-11 sm:min-h-9"
+              class="min-h-11 xl:min-h-9"
               [value]="d.therapistTitle"
               (input)="onStringField('therapistTitle', $event)"
             />
           </div>
           <div class="flex flex-col gap-1.5">
             <label hlmLabel for="budget-therapist-creds" class="text-xs text-muted-foreground">
-              MPPS / EVCF
+              MPPS / FVCF
             </label>
             <input
               hlmInput
               id="budget-therapist-creds"
               type="text"
-              class="min-h-11 sm:min-h-9"
+              class="min-h-11 xl:min-h-9"
               [value]="d.therapistCredentials"
               (input)="onStringField('therapistCredentials', $event)"
             />
@@ -414,12 +485,23 @@
     }
   </section>
 
+  <!-- Error de validación inline junto al botón Guardar -->
+  @if (actionError(); as err) {
+    <div
+      role="alert"
+      class="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs font-medium text-destructive"
+    >
+      <ng-icon name="lucideAlertCircle" class="h-4 w-4 shrink-0" aria-hidden="true" />
+      <span>{{ err }}</span>
+    </div>
+  }
+
   <!-- Acciones -->
   <div class="flex flex-wrap items-center gap-2">
     <button
       hlmBtn
       type="button"
-      class="min-h-11 flex-1 gap-2 sm:flex-initial"
+      class="min-h-11 flex-1 gap-2 sm:flex-initial xl:min-h-9"
       [disabled]="saving()"
       (click)="save.emit()"
     >
@@ -427,7 +509,7 @@
         <hlm-spinner class="size-4" />
         <span>Guardando...</span>
       } @else {
-        <ng-icon name="lucideSave" class="h-4 w-4" />
+        <ng-icon name="lucideSave" class="h-4 w-4" aria-hidden="true" />
         <span>Guardar Presupuesto</span>
       }
     </button>
@@ -436,10 +518,21 @@
       hlmBtn
       type="button"
       variant="outline"
-      class="min-h-11 gap-2"
+      class="min-h-11 gap-2 xl:min-h-9"
+      (click)="shareWhatsApp.emit()"
+    >
+      <ng-icon name="lucideMessageCircle" class="h-4 w-4" aria-hidden="true" />
+      <span>WhatsApp</span>
+    </button>
+
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      class="min-h-11 gap-2 xl:min-h-9"
       (click)="copyText.emit()"
     >
-      <ng-icon name="lucideCopy" class="h-4 w-4" />
+      <ng-icon name="lucideCopy" class="h-4 w-4" aria-hidden="true" />
       <span>{{ copiedFeedback() ? '¡Copiado!' : 'Copiar texto' }}</span>
     </button>
 
@@ -447,10 +540,10 @@
       hlmBtn
       type="button"
       variant="outline"
-      class="min-h-11 gap-2"
+      class="min-h-11 gap-2 xl:min-h-9"
       (click)="printDoc.emit()"
     >
-      <ng-icon name="lucidePrinter" class="h-4 w-4" />
+      <ng-icon name="lucidePrinter" class="h-4 w-4" aria-hidden="true" />
       <span>Imprimir / PDF</span>
     </button>
   </div>

@@ -117,13 +117,32 @@ export class CashierClosingDialogComponent {
     return this.state.getPatientById(patientId)?.fullName ?? 'Paciente';
   }
 
+  protected getTherapistName(therapistId?: string | null): string {
+    if (!therapistId) return 'Sin asignar';
+    return this.state.getTherapistById(therapistId)?.fullName ?? 'Fisioterapeuta';
+  }
+
   protected formatEsDate(iso: string): string {
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec((iso ?? '').trim());
     return match ? `${match[3]}/${match[2]}/${match[1]}` : iso;
   }
 
   protected printReport(): void {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    document.body.classList.add('printing-clinical-sheet');
+    const cleanup = () => {
+      document.body.classList.remove('printing-clinical-sheet');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
     window.print();
+    setTimeout(cleanup, 1000);
+  }
+
+  private escapeCsvCell(value: string): string {
+    const raw = String(value ?? '');
+    const safe = /^[=+\-@]/.test(raw) ? `'${raw}` : raw;
+    return `"${safe.replace(/"/g, '""')}"`;
   }
 
   protected exportCsv(): void {
@@ -146,25 +165,44 @@ export class CashierClosingDialogComponent {
       ['REFERENCIA TOTAL EN USD', '', '', this.totalRefUsd().toFixed(2), ''],
       [],
       ['DETALLE DE MOVIMIENTOS'],
-      ['Hora', 'Paciente', 'Concepto', 'Metodo', 'Estado', 'Ref. USD', 'Equiv. Bs', 'Motivo Anulacion'],
-      ...this.dayPayments().map((p) => [
-        p.time,
-        this.getPatientName(p.patientId),
-        p.concept,
-        p.methodName,
-        p.status === 'voided' ? 'ANULADO' : 'ACTIVO',
-        p.amountUsd.toFixed(2),
-        p.amountBs.toFixed(2),
-        p.voidReason ?? '',
-      ]),
+      [
+        'Hora',
+        'Paciente',
+        'Fisioterapeuta',
+        'Concepto',
+        'Metodo',
+        'Referencia',
+        'Estado',
+        'Tasa BCV',
+        'Ref. USD',
+        'Equiv. Bs',
+        'Motivo Anulacion',
+      ],
+      ...this.dayPayments().map((p) => {
+        const splitRefs = (p.paymentSplits ?? [])
+          .map((sp) => sp.reference)
+          .filter((r): r is string => Boolean(r))
+          .join(' / ');
+        return [
+          p.time,
+          this.getPatientName(p.patientId),
+          this.getTherapistName(p.therapistId),
+          p.concept,
+          p.methodName,
+          splitRefs || p.reference || '',
+          p.status === 'voided' ? 'ANULADO' : 'ACTIVO',
+          p.exchangeRate.toFixed(2),
+          p.amountUsd.toFixed(2),
+          p.amountBs.toFixed(2),
+          p.voidReason ?? '',
+        ];
+      }),
     ];
 
     const csv =
       '\uFEFF' +
       rows
-        .map((cols) =>
-          cols.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','),
-        )
+        .map((cols) => cols.map((c) => this.escapeCsvCell(c)).join(','))
         .join('\r\n');
 
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });

@@ -5,6 +5,7 @@ import {
   DestroyRef,
   OnInit,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -14,14 +15,21 @@ import {
   lucideAlertCircle,
   lucideArrowLeft,
   lucideCheckCircle2,
+  lucideCopy,
+  lucideCopyPlus,
   lucideEye,
   lucideFileSpreadsheet,
   lucideFileText,
+  lucideMessageCircle,
   lucidePlus,
+  lucidePrinter,
+  lucideRefreshCw,
+  lucideSave,
   lucideX,
 } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmSpinner } from '@spartan-ng/helm/spinner';
 import { AuthService } from '../../core/auth/auth.service';
 import {
   BudgetDocument,
@@ -31,6 +39,7 @@ import {
 import { BudgetService } from '../../services/budget.service';
 import { ClinicStateService } from '../../services/clinic-state.service';
 import { MedicalHistoriesService } from '../../services/medical-histories.service';
+import { ServicePriceService } from '../../services/service-price.service';
 import { BudgetFormComponent } from './components/budget-form/budget-form.component';
 import {
   BudgetPreviewComponent,
@@ -38,8 +47,10 @@ import {
 } from './components/budget-preview/budget-preview.component';
 import { BudgetTableComponent } from './components/budget-table/budget-table.component';
 
-type ViewMode = 'list' | 'editor';
+type ViewMode = 'list' | 'view' | 'editor';
 type EditorMobileTab = 'form' | 'preview';
+
+const PLACEHOLDER_DIAGNOSIS = 'pendiente por valoración inicial';
 
 @Component({
   selector: 'app-budgets',
@@ -47,6 +58,7 @@ type EditorMobileTab = 'form' | 'preview';
     NgIcon,
     HlmButtonImports,
     HlmBadgeImports,
+    HlmSpinner,
     BudgetTableComponent,
     BudgetFormComponent,
     BudgetPreviewComponent,
@@ -61,6 +73,12 @@ type EditorMobileTab = 'form' | 'preview';
       lucideArrowLeft,
       lucideEye,
       lucideFileSpreadsheet,
+      lucidePrinter,
+      lucideCopy,
+      lucideCopyPlus,
+      lucideMessageCircle,
+      lucideSave,
+      lucideRefreshCw,
     }),
   ],
   templateUrl: './budgets.component.html',
@@ -70,18 +88,22 @@ export class BudgetsComponent implements OnInit {
   readonly budgetService = inject(BudgetService);
   readonly clinicState = inject(ClinicStateService);
   readonly historiesService = inject(MedicalHistoriesService);
+  private readonly servicePriceService = inject(ServicePriceService);
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
   private copyTimerId: ReturnType<typeof setTimeout> | null = null;
   private cleanupPrintListeners: (() => void) | null = null;
-  private readonly activeBudgetCode = signal<string | null>(null);
+  private readonly pendingHistoryNumber = signal<string | null>(null);
 
+  readonly activeBudgetCode = signal<string | null>(null);
   readonly viewMode = signal<ViewMode>('list');
   readonly editorMobileTab = signal<EditorMobileTab>('form');
   readonly isSubmitting = signal(false);
   readonly copiedFeedback = signal(false);
+  readonly isDirty = signal(false);
+  readonly confirmDiscard = signal(false);
   readonly successMessage = signal<string | null>(null);
   readonly actionError = signal<string | null>(null);
 
@@ -116,21 +138,47 @@ export class BudgetsComponent implements OnInit {
     };
   });
 
+  constructor() {
+    effect(() => {
+      const target = this.pendingHistoryNumber();
+      if (!target) return;
+      const found = this.historiesService
+        .histories()
+        .find((h) => h.historyNumber === target);
+      if (found) {
+        this.onSelectHistory(target);
+        this.pendingHistoryNumber.set(null);
+      }
+    });
+  }
+
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => {
       if (this.copyTimerId) clearTimeout(this.copyTimerId);
+      this.cleanupPrintListeners?.();
     });
 
     const historyNumber = this.route.snapshot.queryParamMap.get('historyNumber');
     if (historyNumber) {
-      this.onSelectHistory(historyNumber);
+      this.activeBudgetCode.set(null);
       this.viewMode.set('editor');
       this.editorMobileTab.set('form');
+      const existing = this.historiesService
+        .histories()
+        .find((h) => h.historyNumber === historyNumber);
+      if (existing) {
+        this.onSelectHistory(historyNumber);
+      } else {
+        this.pendingHistoryNumber.set(historyNumber);
+      }
     }
   }
 
   openCreateBudget(): void {
+    this.activeBudgetCode.set(null);
     this.draft.set(this.createInitialDraft());
+    this.isDirty.set(false);
+    this.confirmDiscard.set(false);
     this.actionError.set(null);
     this.successMessage.set(null);
     this.editorMobileTab.set('form');
@@ -138,11 +186,47 @@ export class BudgetsComponent implements OnInit {
   }
 
   backToList(): void {
+    if (this.viewMode() === 'editor' && this.isDirty() && !this.confirmDiscard()) {
+      this.confirmDiscard.set(true);
+      return;
+    }
+    this.confirmDiscard.set(false);
+    this.isDirty.set(false);
+    this.activeBudgetCode.set(null);
     this.viewMode.set('list');
     this.actionError.set(null);
   }
 
+  cancelDiscard(): void {
+    this.confirmDiscard.set(false);
+  }
+
+  onDraftChange(next: CreateBudgetDto): void {
+    this.draft.set(next);
+    this.isDirty.set(true);
+    this.confirmDiscard.set(false);
+  }
+
+  onDuplicateActiveBudget(): void {
+    if (!this.canCreateBudget()) return;
+    this.activeBudgetCode.set(null);
+    this.draft.update((d) => ({
+      ...d,
+      issuedDate: this.clinicState.todayIso,
+    }));
+    this.isDirty.set(true);
+    this.confirmDiscard.set(false);
+    this.actionError.set(null);
+    this.successMessage.set(
+      'Copia cargada en el editor. Ajusta los datos y guarda para emitir un nuevo presupuesto.',
+    );
+    this.editorMobileTab.set('form');
+    this.viewMode.set('editor');
+  }
+
   onSelectPatient(patientId: string | null): void {
+    this.isDirty.set(true);
+    this.confirmDiscard.set(false);
     if (!patientId) {
       this.draft.update((d) => ({
         ...d,
@@ -155,8 +239,15 @@ export class BudgetsComponent implements OnInit {
     const patient = this.clinicState.getPatientById(patientId);
     if (!patient) return;
 
-    const histories = this.historiesService.getHistoriesByCedula(patient.cedula);
-    const latestHistory = histories[0] ?? null;
+    const isMinorWithoutId = this.isMinorCedula(patient.cedula);
+    const latestHistory = isMinorWithoutId
+      ? this.historiesService
+          .histories()
+          .find(
+            (h) =>
+              h.fullName.trim().toLowerCase() === patient.fullName.trim().toLowerCase(),
+          ) ?? null
+      : this.historiesService.getHistoriesByCedula(patient.cedula)[0] ?? null;
 
     if (latestHistory) {
       this.applyHistoryToDraft(latestHistory, patient.id);
@@ -164,6 +255,7 @@ export class BudgetsComponent implements OnInit {
     }
 
     const age = this.computeAgeFromBirthDate(patient.birthDate);
+    const cleanDiag = this.sanitizeDiagnosis(patient.clinicalAssessment.medicalDiagnosis);
     this.draft.update((d) => ({
       ...d,
       patientId: patient.id,
@@ -171,11 +263,13 @@ export class BudgetsComponent implements OnInit {
       patientName: patient.fullName,
       patientDocument: patient.cedula,
       patientAge: age,
-      medicalDiagnosis: patient.clinicalAssessment.medicalDiagnosis || d.medicalDiagnosis,
+      medicalDiagnosis: cleanDiag || d.medicalDiagnosis,
     }));
   }
 
   onSelectHistory(historyNumber: string | null): void {
+    this.isDirty.set(true);
+    this.confirmDiscard.set(false);
     if (!historyNumber) {
       this.draft.update((d) => ({ ...d, historyNumber: null }));
       return;
@@ -186,12 +280,23 @@ export class BudgetsComponent implements OnInit {
       .find((h) => h.historyNumber === historyNumber);
     if (!record) return;
 
-    const cedulaNorm = `${record.cedulaPrefix}${record.cedulaNumber}`
-      .replace(/\./g, '')
-      .toUpperCase();
-    const matchedPatient = this.clinicState
-      .patients()
-      .find((p) => p.cedula.replace(/\./g, '').toUpperCase() === cedulaNorm);
+    const combinedCedula = `${record.cedulaPrefix}${record.cedulaNumber}`.trim();
+    const isMinorWithoutId = this.isMinorCedula(combinedCedula);
+
+    const matchedPatient = isMinorWithoutId
+      ? this.clinicState
+          .patients()
+          .find(
+            (p) =>
+              p.fullName.trim().toLowerCase() === record.fullName.trim().toLowerCase(),
+          )
+      : this.clinicState
+          .patients()
+          .find(
+            (p) =>
+              p.cedula.replace(/\./g, '').toUpperCase() ===
+              combinedCedula.replace(/\./g, '').toUpperCase(),
+          );
 
     this.applyHistoryToDraft(record, matchedPatient?.id ?? null);
   }
@@ -213,8 +318,16 @@ export class BudgetsComponent implements OnInit {
         return;
       }
 
-      const saved = await this.budgetService.createBudget(current);
+      const normalized: CreateBudgetDto = {
+        ...current,
+        validityDays: Math.max(1, Math.floor(current.validityDays || DEFAULT_BUDGET_SETTINGS.validityDays)),
+      };
+
+      const saved = await this.budgetService.createBudget(normalized);
       if (saved) {
+        this.isDirty.set(false);
+        this.confirmDiscard.set(false);
+        this.activeBudgetCode.set(null);
         this.viewMode.set('list');
         this.successMessage.set(
           `Presupuesto ${saved.budgetCode} guardado para ${saved.patientName}.`,
@@ -247,6 +360,23 @@ export class BudgetsComponent implements OnInit {
     }
   }
 
+  onShareWhatsApp(doc?: BudgetDocument): void {
+    const source = doc ?? this.draft();
+    const text = this.budgetService.buildPlainText(
+      source,
+      this.clinicState.bcvRate(),
+    );
+    const patient = source.patientId
+      ? this.clinicState.getPatientById(source.patientId)
+      : undefined;
+    const phone = this.normalizeVenezuelaPhone(patient?.phone);
+    const encoded = encodeURIComponent(text);
+    const url = phone
+      ? `https://wa.me/${phone}?text=${encoded}`
+      : `https://wa.me/?text=${encoded}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
   onPrint(): void {
     this.cleanupPrintListeners?.();
     const d = this.draft();
@@ -260,9 +390,11 @@ export class BudgetsComponent implements OnInit {
 
     const prevTitle = this.document.title;
     this.document.title = safeTitle;
+    this.document.body.classList.add('printing-budget-sheet');
 
     const restore = () => {
       this.document.title = prevTitle;
+      this.document.body.classList.remove('printing-budget-sheet');
       window.removeEventListener('afterprint', restore);
       this.cleanupPrintListeners = null;
     };
@@ -275,6 +407,8 @@ export class BudgetsComponent implements OnInit {
   onResetDraft(): void {
     this.activeBudgetCode.set(null);
     this.draft.set(this.createInitialDraft());
+    this.isDirty.set(false);
+    this.confirmDiscard.set(false);
     this.actionError.set(null);
     this.successMessage.set(null);
   }
@@ -301,9 +435,11 @@ export class BudgetsComponent implements OnInit {
       therapistTitle: doc.therapistTitle,
       therapistCredentials: doc.therapistCredentials,
     });
-    this.viewMode.set('editor');
-    this.editorMobileTab.set('preview');
+    this.isDirty.set(false);
+    this.confirmDiscard.set(false);
+    this.viewMode.set('view');
     this.actionError.set(null);
+    this.successMessage.set(null);
   }
 
   async onDeleteSavedBudget(id: string): Promise<void> {
@@ -315,6 +451,11 @@ export class BudgetsComponent implements OnInit {
     } else if (this.budgetService.errorMessage()) {
       this.actionError.set(this.budgetService.errorMessage());
     }
+  }
+
+  retryLoadBudgets(): void {
+    this.actionError.set(null);
+    void this.budgetService.loadBudgets();
   }
 
   dismissFeedback(): void {
@@ -330,7 +471,7 @@ export class BudgetsComponent implements OnInit {
       cedulaNumber: string;
       age: number;
       medicalDiagnosis: string;
-      recommendedSessions?: number;
+      recommendedSessions?: number | null;
     },
     patientId: string | null,
   ): void {
@@ -338,6 +479,8 @@ export class BudgetsComponent implements OnInit {
       record.recommendedSessions && record.recommendedSessions > 0
         ? record.recommendedSessions
         : 10;
+    const defaultPrice = this.servicePriceService.defaultSessionPriceUsd();
+    const cleanDiag = this.sanitizeDiagnosis(record.medicalDiagnosis);
 
     this.draft.update((d) => {
       const nextItems =
@@ -350,9 +493,9 @@ export class BudgetsComponent implements OnInit {
           : [
               {
                 id: `item-${Date.now()}`,
-                description: 'sesiones de fisioterapia',
+                description: 'Sesiones de fisioterapia',
                 quantity: recSessions,
-                unitPriceUsd: 30,
+                unitPriceUsd: defaultPrice,
                 isSeparateFromConventional: false,
               },
             ];
@@ -369,11 +512,38 @@ export class BudgetsComponent implements OnInit {
         patientName: record.fullName,
         patientDocument: `${record.cedulaPrefix} ${record.cedulaNumber}`.trim(),
         patientAge: record.age || d.patientAge,
-        medicalDiagnosis: record.medicalDiagnosis || d.medicalDiagnosis,
+        medicalDiagnosis: cleanDiag || d.medicalDiagnosis,
         items: nextItems,
         totalUsd,
       };
     });
+  }
+
+  private isMinorCedula(cedula: string | null | undefined): boolean {
+    const clean = (cedula ?? '').trim().toLowerCase();
+    return !clean || clean.includes('menor') || !/\d/.test(clean);
+  }
+
+  private sanitizeDiagnosis(diagnosis: string | null | undefined): string {
+    const clean = (diagnosis ?? '').trim();
+    if (!clean) return '';
+    if (clean.toLowerCase() === PLACEHOLDER_DIAGNOSIS) return '';
+    return clean;
+  }
+
+  private normalizeVenezuelaPhone(raw: string | undefined): string | null {
+    if (!raw) return null;
+    const digits = raw.replace(/\D/g, '');
+    if (digits.length === 11 && digits.startsWith('0')) {
+      return `58${digits.slice(1)}`;
+    }
+    if (digits.length === 10 && digits.startsWith('4')) {
+      return `58${digits}`;
+    }
+    if (digits.length >= 11 && digits.startsWith('58')) {
+      return digits;
+    }
+    return null;
   }
 
   private computeAgeFromBirthDate(birthDate?: string): number {
@@ -386,7 +556,7 @@ export class BudgetsComponent implements OnInit {
 
   private createInitialDraft(): CreateBudgetDto {
     const defaultQty = 10;
-    const defaultPrice = 30;
+    const defaultPrice = this.servicePriceService.defaultSessionPriceUsd();
     return {
       patientId: null,
       historyNumber: null,
@@ -400,7 +570,7 @@ export class BudgetsComponent implements OnInit {
       items: [
         {
           id: `item-${Date.now()}`,
-          description: 'sesiones de fisioterapia',
+          description: 'Sesiones de fisioterapia',
           quantity: defaultQty,
           unitPriceUsd: defaultPrice,
           isSeparateFromConventional: false,

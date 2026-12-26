@@ -50,7 +50,7 @@ export const CLINICAL_CATALOG_CATEGORIES: readonly ClinicalCatalogCategoryMeta[]
 
 export type AddCatalogItemResult =
   | { ok: true; item: ClinicalCatalogItem }
-  | { ok: false; reason: 'empty' }
+  | { ok: false; reason: 'empty' | 'offline' }
   | { ok: false; reason: 'duplicate_active' | 'duplicate_inactive'; existingItem: ClinicalCatalogItem };
 
 const STORAGE_KEY = 'fisio_clinical_catalogs_v1';
@@ -482,7 +482,7 @@ export class ClinicalCatalogService {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
         this.items.set(previous);
         this.notifySyncError(null, 'Sin conexión a internet para guardar el término.');
-        return { ok: true, item: newItem };
+        return { ok: false, reason: 'offline' };
       }
 
       void this.repo

@@ -19,17 +19,25 @@
           }
         </div>
 
-        @if (hasAnyDebt()) {
-          <span hlmBadge variant="outline" class="border-amber-200 bg-amber-50 text-amber-800">
-            Con saldo pendiente
-          </span>
-        } @else if (hasAnyCredit()) {
-          <span hlmBadge variant="outline" class="border-emerald-200 bg-emerald-50 text-emerald-800">
-            Con saldo a favor
-          </span>
-        } @else {
-          <span hlmBadge variant="secondary">Al día</span>
-        }
+        <div class="flex flex-wrap items-center gap-1.5">
+          @if (hasAnyDebt()) {
+            <span hlmBadge variant="outline" [class]="badgeClasses.amber">
+              Con saldo pendiente
+            </span>
+          }
+          @if (hasAnyCredit()) {
+            <span hlmBadge variant="outline" [class]="badgeClasses.emerald">
+              Con saldo a favor
+            </span>
+          }
+          @if (!hasAnyDebt() && !hasAnyCredit()) {
+            @if (hasAnyActivity()) {
+              <span hlmBadge variant="secondary">Al día</span>
+            } @else {
+              <span hlmBadge variant="secondary">Sin movimientos</span>
+            }
+          }
+        </div>
       </div>
 
       <!-- Escritorio: tabla clara Pagadas vs Aplicadas vs Saldo -->
@@ -50,7 +58,7 @@
                   <div class="flex items-center gap-1.5">
                     <span>{{ row.label }}</span>
                     @if (row.isPlus) {
-                      <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                      <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/70 dark:text-amber-200">
                         +Plus
                       </span>
                     }
@@ -67,17 +75,23 @@
                     <span
                       hlmBadge
                       variant="outline"
-                      class="border-emerald-200 bg-emerald-50 text-[11px] font-semibold text-emerald-800 tabular-nums"
+                      [class]="badgeClasses.emerald"
+                      class="text-[11px] font-semibold tabular-nums"
                     >
-                      A favor: +{{ row.balance }}
+                      +{{ row.balance }} a favor
                     </span>
                   } @else if (row.balance < 0) {
                     <span
                       hlmBadge
                       variant="outline"
-                      class="border-amber-200 bg-amber-50 text-[11px] font-semibold text-amber-800 tabular-nums"
+                      [class]="badgeClasses.amber"
+                      class="text-[11px] font-semibold tabular-nums"
                     >
                       Debe {{ -row.balance }}
+                    </span>
+                  } @else if (row.paid === 0 && row.used === 0) {
+                    <span hlmBadge variant="secondary" class="text-[11px]">
+                      Sin movimientos
                     </span>
                   } @else {
                     <span hlmBadge variant="secondary" class="text-[11px]">
@@ -99,7 +113,7 @@
               <div class="flex items-center gap-1.5">
                 <span class="text-foreground truncate text-xs font-semibold">{{ row.label }}</span>
                 @if (row.isPlus) {
-                  <span class="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                  <span class="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/70 dark:text-amber-200">
                     +Plus
                   </span>
                 }
@@ -114,7 +128,8 @@
               <span
                 hlmBadge
                 variant="outline"
-                class="shrink-0 border-emerald-200 bg-emerald-50 text-[11px] font-semibold text-emerald-800 tabular-nums"
+                [class]="badgeClasses.emerald"
+                class="shrink-0 text-[11px] font-semibold tabular-nums"
               >
                 +{{ row.balance }} a favor
               </span>
@@ -122,9 +137,14 @@
               <span
                 hlmBadge
                 variant="outline"
-                class="shrink-0 border-amber-200 bg-amber-50 text-[11px] font-semibold text-amber-800 tabular-nums"
+                [class]="badgeClasses.amber"
+                class="shrink-0 text-[11px] font-semibold tabular-nums"
               >
                 Debe {{ -row.balance }}
+              </span>
+            } @else if (row.paid === 0 && row.used === 0) {
+              <span hlmBadge variant="secondary" class="shrink-0 text-[11px]">
+                Sin movimientos
               </span>
             } @else {
               <span hlmBadge variant="secondary" class="shrink-0 text-[11px]">
@@ -137,7 +157,14 @@
 
       @if (balance().extras.length === 0) {
         <p class="text-muted-foreground text-xs">
-          Sin tratamientos adicionales (+Plus) registrados. El detalle de cada sesión está en <strong>Evolución</strong>.
+          Sin tratamientos adicionales (+Plus) registrados. El detalle de cada sesión está en
+          <button
+            type="button"
+            class="text-primary focus-visible:ring-ring inline-flex min-h-11 cursor-pointer items-center rounded px-1 font-semibold underline underline-offset-2 hover:opacity-80 focus-visible:ring-2 focus-visible:outline-none lg:min-h-6"
+            (click)="openEvolutionTab.emit()"
+          >
+            Evolución</button
+          >.
         </p>
       }
     </div>
@@ -154,12 +181,26 @@
           <dt class="text-muted-foreground text-[11px] font-medium uppercase tracking-wide">
             Estado del Perfil
           </dt>
-          <dd class="text-foreground mt-0.5 font-semibold">
-            {{
-              patient().profileStatus === 'quick'
-                ? 'Registro rápido (pendiente evaluación)'
-                : 'Ficha completa'
-            }}
+          <dd class="text-foreground mt-0.5 flex flex-wrap items-center gap-2 font-semibold">
+            <span>
+              {{
+                patient().profileStatus === 'quick'
+                  ? 'Registro rápido (pendiente evaluación)'
+                  : 'Ficha completa'
+              }}
+            </span>
+            @if (patient().profileStatus === 'quick' && canManageHistories()) {
+              <button
+                hlmBtn
+                type="button"
+                variant="outline"
+                size="sm"
+                class="border-primary/40 bg-primary/5 text-primary hover:bg-primary/10 min-h-11 text-xs lg:min-h-8"
+                (click)="startEvaluation.emit()"
+              >
+                Completar evaluación
+              </button>
+            }
           </dd>
         </div>
         <div class="col-span-2 min-w-0 sm:col-span-1">

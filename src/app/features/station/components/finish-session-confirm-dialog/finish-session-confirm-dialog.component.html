@@ -1,0 +1,86 @@
+<hlm-dialog-header class="border-border border-b pb-3 pe-8">
+  <h2 hlmDialogTitle class="text-foreground text-base font-bold">
+    Confirmar cierre de sesión · {{ ctx.stationShortLabel }}
+  </h2>
+  <p hlmDialogDescription class="text-muted-foreground text-xs">
+    Al confirmar se guardará la evolución clínica, se liberará la camilla y se enviará el cierre a Caja.
+  </p>
+</hlm-dialog-header>
+
+<div class="flex flex-col gap-3.5 py-4 text-xs">
+  <div class="border-border bg-muted/30 flex flex-col gap-2 rounded-xl border p-3.5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <span class="text-muted-foreground">Paciente</span>
+      <strong class="text-foreground text-sm">{{ ctx.patientName }}</strong>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <span class="text-muted-foreground">Dolor al cierre (EVA)</span>
+      <span hlmBadge variant="outline" [class]="evaBadgeClass()" class="tabular-nums font-bold">
+        {{ ctx.painScale }}/10
+      </span>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <span class="text-muted-foreground">Movilidad al cierre</span>
+      <strong class="text-foreground">{{ ctx.mobilityLevel }}</strong>
+    </div>
+  </div>
+
+  @if (ctx.plusTherapies.length > 0) {
+    <div
+      class="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-amber-950 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-100"
+    >
+      <ng-icon name="lucideSparkles" size="15" class="mt-0.5 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+      <div>
+        <span class="font-semibold">Cobros +Plus enviados a Caja: </span>
+        @for (plus of ctx.plusTherapies; track plus.optionId; let last = $last) {
+          {{ plus.name }}{{ last ? '' : ', ' }}
+        }
+      </div>
+    </div>
+  } @else {
+    <p class="text-muted-foreground">
+      Sin tratamientos <strong>+Plus</strong> adicionales seleccionados para Caja.
+    </p>
+  }
+
+  @if (ctx.appliedTherapiesCount === 0) {
+    <div
+      class="flex items-start gap-2 rounded-xl border border-amber-300/80 bg-amber-50/70 px-3 py-2 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+    >
+      <ng-icon name="lucideAlertTriangle" size="15" class="mt-0.5 shrink-0" aria-hidden="true" />
+      <span>No has marcado ningún equipo o técnica aplicada en esta sesión.</span>
+    </div>
+  }
+
+  @if (ctx.hasRunningTimers) {
+    <div
+      class="flex items-start gap-2 rounded-xl border border-amber-300/80 bg-amber-50/70 px-3 py-2 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+    >
+      <ng-icon name="lucideAlertTriangle" size="15" class="mt-0.5 shrink-0" aria-hidden="true" />
+      <span>Hay al menos un temporizador activo que se cancelará al finalizar.</span>
+    </div>
+  }
+</div>
+
+<hlm-dialog-footer class="border-border flex flex-col-reverse gap-2 border-t pt-3 sm:flex-row sm:justify-end">
+  <button
+    hlmBtn
+    type="button"
+    variant="outline"
+    size="sm"
+    class="min-h-11 xl:min-h-9"
+    (click)="cancel()"
+  >
+    Seguir editando
+  </button>
+  <button
+    hlmBtn
+    type="button"
+    size="sm"
+    class="min-h-11 gap-2 font-semibold xl:min-h-9"
+    (click)="confirm()"
+  >
+    <ng-icon name="lucideCheckCircle2" size="15" aria-hidden="true" />
+    <span>Sí, finalizar y enviar a Caja</span>
+  </button>
+</hlm-dialog-footer>
