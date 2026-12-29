@@ -1,4 +1,4 @@
-import { Patient, SessionEvolution } from '../../../models/clinic.models';
+import { Patient, PatientEpisode, SessionEvolution } from '../../../models/clinic.models';
 import { formatClinicalTestResultSummary } from '../../../models/clinical-tests.models';
 import {
   InitialEvaluationRecord,
@@ -12,6 +12,7 @@ export interface PatientAiExportInput {
   patient: Patient;
   histories: readonly InitialEvaluationRecord[];
   evolutions: readonly SessionEvolution[];
+  episodes?: readonly PatientEpisode[];
   resolveTherapistName: (therapistId: string) => string;
   safetyAlerts: readonly string[];
   todayIso: string;
@@ -23,6 +24,7 @@ export function buildPatientClinicalExportText(input: PatientAiExportInput): str
     patient,
     histories,
     evolutions,
+    episodes = [],
     resolveTherapistName,
     safetyAlerts,
     todayIso,
@@ -65,7 +67,34 @@ export function buildPatientClinicalExportText(input: PatientAiExportInput): str
   if (safetyAlerts.length > 0) {
     patientLines.push(`- **Alertas clínicas de seguridad:** ${safetyAlerts.join(', ')}`);
   }
+  if (patient.careStatus === 'discharged') {
+    const disParts = ['De alta'];
+    if (patient.dischargeReason) disParts.push(patient.dischargeReason);
+    if (patient.dischargedAt) disParts.push(formatEsDate(patient.dischargedAt.slice(0, 10)));
+    patientLines.push(`- **Estado de atención:** ${disParts.join(' · ')}`);
+    if (patient.dischargeNotes?.trim()) {
+      patientLines.push(`- **Nota de alta:** ${patient.dischargeNotes.trim()}`);
+    }
+  } else {
+    patientLines.push(`- **Estado de atención:** En tratamiento activo`);
+  }
   sections.push(patientLines.join('\n'));
+
+  // 1.5 Episodios de atención (si hay más de uno o hay cierre registrado)
+  if (episodes.length > 1 || episodes.some((e) => e.status === 'discharged')) {
+    const epLines = ['## EPISODIOS DE ATENCIÓN'];
+    const orderedEps = [...episodes].sort((a, b) => a.episodeNumber - b.episodeNumber);
+    for (const ep of orderedEps) {
+      const statusLabel =
+        ep.status === 'discharged'
+          ? `De alta${ep.dischargeReason ? ` (${ep.dischargeReason})` : ''}${ep.closedAt ? ` el ${formatEsDate(ep.closedAt)}` : ''}`
+          : 'Activo';
+      epLines.push(
+        `- **Episodio #${ep.episodeNumber}** (${formatEsDate(ep.openedAt)}): ${ep.reason} — ${statusLabel}${ep.dischargeNotes ? ` · "${ep.dischargeNotes}"` : ''}`,
+      );
+    }
+    sections.push(epLines.join('\n'));
+  }
 
   // 2. Resumen cuantitativo de evolución
   const orderedEvs = [...evolutions].sort((a, b) => a.date.localeCompare(b.date));

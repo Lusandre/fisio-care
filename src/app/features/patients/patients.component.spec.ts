@@ -175,6 +175,9 @@ describe('PatientsComponent', () => {
     expect(component).toBeTruthy();
     expect(internal.filterCounts()).toEqual({
       all: 2,
+      active: 2,
+      discharged: 0,
+      inactive30d: 0,
       pending: 1,
       noHistory: 2,
       quickProfile: 1,

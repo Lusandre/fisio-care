@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, effect, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -12,7 +20,7 @@ import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
-import { SessionEvolution } from '../../../../models/clinic.models';
+import { PatientEpisode, SessionEvolution } from '../../../../models/clinic.models';
 import { PainChartComponent } from '../../pain-chart.component';
 import { STATUS_BADGE_CLASSES, evaBadgeClass } from '../../patients.utils';
 
@@ -52,14 +60,43 @@ export class PatientEvolutionTabComponent {
   readonly evolutions = input.required<SessionEvolution[]>();
   readonly timelineItems = input.required<EvolutionTimelineItem[]>();
   readonly canAccessStation = input<boolean>(false);
+  readonly episodes = input<PatientEpisode[]>([]);
+  readonly selectedEpisodeId = input<string | null>(null);
+
+  readonly episodeFilterChange = output<string | null>();
 
   protected readonly badgeClasses = STATUS_BADGE_CLASSES;
   protected readonly evaBadgeClass = evaBadgeClass;
   protected readonly pageSize = 5;
   protected readonly currentPage = signal(1);
 
+  protected readonly episodeById = computed(() => {
+    const map = new Map<string, PatientEpisode>();
+    for (const ep of this.episodes()) {
+      map.set(ep.id, ep);
+    }
+    return map;
+  });
+
+  protected readonly filteredEvolutions = computed<SessionEvolution[]>(() => {
+    const epId = this.selectedEpisodeId();
+    if (!epId) return this.evolutions();
+    return this.evolutions().filter((ev) => ev.episodeId === epId);
+  });
+
+  protected readonly filteredTimelineItems = computed<EvolutionTimelineItem[]>(() => {
+    const epId = this.selectedEpisodeId();
+    if (!epId) return this.timelineItems();
+    const filtered = this.timelineItems().filter((item) => item.evolution.episodeId === epId);
+    const total = filtered.length;
+    return filtered.map((item, idx) => ({
+      ...item,
+      sessionNumber: total - idx,
+    }));
+  });
+
   protected readonly totalPages = computed(() =>
-    Math.max(1, Math.ceil(this.timelineItems().length / this.pageSize)),
+    Math.max(1, Math.ceil(this.filteredTimelineItems().length / this.pageSize)),
   );
 
   protected readonly safeCurrentPage = computed(() =>
@@ -68,11 +105,11 @@ export class PatientEvolutionTabComponent {
 
   protected readonly paginatedItems = computed(() => {
     const start = (this.safeCurrentPage() - 1) * this.pageSize;
-    return this.timelineItems().slice(start, start + this.pageSize);
+    return this.filteredTimelineItems().slice(start, start + this.pageSize);
   });
 
   protected readonly pageRangeLabel = computed(() => {
-    const total = this.timelineItems().length;
+    const total = this.filteredTimelineItems().length;
     if (total === 0) return '';
     const start = (this.safeCurrentPage() - 1) * this.pageSize + 1;
     const end = Math.min(total, start + this.pageSize - 1);
@@ -80,12 +117,14 @@ export class PatientEvolutionTabComponent {
   });
 
   constructor() {
-    // Reiniciar a la página 1 al cambiar de paciente o lista de evoluciones
+    // Reiniciar a la página 1 al cambiar de paciente, episodio o lista de evoluciones
     effect(() => {
-      const firstId = this.timelineItems()[0]?.evolution.id ?? null;
-      const total = this.timelineItems().length;
+      const firstId = this.filteredTimelineItems()[0]?.evolution.id ?? null;
+      const total = this.filteredTimelineItems().length;
+      const epId = this.selectedEpisodeId();
       void firstId;
       void total;
+      void epId;
       this.currentPage.set(1);
     });
   }
@@ -111,17 +150,23 @@ export class PatientEvolutionTabComponent {
   }
 
   protected readonly latestEvolution = computed(() => {
-    const items = this.timelineItems();
+    const items = this.filteredTimelineItems();
     return items.length > 0 ? items[0].evolution : null;
   });
 
   protected readonly evaDelta = computed<number | null>(() => {
-    const items = this.timelineItems();
+    const items = this.filteredTimelineItems();
     if (items.length < 2) return null;
     const latest = items[0].evolution.painScale;
     const first = items[items.length - 1].evolution.painScale;
     return latest - first;
   });
+
+  protected getEpisodeLabel(episodeId?: string | null): string | null {
+    if (!episodeId) return null;
+    const ep = this.episodeById().get(episodeId);
+    return ep ? `Ep. #${ep.episodeNumber} · ${ep.reason}` : null;
+  }
 
   protected isMeaningfulZone(zone?: string): boolean {
     const clean = (zone ?? '').trim().toLowerCase();

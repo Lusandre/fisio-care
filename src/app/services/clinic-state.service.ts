@@ -17,15 +17,19 @@ import {
   AppointmentStatus,
   AppointmentType,
   AssignedExercise,
+  CLINICAL_DISCHARGE_REASONS,
   ClinicalAssessment,
   ClinicPersistedState,
   CurrencyCode,
+  DischargeReason,
   DocumentType,
   ExchangeRateSource,
   MobilityLevel,
   Patient,
+  PatientEpisode,
   PatientExtraBalance,
   PatientTreatmentBalance,
+  PatientVisitStats,
   PaymentMethodName,
   PaymentRecord,
   SessionEvolution,
@@ -57,7 +61,84 @@ export class ClinicStateService {
   readonly appointments = computed(() => this.state().appointments);
   readonly evolutions = computed(() => this.state().evolutions);
   readonly payments = computed(() => this.state().payments);
+  readonly episodes = computed<PatientEpisode[]>(() => this.state().episodes ?? []);
   readonly bcvRate = computed(() => this.state().bcvRate);
+
+  private readonly episodesByPatientMap = computed(() => {
+    const map = new Map<string, PatientEpisode[]>();
+    for (const ep of this.episodes()) {
+      const list = map.get(ep.patientId);
+      if (list) {
+        list.push(ep);
+      } else {
+        map.set(ep.patientId, [ep]);
+      }
+    }
+    for (const list of map.values()) {
+      list.sort((a, b) => b.episodeNumber - a.episodeNumber);
+    }
+    return map;
+  });
+
+  private readonly visitStatsByPatientMap = computed(() => {
+    const map = new Map<string, PatientVisitStats>();
+    const evolutions = this.evolutions();
+    const appointments = this.appointments();
+    const episodesByPat = this.episodesByPatientMap();
+
+    const visitedAppointmentsByPat = new Map<string, Set<string>>();
+    const countByPat = new Map<string, number>();
+    const lastDateByPat = new Map<string, string>();
+    const byEpisodeByPat = new Map<string, Map<string, number>>();
+
+    const bump = (patientId: string, date: string, episodeId?: string | null) => {
+      countByPat.set(patientId, (countByPat.get(patientId) ?? 0) + 1);
+      const prevDate = lastDateByPat.get(patientId);
+      if (!prevDate || date > prevDate) {
+        lastDateByPat.set(patientId, date);
+      }
+      if (episodeId) {
+        let epMap = byEpisodeByPat.get(patientId);
+        if (!epMap) {
+          epMap = new Map<string, number>();
+          byEpisodeByPat.set(patientId, epMap);
+        }
+        epMap.set(episodeId, (epMap.get(episodeId) ?? 0) + 1);
+      }
+    };
+
+    for (const ev of evolutions) {
+      bump(ev.patientId, ev.date, ev.episodeId);
+      if (ev.appointmentId) {
+        let set = visitedAppointmentsByPat.get(ev.patientId);
+        if (!set) {
+          set = new Set<string>();
+          visitedAppointmentsByPat.set(ev.patientId, set);
+        }
+        set.add(ev.appointmentId);
+      }
+    }
+
+    for (const apt of appointments) {
+      if (apt.status !== 'Completada') continue;
+      if (visitedAppointmentsByPat.get(apt.patientId)?.has(apt.id)) continue;
+      bump(apt.patientId, apt.date, apt.episodeId);
+    }
+
+    for (const p of this.patients()) {
+      const eps = episodesByPat.get(p.id) ?? [];
+      const dischargedEpisodes = eps.filter((e) => e.status === 'discharged').length;
+      map.set(p.id, {
+        totalVisits: countByPat.get(p.id) ?? 0,
+        totalEpisodes: eps.length,
+        dischargedEpisodes,
+        lastVisitDate: lastDateByPat.get(p.id) ?? null,
+        visitsByEpisodeId: byEpisodeByPat.get(p.id) ?? new Map<string, number>(),
+      });
+    }
+
+    return map;
+  });
   readonly bcvUpdatedAt = computed<string | null>(() => this.state().bcvUpdatedAt ?? null);
   readonly bcvSource = computed<ExchangeRateSource>(() => this.state().bcvSource ?? 'manual');
 
@@ -183,8 +264,17 @@ export class ClinicStateService {
       }
     }
 
+    const forfeitedByPatient = new Map<string, number>();
+    for (const ep of this.episodes()) {
+      const f = ep.forfeitedSessions ?? 0;
+      if (f > 0) {
+        forfeitedByPatient.set(ep.patientId, (forfeitedByPatient.get(ep.patientId) ?? 0) + f);
+      }
+    }
+
     for (const [pid, entry] of map.entries()) {
-      entry.sessionsBalance = entry.sessionsPaid - entry.sessionsUsed;
+      const forfeited = forfeitedByPatient.get(pid) ?? 0;
+      entry.sessionsBalance = entry.sessionsPaid - entry.sessionsUsed - forfeited;
       const pExtras = Array.from(extrasByPatient.get(pid)?.values() ?? []).map((ex) => ({
         ...ex,
         balance: ex.paid - ex.used,
@@ -324,6 +414,563 @@ export class ClinicStateService {
     return this.therapistsById().get(id);
   }
 
+  getEpisodesByPatient(patientId: string | null | undefined): PatientEpisode[] {
+    if (!patientId) return [];
+    return this.episodesByPatientMap().get(patientId) ?? [];
+  }
+
+  getActiveEpisode(patientId: string | null | undefined): PatientEpisode | null {
+    if (!patientId) return null;
+    return this.getEpisodesByPatient(patientId).find((e) => e.status === 'active') ?? null;
+  }
+
+  getPatientVisitStats(patientId: string | null | undefined): PatientVisitStats {
+    if (!patientId) {
+      return {
+        totalVisits: 0,
+        totalEpisodes: 0,
+        dischargedEpisodes: 0,
+        lastVisitDate: null,
+        visitsByEpisodeId: new Map(),
+      };
+    }
+    return (
+      this.visitStatsByPatientMap().get(patientId) ?? {
+        totalVisits: 0,
+        totalEpisodes: 0,
+        dischargedEpisodes: 0,
+        lastVisitDate: null,
+        visitsByEpisodeId: new Map(),
+      }
+    );
+  }
+
+  private getCurrentTimeHm(): string {
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  }
+
+  getInSessionAppointmentsForPatient(patientId: string): Appointment[] {
+    return this.appointments().filter(
+      (a) => a.patientId === patientId && a.status === 'En sala',
+    );
+  }
+
+  isPatientInSession(patientId: string): boolean {
+    return this.getInSessionAppointmentsForPatient(patientId).length > 0;
+  }
+
+  getUpcomingAppointmentsForPatient(patientId: string): Appointment[] {
+    const nowHm = this.getCurrentTimeHm();
+    return this.appointments().filter(
+      (a) =>
+        a.patientId === patientId &&
+        (a.status === 'Pendiente' || a.status === 'Confirmada') &&
+        (a.date > this.todayIso || (a.date === this.todayIso && a.time > nowHm)),
+    );
+  }
+
+  async dischargePatient(params: {
+    patientId: string;
+    dischargeReason: DischargeReason;
+    dischargeNotes?: string;
+    cancelFutureAppointments: boolean;
+    forfeitRemainingSessions?: boolean;
+  }): Promise<{ ok: boolean; cancelledCount?: number; forfeitedSessions?: number; error?: string }> {
+    const patient = this.getPatientById(params.patientId);
+    if (!patient) {
+      return { ok: false, error: 'Paciente no encontrado.' };
+    }
+
+    if (
+      this.auth.role?.() === 'recepcion' &&
+      CLINICAL_DISCHARGE_REASONS.includes(params.dischargeReason)
+    ) {
+      return {
+        ok: false,
+        error:
+          'Solo fisioterapeutas o administración pueden emitir un alta terapéutica o referencia a especialista.',
+      };
+    }
+
+    if (this.isPatientInSession(params.patientId)) {
+      return {
+        ok: false,
+        error:
+          'El paciente tiene una sesión en curso (En sala). Finaliza o devuelve la camilla antes de dar de alta.',
+      };
+    }
+
+    const cleanNotes = params.dischargeNotes?.trim() || null;
+    const forfeitRemaining = Boolean(params.forfeitRemainingSessions);
+
+    if (
+      environment.useSupabase &&
+      this.clinicRepo?.dischargePatient &&
+      this.auth.user()
+    ) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        return {
+          ok: false,
+          error: 'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+        };
+      }
+
+      try {
+        const res = await this.clinicRepo.dischargePatient({
+          patientId: params.patientId,
+          dischargeReason: params.dischargeReason,
+          dischargeNotes: cleanNotes ?? undefined,
+          cancelFutureAppointments: params.cancelFutureAppointments,
+          forfeitRemainingSessions: forfeitRemaining,
+        });
+        const cancelledSet = new Set(res.cancelledAppointmentIds);
+
+        this.state.update((s) => {
+          const existingEps = s.episodes ?? [];
+          const hasEp = existingEps.some((e) => e.id === res.episode.id);
+          const nextEpisodes = hasEp
+            ? existingEps.map((e) => (e.id === res.episode.id ? res.episode : e))
+            : [res.episode, ...existingEps];
+
+          return {
+            ...s,
+            patients: s.patients.map((p) =>
+              p.id === params.patientId
+                ? {
+                    ...p,
+                    careStatus: 'discharged',
+                    activeEpisodeId: null,
+                    dischargedAt: res.dischargedAt,
+                    dischargeReason: params.dischargeReason,
+                    dischargeNotes: cleanNotes,
+                    ...(forfeitRemaining ? { activePackage: null } : {}),
+                  }
+                : p,
+            ),
+            episodes: nextEpisodes,
+            appointments: s.appointments.map((a) => {
+              if (a.patientId !== params.patientId) return a;
+              const nextEpisodeId = a.episodeId ?? res.episode.id;
+              const nextStatus = cancelledSet.has(a.id) ? 'Cancelada' : a.status;
+              if (nextEpisodeId === a.episodeId && nextStatus === a.status) return a;
+              return { ...a, episodeId: nextEpisodeId, status: nextStatus };
+            }),
+            evolutions: s.evolutions.map((ev) =>
+              ev.patientId === params.patientId && !ev.episodeId
+                ? { ...ev, episodeId: res.episode.id }
+                : ev,
+            ),
+          };
+        });
+
+        return {
+          ok: true,
+          cancelledCount: res.cancelledAppointmentIds.length,
+          forfeitedSessions: res.forfeitedSessions ?? 0,
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          error: toFriendlyNetworkError(err, 'No se pudo dar de alta al paciente.'),
+        };
+      }
+    }
+
+    // Modo local / demo
+    const nowIso = new Date().toISOString();
+    const nowHm = this.getCurrentTimeHm();
+    const currentBal = this.getPatientBalance(params.patientId);
+    const forfeitedSessions = forfeitRemaining ? Math.max(0, currentBal.sessionsBalance) : 0;
+    let cancelledCount = 0;
+
+    this.state.update((s) => {
+      const existingEps = s.episodes ?? [];
+      const activeEp = existingEps.find(
+        (e) => e.patientId === params.patientId && e.status === 'active',
+      );
+      let closedEpisodeId: string;
+      let nextEpisodes: PatientEpisode[];
+      if (activeEp) {
+        closedEpisodeId = activeEp.id;
+        nextEpisodes = existingEps.map((e) =>
+          e.id === activeEp.id
+            ? {
+                ...e,
+                status: 'discharged',
+                closedAt: this.todayIso,
+                dischargeReason: params.dischargeReason,
+                dischargeNotes: cleanNotes,
+                forfeitedSessions,
+              }
+            : e,
+        );
+      } else {
+        const maxNum = existingEps
+          .filter((e) => e.patientId === params.patientId)
+          .reduce((m, e) => Math.max(m, e.episodeNumber), 0);
+        const orphanDates = [
+          ...s.appointments
+            .filter((a) => a.patientId === params.patientId && !a.episodeId)
+            .map((a) => a.date),
+          ...s.evolutions
+            .filter((ev) => ev.patientId === params.patientId && !ev.episodeId)
+            .map((ev) => ev.date),
+        ].sort();
+        const openedAt = orphanDates[0] && orphanDates[0] < this.todayIso
+          ? orphanDates[0]
+          : this.todayIso;
+        closedEpisodeId = `ep-${Date.now()}`;
+        nextEpisodes = [
+          {
+            id: closedEpisodeId,
+            patientId: params.patientId,
+            episodeNumber: maxNum + 1,
+            reason: patient.clinicalAssessment.medicalDiagnosis || 'Tratamiento inicial',
+            status: 'discharged',
+            openedAt,
+            closedAt: this.todayIso,
+            dischargeReason: params.dischargeReason,
+            dischargeNotes: cleanNotes,
+            forfeitedSessions,
+          },
+          ...existingEps,
+        ];
+      }
+
+      const nextAppointments = s.appointments.map((a) => {
+        if (a.patientId !== params.patientId) return a;
+        const nextEpisodeId = a.episodeId ?? closedEpisodeId;
+        const isFuture =
+          a.date > this.todayIso || (a.date === this.todayIso && a.time > nowHm);
+        const shouldCancel =
+          params.cancelFutureAppointments &&
+          isFuture &&
+          (a.status === 'Pendiente' || a.status === 'Confirmada');
+        if (shouldCancel) {
+          cancelledCount += 1;
+        }
+        const nextStatus = shouldCancel ? ('Cancelada' as AppointmentStatus) : a.status;
+        if (nextEpisodeId === a.episodeId && nextStatus === a.status) return a;
+        return { ...a, episodeId: nextEpisodeId, status: nextStatus };
+      });
+
+      const nextEvolutions = s.evolutions.map((ev) =>
+        ev.patientId === params.patientId && !ev.episodeId
+          ? { ...ev, episodeId: closedEpisodeId }
+          : ev,
+      );
+
+      return {
+        ...s,
+        patients: s.patients.map((p) =>
+          p.id === params.patientId
+            ? {
+                ...p,
+                careStatus: 'discharged',
+                activeEpisodeId: null,
+                dischargedAt: nowIso,
+                dischargeReason: params.dischargeReason,
+                dischargeNotes: cleanNotes,
+                ...(forfeitRemaining ? { activePackage: null } : {}),
+              }
+            : p,
+        ),
+        episodes: nextEpisodes,
+        appointments: nextAppointments,
+        evolutions: nextEvolutions,
+      };
+    });
+
+    return { ok: true, cancelledCount, forfeitedSessions };
+  }
+
+  async revertPatientDischarge(
+    patientId: string,
+    episodeId?: string,
+  ): Promise<{ ok: boolean; episode?: PatientEpisode; error?: string }> {
+    const patient = this.getPatientById(patientId);
+    if (!patient) {
+      return { ok: false, error: 'Paciente no encontrado.' };
+    }
+
+    const episodes = this.getEpisodesByPatient(patientId);
+    const targetEp = episodeId
+      ? episodes.find((e) => e.id === episodeId && e.status === 'discharged')
+      : episodes.find((e) => e.status === 'discharged');
+
+    if (!targetEp) {
+      return { ok: false, error: 'No hay un episodio cerrado para revertir.' };
+    }
+
+    if (
+      this.auth.role?.() === 'recepcion' &&
+      targetEp.dischargeReason &&
+      CLINICAL_DISCHARGE_REASONS.includes(targetEp.dischargeReason)
+    ) {
+      return {
+        ok: false,
+        error:
+          'Solo fisioterapeutas o administración pueden revertir un alta terapéutica o referencia a especialista.',
+      };
+    }
+
+    if (
+      environment.useSupabase &&
+      this.clinicRepo?.revertPatientDischarge &&
+      this.auth.user()
+    ) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        return {
+          ok: false,
+          error: 'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+        };
+      }
+
+      try {
+        const reopened = await this.clinicRepo.revertPatientDischarge(patientId, targetEp.id);
+        this.state.update((s) => ({
+          ...s,
+          patients: s.patients.map((p) =>
+            p.id === patientId
+              ? {
+                  ...p,
+                  careStatus: 'active',
+                  activeEpisodeId: reopened.id,
+                  dischargedAt: null,
+                  dischargeReason: null,
+                  dischargeNotes: null,
+                }
+              : p,
+          ),
+          episodes: (s.episodes ?? []).map((e) => (e.id === reopened.id ? reopened : e)),
+        }));
+        return { ok: true, episode: reopened };
+      } catch (err) {
+        return {
+          ok: false,
+          error: toFriendlyNetworkError(err, 'No se pudo revertir el alta del paciente.'),
+        };
+      }
+    }
+
+    const reopenedLocal: PatientEpisode = {
+      ...targetEp,
+      status: 'active',
+      closedAt: null,
+      dischargeReason: null,
+      dischargeNotes: null,
+      dischargedBy: null,
+      forfeitedSessions: 0,
+    };
+
+    this.state.update((s) => ({
+      ...s,
+      patients: s.patients.map((p) =>
+        p.id === patientId
+          ? {
+              ...p,
+              careStatus: 'active',
+              activeEpisodeId: reopenedLocal.id,
+              dischargedAt: null,
+              dischargeReason: null,
+              dischargeNotes: null,
+            }
+          : p,
+      ),
+      episodes: (s.episodes ?? []).map((e) => (e.id === reopenedLocal.id ? reopenedLocal : e)),
+    }));
+
+    return { ok: true, episode: reopenedLocal };
+  }
+
+  async updateEpisodeDischargeInfo(params: {
+    episodeId: string;
+    dischargeReason: DischargeReason;
+    dischargeNotes?: string;
+  }): Promise<{ ok: boolean; episode?: PatientEpisode; error?: string }> {
+    const target = this.episodes().find(
+      (e) => e.id === params.episodeId && e.status === 'discharged',
+    );
+    if (!target) {
+      return { ok: false, error: 'Episodio cerrado no encontrado.' };
+    }
+
+    if (
+      this.auth.role?.() === 'recepcion' &&
+      CLINICAL_DISCHARGE_REASONS.includes(params.dischargeReason)
+    ) {
+      return {
+        ok: false,
+        error:
+          'Solo fisioterapeutas o administración pueden asignar ese motivo clínico de alta.',
+      };
+    }
+
+    const cleanNotes = params.dischargeNotes?.trim() || null;
+
+    if (
+      environment.useSupabase &&
+      this.clinicRepo?.updateEpisodeDischargeInfo &&
+      this.auth.user()
+    ) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        return {
+          ok: false,
+          error: 'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+        };
+      }
+
+      try {
+        const updated = await this.clinicRepo.updateEpisodeDischargeInfo(
+          params.episodeId,
+          params.dischargeReason,
+          cleanNotes ?? undefined,
+        );
+        this.applyUpdatedClosedEpisode(updated);
+        return { ok: true, episode: updated };
+      } catch (err) {
+        return {
+          ok: false,
+          error: toFriendlyNetworkError(err, 'No se pudo actualizar la nota de alta.'),
+        };
+      }
+    }
+
+    const updatedLocal: PatientEpisode = {
+      ...target,
+      dischargeReason: params.dischargeReason,
+      dischargeNotes: cleanNotes,
+    };
+    this.applyUpdatedClosedEpisode(updatedLocal);
+    return { ok: true, episode: updatedLocal };
+  }
+
+  private applyUpdatedClosedEpisode(updated: PatientEpisode): void {
+    const patientEps = this.getEpisodesByPatient(updated.patientId);
+    const isLatest = patientEps[0]?.id === updated.id;
+    this.state.update((s) => ({
+      ...s,
+      episodes: (s.episodes ?? []).map((e) => (e.id === updated.id ? updated : e)),
+      patients: isLatest
+        ? s.patients.map((p) =>
+            p.id === updated.patientId && p.careStatus === 'discharged'
+              ? {
+                  ...p,
+                  dischargeReason: updated.dischargeReason ?? null,
+                  dischargeNotes: updated.dischargeNotes ?? null,
+                }
+              : p,
+          )
+        : s.patients,
+    }));
+  }
+
+  async readmitPatient(params: {
+    patientId: string;
+    reason: string;
+    medicalHistoryNumber?: string | null;
+  }): Promise<{ ok: boolean; episode?: PatientEpisode; error?: string }> {
+    const patient = this.getPatientById(params.patientId);
+    if (!patient) {
+      return { ok: false, error: 'Paciente no encontrado.' };
+    }
+
+    const cleanReason = params.reason.trim() || 'Nuevo ingreso';
+    const cleanHist = params.medicalHistoryNumber?.trim() || null;
+
+    if (
+      environment.useSupabase &&
+      this.clinicRepo?.readmitPatient &&
+      this.auth.user()
+    ) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        return {
+          ok: false,
+          error: 'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+        };
+      }
+
+      try {
+        const episode = await this.clinicRepo.readmitPatient({
+          patientId: params.patientId,
+          reason: cleanReason,
+          medicalHistoryNumber: cleanHist,
+        });
+
+        this.state.update((s) => {
+          const existingEps = s.episodes ?? [];
+          const hasEp = existingEps.some((e) => e.id === episode.id);
+          const nextEpisodes = hasEp
+            ? existingEps.map((e) => (e.id === episode.id ? episode : e))
+            : [episode, ...existingEps];
+
+          return {
+            ...s,
+            patients: s.patients.map((p) =>
+              p.id === params.patientId
+                ? {
+                    ...p,
+                    careStatus: 'active',
+                    activeEpisodeId: episode.id,
+                    dischargedAt: null,
+                    dischargeReason: null,
+                    dischargeNotes: null,
+                  }
+                : p,
+            ),
+            episodes: nextEpisodes,
+          };
+        });
+
+        return { ok: true, episode };
+      } catch (err) {
+        return {
+          ok: false,
+          error: toFriendlyNetworkError(err, 'No se pudo reactivar al paciente.'),
+        };
+      }
+    }
+
+    // Modo local / demo
+    const existingEps = this.episodes();
+    const maxNum = existingEps
+      .filter((e) => e.patientId === params.patientId)
+      .reduce((m, e) => Math.max(m, e.episodeNumber), 0);
+
+    const newEpisode: PatientEpisode = {
+      id: `ep-${Date.now()}`,
+      patientId: params.patientId,
+      episodeNumber: maxNum + 1,
+      reason: cleanReason,
+      medicalHistoryNumber: cleanHist,
+      status: 'active',
+      openedAt: this.todayIso,
+      closedAt: null,
+      dischargeReason: null,
+      dischargeNotes: null,
+    };
+
+    this.state.update((s) => ({
+      ...s,
+      patients: s.patients.map((p) =>
+        p.id === params.patientId
+          ? {
+              ...p,
+              careStatus: 'active',
+              activeEpisodeId: newEpisode.id,
+              dischargedAt: null,
+              dischargeReason: null,
+              dischargeNotes: null,
+            }
+          : p,
+      ),
+      episodes: [newEpisode, ...(s.episodes ?? [])],
+    }));
+
+    return { ok: true, episode: newEpisode };
+  }
+
   setBcvRate(rate: number): void {
     void this.updateManualBcvRate(rate);
   }
@@ -457,6 +1104,9 @@ export class ClinicStateService {
       return { ok: false, error: 'Solo se pueden agendar citas de lunes a viernes.' };
     }
     const duration = payload.durationMinutes ?? 120;
+    const patientForApt = this.getPatientById(payload.patientId);
+    const activeEpisodeId =
+      patientForApt?.activeEpisodeId ?? this.getActiveEpisode(payload.patientId)?.id ?? null;
 
     if (environment.useSupabase && this.clinicRepo && this.auth.user()) {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -470,6 +1120,7 @@ export class ClinicStateService {
         const saved = await this.clinicRepo.createAppointment({
           patientId: payload.patientId,
           therapistId: payload.therapistId,
+          episodeId: activeEpisodeId,
           date: payload.date,
           time: payload.time,
           durationMinutes: duration,
@@ -494,6 +1145,7 @@ export class ClinicStateService {
       id: `apt-${Date.now()}`,
       patientId: payload.patientId,
       therapistId: payload.therapistId,
+      episodeId: activeEpisodeId,
       date: payload.date,
       time: payload.time,
       durationMinutes: duration,
@@ -586,6 +1238,7 @@ export class ClinicStateService {
     payload: {
       patientId: string;
       therapistId: string;
+      episodeId?: string | null;
       date: string;
       time: string;
       durationMinutes?: number;
@@ -629,6 +1282,7 @@ export class ClinicStateService {
               ...a,
               patientId: payload.patientId,
               therapistId: payload.therapistId,
+              ...(payload.episodeId !== undefined ? { episodeId: payload.episodeId } : {}),
               date: payload.date,
               time: payload.time,
               durationMinutes: duration,
@@ -680,6 +1334,10 @@ export class ClinicStateService {
           patients: [saved, ...s.patients],
         }));
 
+        if (!saved.activeEpisodeId) {
+          void this.refreshFromRepository();
+        }
+
         return { patient: saved };
       } catch (err) {
         return {
@@ -705,9 +1363,24 @@ export class ClinicStateService {
       ? `Menor (Rep. ${payload.representativeDocumentType ?? 'V'}-${cleanRepDocNum ?? ''})`
       : `${payload.documentType ?? 'V'}-${cleanDocNum ?? ''}`;
 
+    const newPatientId = `pat-${Date.now()}`;
+    const initialEpisode: PatientEpisode = {
+      id: `ep-${Date.now()}`,
+      patientId: newPatientId,
+      episodeNumber: 1,
+      reason: 'Tratamiento inicial',
+      status: 'active',
+      openedAt: this.todayIso,
+      closedAt: null,
+      dischargeReason: null,
+      dischargeNotes: null,
+    };
+
     const newPatient: Patient = {
-      id: `pat-${Date.now()}`,
+      id: newPatientId,
       profileStatus: 'quick',
+      careStatus: 'active',
+      activeEpisodeId: initialEpisode.id,
       fullName: payload.fullName.trim(),
       isMinorWithoutId: payload.isMinorWithoutId,
       documentType: payload.isMinorWithoutId ? null : (payload.documentType ?? 'V'),
@@ -734,6 +1407,7 @@ export class ClinicStateService {
     this.state.update((s) => ({
       ...s,
       patients: [newPatient, ...s.patients],
+      episodes: [initialEpisode, ...(s.episodes ?? [])],
     }));
 
     return { patient: newPatient };
@@ -765,6 +1439,7 @@ export class ClinicStateService {
   }
 
   upsertPatientFromHistory(payload: {
+    historyNumber?: string;
     fullName: string;
     cedula: string;
     phone: string;
@@ -833,6 +1508,44 @@ export class ClinicStateService {
       }));
       this.selectedPatientId.set(existing.id);
 
+      const cleanHistoryNumber = payload.historyNumber?.trim() || null;
+      const cleanDiagnosis = payload.medicalDiagnosis.trim();
+
+      if (existing.careStatus === 'discharged') {
+        void this.readmitPatient({
+          patientId: existing.id,
+          reason: cleanDiagnosis || 'Nuevo ingreso',
+          medicalHistoryNumber: cleanHistoryNumber,
+        });
+      } else if (cleanHistoryNumber) {
+        const activeEp = this.getActiveEpisode(existing.id);
+        if (activeEp && !activeEp.medicalHistoryNumber) {
+          const nextReason =
+            activeEp.reason === 'Tratamiento inicial' && cleanDiagnosis
+              ? cleanDiagnosis
+              : activeEp.reason;
+          this.state.update((s) => ({
+            ...s,
+            episodes: (s.episodes ?? []).map((ep) =>
+              ep.id === activeEp.id
+                ? { ...ep, reason: nextReason, medicalHistoryNumber: cleanHistoryNumber }
+                : ep,
+            ),
+          }));
+          if (
+            environment.useSupabase &&
+            this.clinicRepo?.updateEpisodeReason &&
+            this.auth.user()
+          ) {
+            void this.clinicRepo
+              .updateEpisodeReason(activeEp.id, nextReason, cleanHistoryNumber)
+              .catch(() => {
+                // No bloquear el guardado de la historia si falla la sincronización del episodio
+              });
+          }
+        }
+      }
+
       if (
         hasCompleteFiliation &&
         environment.useSupabase &&
@@ -898,11 +1611,16 @@ export class ClinicStateService {
     homeRoutine: AssignedExercise[];
     completeAppointment: boolean;
   }): SessionEvolution {
+    const patientForEv = this.getPatientById(payload.patientId);
+    const activeEpisodeId =
+      patientForEv?.activeEpisodeId ?? this.getActiveEpisode(payload.patientId)?.id ?? null;
+
     const evolution: SessionEvolution = {
       id: `ev-${Date.now()}`,
       appointmentId: payload.appointmentId,
       patientId: payload.patientId,
       therapistId: payload.therapistId,
+      episodeId: activeEpisodeId,
       date: this.todayIso,
       painScale: payload.painScale,
       mobilityLevel: payload.mobilityLevel,

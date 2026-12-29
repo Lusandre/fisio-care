@@ -4,7 +4,7 @@
 
 ## 1. Agenda del Día (`/agenda`)
 
-- **Crear cita:** haz clic en un horario vacío o en **+ Nueva Cita** (atajo `N` en escritorio), elige primero al fisioterapeuta y luego al paciente (o crea un paciente rápido con cédula `V`/`E` o menor sin cédula). El formulario advierte si el fisioterapeuta tiene otro paciente en ese horario (mostrando nombre y hora) o si la clínica alcanza las **6 camillas (`C1`–`C6`)** ocupadas en esa franja.
+- **Crear cita:** haz clic en un horario vacío o en **+ Nueva Cita** (atajo `N` en escritorio), elige primero al fisioterapeuta y luego al paciente (o crea un paciente rápido con cédula `V`/`E` o menor sin cédula). El formulario advierte si el fisioterapeuta tiene otro paciente en ese horario (mostrando nombre y hora) o si la clínica alcanza las **6 camillas (`C1`–`C6`)** ocupadas en esa franja. Si seleccionas (al crear o editar) o reactivas una cita de un paciente que estaba **De alta**, el sistema abre automáticamente un nuevo episodio clínico antes de activar la cita.
 - **Primera cita:** al crear un paciente nuevo se preselecciona automáticamente **Primera valoración**.
 - **Reprogramar:** arrastra la tarjeta de la cita a otro horario o día futuro en la vista semanal/diaria (no se permite arrastrar hacia fechas u horas pasadas); el sistema muestra un aviso de confirmación con opción **Deshacer** por si necesitas revertir el movimiento.
 - **Filtros, búsqueda y camillas:** usa el buscador por nombre/cédula, el filtro de fisioterapeuta/estado y el indicador en vivo **Camillas: X/6**. En escritorio puedes navegar con `T` (Hoy), `←` / `→` (período anterior/siguiente) y la vista, fecha y filtros se conservan en la URL al visitar **Ver ficha**, **Caja** o **Estación**.

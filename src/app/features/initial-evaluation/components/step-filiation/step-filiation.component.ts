@@ -75,7 +75,11 @@ export class StepFiliationComponent {
   protected readonly filteredPrefillPatients = computed<Patient[]>(() => {
     const q = this.patientSearchQuery().trim().toLowerCase();
     const list = this.clinicState.patients();
-    if (!q) return list.slice(0, 12);
+    const sortByCareStatus = (a: Patient, b: Patient) =>
+      (a.careStatus === 'discharged' ? 1 : 0) - (b.careStatus === 'discharged' ? 1 : 0);
+    if (!q) {
+      return [...list].sort(sortByCareStatus).slice(0, 12);
+    }
     const digits = q.replace(/\D/g, '');
     return list
       .filter((p) => {
@@ -84,6 +88,7 @@ export class StepFiliationComponent {
         if (digits && p.cedula.replace(/\D/g, '').includes(digits)) return true;
         return false;
       })
+      .sort(sortByCareStatus)
       .slice(0, 12);
   });
 

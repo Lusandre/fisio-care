@@ -61,7 +61,9 @@ describe('MessageTemplatesSettingsComponent', () => {
             whatsappTemplates: signal(TEMPLATES.filter((t) => t.category === 'whatsapp')),
             savingId: signal<string | null>(null),
             loading: signal(false),
+            usingLocalFallback: signal(false),
             errorMessage: signal<string | null>(null),
+            reload: vi.fn().mockResolvedValue(undefined),
             renderMessage: (body: string) => body.replace('{{paciente}}', 'María González'),
             saveTemplate: saveTemplateMock,
             resetSystemTemplate: resetSystemTemplateMock,
@@ -108,17 +110,23 @@ describe('MessageTemplatesSettingsComponent', () => {
     expect(internal.feedbackMessage()).toContain('Plantilla guardada');
   });
 
-  it('should reset system template and require two-step confirm for deleting custom template', async () => {
+  it('should require two-step confirm for resetting system template and deleting custom template', async () => {
     const internal = component as unknown as {
       resetCurrent: () => Promise<void>;
       selectTemplate: (t: MessageTemplate) => void;
       deleteCurrent: () => Promise<void>;
+      confirmingReset: () => boolean;
       confirmingDelete: () => boolean;
       feedbackMessage: () => string | null;
     };
 
     await internal.resetCurrent();
+    expect(internal.confirmingReset()).toBe(true);
+    expect(resetSystemTemplateMock).not.toHaveBeenCalled();
+
+    await internal.resetCurrent();
     expect(resetSystemTemplateMock).toHaveBeenCalledWith(TEMPLATES[0]);
+    expect(internal.confirmingReset()).toBe(false);
 
     internal.selectTemplate(TEMPLATES[1]);
     await internal.deleteCurrent();

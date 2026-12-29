@@ -4,7 +4,8 @@ export type SystemMessageTemplateKey =
   | 'appointment_confirmation'
   | 'appointment_reminder'
   | 'appointment_reschedule'
-  | 'whatsapp_general';
+  | 'whatsapp_general'
+  | 'patient_discharge';
 
 export interface MessageTemplate {
   id: string;
@@ -155,5 +156,17 @@ export const DEFAULT_SYSTEM_MESSAGE_TEMPLATES: readonly MessageTemplate[] = [
     isActive: true,
     sortOrder: 4,
     updatedAt: '2026-12-12T00:00:00.000Z',
+  },
+  {
+    id: 'default-patient-discharge',
+    templateKey: 'patient_discharge',
+    name: 'Alta y recomendaciones',
+    category: 'whatsapp',
+    description: 'Mensaje de cierre de tratamiento y seguimiento tras el alta del paciente.',
+    body: 'Hola {{paciente}}, desde {{clinica}} nos alegra haberte acompañado en tu recuperación. Te confirmamos tu alta con fecha {{fecha}}. Recuerda continuar con tus ejercicios en casa y escribirnos si necesitas una revisión en el futuro. ¡Mucho éxito!',
+    isSystem: true,
+    isActive: true,
+    sortOrder: 5,
+    updatedAt: '2026-12-26T00:00:00.000Z',
   },
 ];

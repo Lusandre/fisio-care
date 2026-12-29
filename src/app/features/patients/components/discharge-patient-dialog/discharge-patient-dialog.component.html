@@ -1,0 +1,175 @@
+<hlm-dialog-header>
+  <h2 hlmDialogTitle class="flex items-center gap-2 text-lg font-bold">
+    <ng-icon name="lucideCheckCircle2" size="20" class="text-primary shrink-0" aria-hidden="true" />
+    <span>{{ isEditMode ? 'Editar cierre de alta' : 'Dar de alta al paciente' }}</span>
+  </h2>
+  <p hlmDialogDescription class="text-muted-foreground text-xs leading-relaxed">
+    @if (isEditMode) {
+      Actualiza el motivo o la nota de cierre del episodio dado de alta de <strong>{{ ctx.patient.fullName }}</strong>.
+    } @else {
+      <strong>{{ ctx.patient.fullName }}</strong> dejará de aparecer en las sugerencias de nuevas citas y en la lista diaria de pacientes activos. Su historial, saldos y evoluciones se conservarán intactos.
+    }
+  </p>
+</hlm-dialog-header>
+
+<form [formGroup]="form" (ngSubmit)="confirmDischarge()" class="mt-4 flex flex-col gap-4" novalidate>
+  @if (ctx.activeEpisode; as ep) {
+    <div class="border-border bg-muted/40 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs">
+      <div class="flex flex-col gap-0.5">
+        <span class="text-muted-foreground text-[11px] font-medium">Episodio a cerrar</span>
+        <span class="text-foreground font-semibold">
+          Episodio #{{ ep.episodeNumber }} · {{ ep.reason }}
+        </span>
+      </div>
+      <span class="bg-card border-border text-foreground rounded-full border px-2.5 py-1 text-[11px] font-semibold tabular-nums">
+        {{ ctx.episodeVisitsCount }} {{ ctx.episodeVisitsCount === 1 ? 'sesión' : 'sesiones' }}
+      </span>
+    </div>
+  }
+
+  @if (isInSession) {
+    <div
+      role="alert"
+      class="border-destructive/40 bg-destructive/10 text-destructive flex items-start gap-2 rounded-xl border p-3 text-xs font-medium"
+    >
+      <ng-icon name="lucideAlertTriangle" size="16" class="mt-0.5 shrink-0" aria-hidden="true" />
+      <p class="leading-relaxed">
+        Este paciente tiene una sesión en curso (<strong>En sala</strong>). Finaliza la atención o devuélvelo a espera en Estación antes de darlo de alta.
+      </p>
+    </div>
+  }
+
+  @if (ctx.upcomingAppointmentsCount > 0) {
+    <div class="flex flex-col gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100">
+      <div class="flex items-start gap-2">
+        <ng-icon
+          name="lucideCalendarX"
+          size="16"
+          class="mt-0.5 shrink-0 text-amber-700 dark:text-amber-300"
+          aria-hidden="true"
+        />
+        <p class="leading-relaxed">
+          Este paciente tiene
+          <strong>
+            {{ ctx.upcomingAppointmentsCount }}
+            {{ ctx.upcomingAppointmentsCount === 1 ? 'cita futura pendiente' : 'citas futuras pendientes' }}
+          </strong>
+          en agenda.
+        </p>
+      </div>
+      <label class="flex min-h-10 cursor-pointer items-center justify-between gap-3 rounded-lg bg-amber-100/70 px-3 py-1.5 dark:bg-amber-900/40">
+        <span class="font-medium">Cancelar citas futuras automáticamente</span>
+        <hlm-switch
+          [checked]="cancelFutureAppointments()"
+          (checkedChange)="onCancelFutureChange($event)"
+          aria-label="Cancelar citas futuras automáticamente"
+        />
+      </label>
+    </div>
+  }
+
+  @if (!isEditMode && hasPendingBalance) {
+    <div class="border-border bg-muted/30 flex flex-col gap-2.5 rounded-xl border p-3 text-xs text-muted-foreground">
+      <div class="flex items-start gap-2">
+        <ng-icon name="lucideWallet" size="15" class="mt-0.5 shrink-0" aria-hidden="true" />
+        <p class="leading-relaxed">
+          @if (ctx.balance.sessionsBalance < 0) {
+            Aviso informativo: el paciente tiene
+            <strong class="text-foreground">{{ -ctx.balance.sessionsBalance }} sesión(es) pendiente(s) de pago</strong>.
+            El alta no bloquea el cobro posterior en Caja.
+          } @else if (ctx.balance.sessionsBalance > 0) {
+            Aviso informativo: el paciente conserva
+            <strong class="text-foreground">{{ ctx.balance.sessionsBalance }} sesión(es) a favor</strong>
+            disponibles si reingresa en el futuro.
+          } @else {
+            Aviso informativo: el paciente tiene saldo pendiente o a favor en terapias adicionales.
+          }
+        </p>
+      </div>
+      @if (hasPositiveSessionsCredit) {
+        <label class="border-border bg-card flex min-h-10 cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-1.5">
+          <span class="text-foreground font-medium">Liquidar / expirar sesiones a favor (dejar saldo en 0)</span>
+          <hlm-switch
+            [checked]="forfeitRemainingSessions()"
+            (checkedChange)="onForfeitRemainingChange($event)"
+            aria-label="Liquidar o expirar sesiones a favor"
+          />
+        </label>
+      }
+    </div>
+  }
+
+  <div hlmField>
+    <label hlmFieldLabel for="discharge-reason">Motivo del alta</label>
+    <hlm-select
+      class="w-full"
+      [value]="form.controls.reason.value"
+      (valueChange)="onReasonChange($event)"
+    >
+      <hlm-select-trigger buttonId="discharge-reason" class="min-h-11 w-full lg:min-h-10">
+        <hlm-select-value placeholder="Selecciona un motivo" />
+      </hlm-select-trigger>
+      <hlm-select-content *hlmSelectPortal>
+        @for (reason of reasons; track reason) {
+          <hlm-select-item [value]="reason">{{ reason }}</hlm-select-item>
+        }
+      </hlm-select-content>
+    </hlm-select>
+    @if (isReceptionOnly) {
+      <p class="text-muted-foreground mt-1 text-[11px]">
+        Como Recepción puedes registrar <strong>Alta voluntaria</strong> u <strong>Otro</strong>. El alta terapéutica o referencia a especialista corresponde a fisioterapia o administración.
+      </p>
+    }
+  </div>
+
+  <div hlmField>
+    <label hlmFieldLabel for="discharge-notes">Nota de cierre (opcional)</label>
+    <textarea
+      hlmTextarea
+      id="discharge-notes"
+      formControlName="notes"
+      rows="3"
+      placeholder="Ej. Recuperación completa de rango articular, sin dolor (EVA 0/10). Plan de ejercicios en casa."
+      class="w-full"
+    ></textarea>
+    @if (submitted() && form.controls.notes.errors?.['maxlength']) {
+      <hlm-field-error>La nota de cierre no puede superar 500 caracteres.</hlm-field-error>
+    }
+  </div>
+
+  @if (errorMessage(); as err) {
+    <div
+      role="alert"
+      class="border-destructive/30 bg-destructive/10 text-destructive flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium"
+    >
+      <ng-icon name="lucideAlertTriangle" size="15" class="shrink-0" aria-hidden="true" />
+      <span>{{ err }}</span>
+    </div>
+  }
+
+  <hlm-dialog-footer class="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      class="min-h-11 lg:min-h-9"
+      [disabled]="saving()"
+      (click)="close()"
+    >
+      Cancelar
+    </button>
+    <button
+      hlmBtn
+      type="submit"
+      class="min-h-11 gap-2 lg:min-h-9"
+      [disabled]="saving() || isInSession"
+    >
+      @if (saving()) {
+        <hlm-spinner class="size-4" />
+        <span>{{ isEditMode ? 'Guardando cambios...' : 'Guardando alta...' }}</span>
+      } @else {
+        <span>{{ isEditMode ? 'Guardar cambios' : 'Confirmar alta' }}</span>
+      }
+    </button>
+  </hlm-dialog-footer>
+</form>

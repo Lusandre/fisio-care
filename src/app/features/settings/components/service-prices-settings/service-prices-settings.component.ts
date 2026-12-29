@@ -13,9 +13,12 @@ import {
   lucideDollarSign,
   lucidePencil,
   lucidePlus,
+  lucideRefreshCw,
   lucideSave,
   lucideSparkles,
   lucideTrash2,
+  lucideWifiOff,
+  lucideX,
 } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
@@ -38,6 +41,10 @@ import {
 } from '../service-price-dialog/service-price-dialog.component';
 
 type CategoryFilter = 'all' | ServicePriceCategory;
+type RowActionType = 'price' | 'toggle' | 'delete';
+
+const SERVICE_PRICE_DIALOG_CLASS =
+  'w-[calc(100vw-1.5rem)] max-w-[540px] max-h-[90dvh] overflow-y-auto [scrollbar-gutter:stable] p-4 sm:p-6';
 
 @Component({
   selector: 'app-service-prices-settings',
@@ -62,6 +69,9 @@ type CategoryFilter = 'all' | ServicePriceCategory;
       lucideSparkles,
       lucideCheckCircle2,
       lucideAlertCircle,
+      lucideRefreshCw,
+      lucideWifiOff,
+      lucideX,
     }),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -78,6 +88,7 @@ export class ServicePricesSettingsComponent {
   protected readonly priceErrors = signal<Record<string, string>>({});
   protected readonly confirmDeleteId = signal<string | null>(null);
   protected readonly feedbackMessage = signal<string | null>(null);
+  protected readonly activeActions = signal<Record<string, RowActionType>>({});
 
   protected readonly filteredServices = computed(() => {
     const filter = this.categoryFilter();
@@ -88,6 +99,17 @@ export class ServicePricesSettingsComponent {
 
   protected setFilter(filter: CategoryFilter): void {
     this.categoryFilter.set(filter);
+  }
+
+  protected isRowBusy(id: string): boolean {
+    return (
+      Boolean(this.activeActions()[id]) ||
+      this.servicePriceService.savingId() === id
+    );
+  }
+
+  protected isRowAction(id: string, action: RowActionType): boolean {
+    return this.activeActions()[id] === action;
   }
 
   protected getDraftPriceString(svc: ServicePrice): string {
@@ -121,6 +143,7 @@ export class ServicePricesSettingsComponent {
   }
 
   protected async saveInlinePrice(svc: ServicePrice): Promise<void> {
+    if (this.isRowBusy(svc.id)) return;
     this.feedbackMessage.set(null);
     const raw = this.getDraftPriceString(svc).trim();
     const parsed = Number(raw);
@@ -133,39 +156,50 @@ export class ServicePricesSettingsComponent {
       return;
     }
 
-    const ok = await this.servicePriceService.saveServicePrice(svc.id, {
-      name: svc.name,
-      category: svc.category,
-      description: svc.description,
-      priceUsd: Number(parsed.toFixed(2)),
-      isSeparateFromConventional: svc.isSeparateFromConventional,
-      isActive: svc.isActive,
-    });
-
-    if (ok) {
-      this.priceDrafts.update((prev) => {
-        const next = { ...prev };
-        delete next[svc.id];
-        return next;
+    this.setRowAction(svc.id, 'price');
+    try {
+      const ok = await this.servicePriceService.saveServicePrice(svc.id, {
+        name: svc.name,
+        category: svc.category,
+        description: svc.description,
+        priceUsd: Number(parsed.toFixed(2)),
+        isSeparateFromConventional: svc.isSeparateFromConventional,
+        isActive: svc.isActive,
       });
-      this.feedbackMessage.set(`Precio de "${svc.name}" actualizado a $${parsed.toFixed(2)}.`);
+
+      if (ok) {
+        this.priceDrafts.update((prev) => {
+          const next = { ...prev };
+          delete next[svc.id];
+          return next;
+        });
+        this.feedbackMessage.set(`Precio de "${svc.name}" actualizado a $${parsed.toFixed(2)}.`);
+      }
+    } finally {
+      this.clearRowAction(svc.id);
     }
   }
 
   protected async toggleActive(svc: ServicePrice, isActive: boolean): Promise<void> {
+    if (this.isRowBusy(svc.id)) return;
     this.feedbackMessage.set(null);
-    const ok = await this.servicePriceService.saveServicePrice(svc.id, {
-      name: svc.name,
-      category: svc.category,
-      description: svc.description,
-      priceUsd: svc.priceUsd,
-      isSeparateFromConventional: svc.isSeparateFromConventional,
-      isActive,
-    });
-    if (ok) {
-      this.feedbackMessage.set(
-        `"${svc.name}" marcado como ${isActive ? 'activo' : 'inactivo'}.`,
-      );
+    this.setRowAction(svc.id, 'toggle');
+    try {
+      const ok = await this.servicePriceService.saveServicePrice(svc.id, {
+        name: svc.name,
+        category: svc.category,
+        description: svc.description,
+        priceUsd: svc.priceUsd,
+        isSeparateFromConventional: svc.isSeparateFromConventional,
+        isActive,
+      });
+      if (ok) {
+        this.feedbackMessage.set(
+          `"${svc.name}" marcado como ${isActive ? 'activo' : 'inactivo'}.`,
+        );
+      }
+    } finally {
+      this.clearRowAction(svc.id);
     }
   }
 
@@ -173,7 +207,7 @@ export class ServicePricesSettingsComponent {
     this.feedbackMessage.set(null);
     const ref = this.dialogService.open(ServicePriceDialogComponent, {
       context: undefined,
-      contentClass: 'sm:max-w-[540px]',
+      contentClass: SERVICE_PRICE_DIALOG_CLASS,
     });
 
     ref.closed$.subscribe((raw) => {
@@ -190,7 +224,7 @@ export class ServicePricesSettingsComponent {
     this.feedbackMessage.set(null);
     const ref = this.dialogService.open(ServicePriceDialogComponent, {
       context: { service: svc } satisfies ServicePriceDialogContext,
-      contentClass: 'sm:max-w-[540px]',
+      contentClass: SERVICE_PRICE_DIALOG_CLASS,
     });
 
     ref.closed$.subscribe((raw) => {
@@ -215,11 +249,39 @@ export class ServicePricesSettingsComponent {
   }
 
   protected async confirmDelete(svc: ServicePrice): Promise<void> {
+    if (this.isRowBusy(svc.id)) return;
     this.feedbackMessage.set(null);
-    const ok = await this.servicePriceService.deleteServicePrice(svc.id);
-    if (ok) {
-      this.confirmDeleteId.set(null);
-      this.feedbackMessage.set(`"${svc.name}" eliminado.`);
+    this.setRowAction(svc.id, 'delete');
+    try {
+      const ok = await this.servicePriceService.deleteServicePrice(svc.id);
+      if (ok) {
+        this.confirmDeleteId.set(null);
+        this.feedbackMessage.set(`"${svc.name}" eliminado.`);
+      }
+    } finally {
+      this.clearRowAction(svc.id);
     }
+  }
+
+  protected retryReload(): void {
+    this.feedbackMessage.set(null);
+    void this.servicePriceService.reload();
+  }
+
+  protected dismissFeedback(): void {
+    this.feedbackMessage.set(null);
+  }
+
+  private setRowAction(id: string, action: RowActionType): void {
+    this.activeActions.update((prev) => ({ ...prev, [id]: action }));
+  }
+
+  private clearRowAction(id: string): void {
+    this.activeActions.update((prev) => {
+      if (!prev[id]) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
   }
 }

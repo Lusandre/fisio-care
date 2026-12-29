@@ -64,7 +64,7 @@ export class ServicePriceDialogComponent {
   protected readonly form = this.fb.nonNullable.group({
     name: [
       this.editingService?.name ?? '',
-      [Validators.required, Validators.maxLength(90)],
+      [Validators.required, Validators.pattern(/\S/), Validators.maxLength(90)],
     ],
     category: [
       (this.editingService?.category ?? 'sesion') as ServicePriceCategory,
@@ -119,15 +119,16 @@ export class ServicePriceDialogComponent {
     }
 
     const raw = this.form.getRawValue();
+    const roundedPrice = Number(Number(raw.priceUsd).toFixed(2));
     this.saving.set(true);
 
     try {
       if (this.editingService) {
         const ok = await this.servicePriceService.saveServicePrice(this.editingService.id, {
-          name: raw.name,
+          name: raw.name.trim(),
           category: raw.category,
-          description: raw.description,
-          priceUsd: Number(raw.priceUsd),
+          description: raw.description.trim(),
+          priceUsd: roundedPrice,
           isSeparateFromConventional: raw.isSeparateFromConventional,
           isActive: raw.isActive,
         });
@@ -144,10 +145,10 @@ export class ServicePriceDialogComponent {
         this.dialogRef.close({ saved: updated });
       } else {
         const created = await this.servicePriceService.createServicePrice({
-          name: raw.name,
+          name: raw.name.trim(),
           category: raw.category,
-          description: raw.description,
-          priceUsd: Number(raw.priceUsd),
+          description: raw.description.trim(),
+          priceUsd: roundedPrice,
           isSeparateFromConventional: raw.isSeparateFromConventional,
           isActive: raw.isActive,
         });

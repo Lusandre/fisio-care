@@ -19,7 +19,7 @@ import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmSwitch } from '@spartan-ng/helm/switch';
-import { Patient, SessionEvolution } from '../../../../models/clinic.models';
+import { Patient, PatientEpisode, SessionEvolution } from '../../../../models/clinic.models';
 import { InitialEvaluationRecord } from '../../../initial-evaluation/initial-evaluation.models';
 import { buildPatientClinicalExportText } from '../../utils/patient-ai-export.utils';
 
@@ -27,6 +27,7 @@ export interface PatientAiExportDialogContext {
   patient: Patient;
   histories: readonly InitialEvaluationRecord[];
   evolutions: readonly SessionEvolution[];
+  episodes?: readonly PatientEpisode[];
   resolveTherapistName: (therapistId: string) => string;
   safetyAlerts: readonly string[];
   todayIso: string;
@@ -57,14 +58,31 @@ export class PatientAiExportDialogComponent {
   private copyTimerId: ReturnType<typeof setTimeout> | null = null;
 
   protected readonly omitSensitiveIds = signal(true);
+  protected readonly selectedEpisodeId = signal<string | null>(null);
   protected readonly copied = signal(false);
   protected readonly copyError = signal<string | null>(null);
+
+  protected readonly availableEpisodes = computed(() => this.ctx.episodes ?? []);
+
+  protected readonly filteredEvolutions = computed(() => {
+    const epId = this.selectedEpisodeId();
+    if (!epId) return this.ctx.evolutions;
+    return this.ctx.evolutions.filter((ev) => ev.episodeId === epId);
+  });
+
+  protected readonly filteredEpisodes = computed(() => {
+    const epId = this.selectedEpisodeId();
+    const eps = this.availableEpisodes();
+    if (!epId) return eps;
+    return eps.filter((ep) => ep.id === epId);
+  });
 
   protected readonly generatedText = computed(() =>
     buildPatientClinicalExportText({
       patient: this.ctx.patient,
       histories: this.ctx.histories,
-      evolutions: this.ctx.evolutions,
+      evolutions: this.filteredEvolutions(),
+      episodes: this.filteredEpisodes(),
       resolveTherapistName: this.ctx.resolveTherapistName,
       safetyAlerts: this.ctx.safetyAlerts,
       todayIso: this.ctx.todayIso,

@@ -91,8 +91,18 @@ export class CashierComponent {
     this.successMessage.set(null);
     try {
       await this.state.addPayment(payload);
+      let reactivatedSuffix = '';
+      if (payload.reactivatePatient && this.state.readmitPatient) {
+        const readmit = await this.state.readmitPatient({
+          patientId: payload.patientId,
+          reason: `Nuevo ingreso (${payload.concept})`,
+        });
+        if (readmit.ok) {
+          reactivatedSuffix = ' · Paciente reactivado';
+        }
+      }
       this.successMessage.set(
-        `Cobro registrado: ${payload.concept} ($${payload.amountUsd.toFixed(2)} / Bs ${payload.amountBs.toFixed(2)}).`,
+        `Cobro registrado: ${payload.concept} ($${payload.amountUsd.toFixed(2)} / Bs ${payload.amountBs.toFixed(2)})${reactivatedSuffix}.`,
       );
       return true;
     } catch (err) {

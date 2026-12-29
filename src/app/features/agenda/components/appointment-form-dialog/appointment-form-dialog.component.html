@@ -261,7 +261,9 @@
                         <p class="text-muted-foreground truncate text-[11px]">{{ p.cedula }}</p>
                       </div>
                       <div class="flex shrink-0 items-center gap-1.5">
-                        @if (p.activePackage && p.activePackage.remainingSessions > 0) {
+                        @if (p.careStatus === 'discharged') {
+                          <span hlmBadge variant="outline" class="text-[10px]">De alta</span>
+                        } @else if (p.activePackage && p.activePackage.remainingSessions > 0) {
                           <span hlmBadge variant="default" class="text-[10px]">
                             Activo {{ p.activePackage.remainingSessions }}/{{ p.activePackage.totalSessions }}
                           </span>
@@ -347,7 +349,7 @@
                   }
 
                   @if (therapistActivePatients().length === 0 && otherActivePatients().length === 0) {
-                    @for (p of state.patients().slice(0, 6); track p.id) {
+                    @for (p of visiblePatientOptions(); track p.id) {
                       <button
                         type="button"
                         role="option"
@@ -393,6 +395,25 @@
           </div>
         </hlm-popover-content>
       </hlm-popover>
+      @if (selectedPatient()?.careStatus === 'discharged') {
+        <div
+          role="status"
+          class="mt-1 flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100"
+        >
+          <p class="leading-relaxed">
+            <strong>Paciente de alta:</strong> al guardar esta cita se reactivará automáticamente abriendo un nuevo episodio clínico.
+          </p>
+          <input
+            hlmInput
+            type="text"
+            [formControl]="readmitReasonControl"
+            placeholder="Motivo del nuevo ingreso (opcional, ej. Dolor cervical)"
+            aria-label="Motivo del nuevo ingreso"
+            class="bg-background min-h-10 w-full text-xs"
+          />
+        </div>
+      }
+
       @if (submitted() && !selectedPatientId()) {
         <p id="apt-patient-err" role="alert" class="text-destructive text-xs font-medium">
           Selecciona un paciente o registra uno nuevo.

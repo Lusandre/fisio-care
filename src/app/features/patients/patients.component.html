@@ -165,19 +165,140 @@
                     <h2 class="text-foreground truncate text-xl font-bold tracking-tight">
                       {{ patient.fullName }}
                     </h2>
-                    <span
-                      hlmBadge
-                      variant="outline"
-                      class="border-primary/30 bg-primary/5 text-primary shrink-0 text-[11px] font-semibold"
-                    >
-                      {{ patient.clinicalAssessment.origin }}
-                    </span>
+                    @if (patient.careStatus === 'discharged') {
+                      <span
+                        hlmBadge
+                        variant="secondary"
+                        class="shrink-0 text-[11px] font-semibold"
+                      >
+                        De alta
+                      </span>
+                    } @else {
+                      <span
+                        hlmBadge
+                        variant="outline"
+                        class="border-primary/30 bg-primary/5 text-primary shrink-0 text-[11px] font-semibold"
+                      >
+                        {{ patient.clinicalAssessment.origin }}
+                      </span>
+                    }
                   </div>
                   <p class="text-muted-foreground mt-0.5 truncate text-xs">
                     {{ patient.cedula }}@if (patient.phone) { · {{ patient.phone }} }@if (patient.email) { · {{ patient.email }} }
                   </p>
                 </div>
               </div>
+
+              @if (patient.careStatus === 'discharged') {
+                <div
+                  role="status"
+                  class="border-border bg-muted/50 flex flex-col gap-2.5 rounded-xl border px-3.5 py-3 text-xs"
+                >
+                  <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex flex-col gap-0.5">
+                      <p class="text-foreground font-semibold">
+                        Paciente de alta
+                        @if (patient.dischargeReason) {
+                          <span> · {{ patient.dischargeReason }}</span>
+                        }
+                        @if (patient.dischargedAt) {
+                          <span class="text-muted-foreground font-normal">
+                            ({{ formatDischargedDate(patient.dischargedAt) }})
+                          </span>
+                        }
+                      </p>
+                      @if (patient.dischargeNotes) {
+                        <p class="text-muted-foreground italic">"{{ patient.dischargeNotes }}"</p>
+                      }
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      @if (latestDischargedEpisode()) {
+                        <button
+                          hlmBtn
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          class="min-h-11 shrink-0 gap-1.5 text-xs lg:min-h-9"
+                          (click)="openDischargeSummaryDialog(patient)"
+                        >
+                          <ng-icon name="lucidePrinter" size="14" aria-hidden="true" />
+                          <span>Resumen de alta</span>
+                        </button>
+                      }
+                      @if (canModifyDischarge(patient) && latestDischargedEpisode()) {
+                        <button
+                          hlmBtn
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          class="min-h-11 shrink-0 gap-1.5 text-xs lg:min-h-9"
+                          (click)="openEditDischargeDialog(patient)"
+                        >
+                          <ng-icon name="lucidePencil" size="14" aria-hidden="true" />
+                          <span>Editar cierre</span>
+                        </button>
+                        <button
+                          hlmBtn
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          class="text-muted-foreground hover:text-foreground min-h-11 shrink-0 gap-1.5 text-xs lg:min-h-9"
+                          (click)="requestRevertDischarge(patient.id)"
+                        >
+                          <ng-icon name="lucideUndo2" size="14" aria-hidden="true" />
+                          <span>Revertir alta</span>
+                        </button>
+                      }
+                      @if (canManageCareStatus()) {
+                        <button
+                          hlmBtn
+                          type="button"
+                          size="sm"
+                          class="min-h-11 shrink-0 gap-1.5 text-xs lg:min-h-9"
+                          (click)="openReadmitDialog(patient)"
+                        >
+                          <ng-icon name="lucideRotateCcw" size="14" aria-hidden="true" />
+                          <span>Nuevo ingreso</span>
+                        </button>
+                      }
+                    </div>
+                  </div>
+
+                  @if (confirmingRevertPatientId() === patient.id) {
+                    <div
+                      role="alert"
+                      class="flex flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100"
+                    >
+                      <p class="font-medium">
+                        ¿Revertir esta alta por error? Se reabrirá el mismo episodio sin crear uno nuevo.
+                      </p>
+                      <div class="flex shrink-0 items-center gap-1.5">
+                        <button
+                          hlmBtn
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          class="min-h-10 text-xs lg:min-h-8"
+                          [disabled]="revertingDischarge()"
+                          (click)="cancelRevertDischarge()"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          hlmBtn
+                          type="button"
+                          size="sm"
+                          class="min-h-10 text-xs lg:min-h-8"
+                          [disabled]="revertingDischarge()"
+                          (click)="confirmRevertDischarge(patient)"
+                        >
+                          {{ revertingDischarge() ? 'Revirtiendo...' : 'Sí, revertir alta' }}
+                        </button>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
 
               @if (clinicalSafetyAlerts().length > 0) {
                 <div
@@ -273,6 +394,34 @@
                   <ng-icon name="lucideSparkles" size="14" class="text-primary shrink-0" aria-hidden="true" />
                   <span class="truncate">Exportar para IA</span>
                 </button>
+
+                @if (canManageCareStatus()) {
+                  @if (patient.careStatus === 'discharged') {
+                    <button
+                      hlmBtn
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      class="min-h-11 min-w-0 flex-1 gap-1.5 px-3 text-xs sm:flex-none lg:min-h-9"
+                      (click)="openReadmitDialog(patient)"
+                    >
+                      <ng-icon name="lucideRotateCcw" size="14" class="shrink-0" aria-hidden="true" />
+                      <span class="truncate">Nuevo ingreso</span>
+                    </button>
+                  } @else {
+                    <button
+                      hlmBtn
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      class="min-h-11 min-w-0 flex-1 gap-1.5 px-3 text-xs sm:flex-none lg:min-h-9"
+                      (click)="openDischargeDialog(patient)"
+                    >
+                      <ng-icon name="lucideUserCheck" size="14" class="shrink-0" aria-hidden="true" />
+                      <span class="truncate">Dar de alta</span>
+                    </button>
+                  }
+                }
 
                 @if (canAccessCashier()) {
                   <a
@@ -373,7 +522,10 @@
                     [treatmentStartDateFormatted]="treatmentStartDateFormatted()"
                     [treatmentWeeks]="treatmentWeeks()"
                     [canManageHistories]="canManageHistories()"
-                    (openEvolutionTab)="setActiveTab('evolucion')"
+                    [episodes]="selectedPatientEpisodes()"
+                    [visitStats]="selectedPatientVisitStats()"
+                    (openEvolutionTab)="openEpisodeEvolution(null)"
+                    (viewEpisodeEvolution)="openEpisodeEvolution($event)"
                     (startEvaluation)="openCreateHistoryForPatient(patient, 'general')"
                   />
                 }
@@ -395,6 +547,9 @@
                     [evolutions]="patientEvolutions()"
                     [timelineItems]="evolutionTimelineItems()"
                     [canAccessStation]="canAccessStation()"
+                    [episodes]="selectedPatientEpisodes()"
+                    [selectedEpisodeId]="selectedEpisodeFilterId()"
+                    (episodeFilterChange)="selectedEpisodeFilterId.set($event)"
                   />
                 }
               }

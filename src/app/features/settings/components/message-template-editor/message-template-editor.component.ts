@@ -28,6 +28,9 @@ import {
 export class MessageTemplateEditorComponent {
   readonly value = input<string>('');
   readonly inputId = input<string>('message-template-editor');
+  readonly labelledBy = input<string | null>(null);
+  readonly describedBy = input<string | null>(null);
+  readonly ariaLabel = input<string | null>(null);
   readonly placeholder = input<string>('Escribe el mensaje...');
   readonly invalid = input<boolean>(false);
 
@@ -55,6 +58,10 @@ export class MessageTemplateEditorComponent {
       this.lastEmittedValue = incoming;
       this.isEmpty.set(incoming.trim().length === 0);
     });
+  }
+
+  focusEditor(): void {
+    this.editorRef()?.nativeElement.focus();
   }
 
   protected onInput(): void {
@@ -97,7 +104,7 @@ export class MessageTemplateEditorComponent {
     this.onInput();
   }
 
-  protected preventFocusLoss(event: MouseEvent): void {
+  protected preventFocusLoss(event: Event): void {
     event.preventDefault();
   }
 

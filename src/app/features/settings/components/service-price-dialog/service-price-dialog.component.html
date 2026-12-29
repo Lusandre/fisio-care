@@ -17,7 +17,7 @@
         type="text"
         formControlName="name"
         placeholder="Ej. Sesión a Domicilio"
-        class="min-h-11 sm:min-h-9"
+        class="min-h-11 xl:min-h-9"
       />
       @if ((form.controls.name.touched || submitted()) && form.controls.name.invalid) {
         <hlm-field-error>Ingresa un nombre válido (máximo 90 caracteres).</hlm-field-error>
@@ -25,7 +25,7 @@
     </div>
 
     <div hlmField>
-      <label hlmFieldLabel for="sp-dialog-category">Categoría *</label>
+      <label hlmFieldLabel id="sp-dialog-category-label" for="sp-dialog-category">Categoría *</label>
       <hlm-select
         [value]="form.controls.category.value"
         [itemToString]="categoryItemToString"
@@ -33,7 +33,7 @@
       >
         <hlm-select-trigger
           id="sp-dialog-category"
-          class="min-h-11 w-full sm:min-h-9"
+          class="min-h-11 w-full xl:min-h-9"
           aria-label="Seleccionar categoría del servicio"
         >
           <hlm-select-value placeholder="Selecciona una categoría" />
@@ -53,19 +53,27 @@
         hlmInput
         id="sp-dialog-price"
         type="number"
+        inputmode="decimal"
         min="0"
+        max="100000"
         step="0.01"
         formControlName="priceUsd"
         placeholder="30.00"
-        class="min-h-11 sm:min-h-9 sm:max-w-44"
+        class="min-h-11 tabular-nums sm:max-w-44 xl:min-h-9"
       />
-      <span class="text-muted-foreground text-xs">
+      <span class="text-muted-foreground text-xs tabular-nums">
         Equivalente actual: <strong class="text-foreground">Bs {{ equivalentBs() | number: '1.2-2' }}</strong>
         (Tasa BCV {{ bcvRate() | number: '1.2-2' }})
       </span>
     </div>
     @if ((form.controls.priceUsd.touched || submitted()) && form.controls.priceUsd.invalid) {
-      <hlm-field-error>Ingresa un monto válido igual o mayor a 0.</hlm-field-error>
+      <hlm-field-error>
+        @if (form.controls.priceUsd.hasError('max')) {
+          El monto no puede superar los 100,000 USD.
+        } @else {
+          Ingresa un monto válido igual o mayor a 0.
+        }
+      </hlm-field-error>
     }
   </div>
 
@@ -77,7 +85,7 @@
       type="text"
       formControlName="description"
       placeholder="Detalle breve que aparecerá como referencia en presupuestos o caja"
-      class="min-h-11 sm:min-h-9"
+      class="min-h-11 xl:min-h-9"
     />
     @if ((form.controls.description.touched || submitted()) && form.controls.description.invalid) {
       <hlm-field-error>La descripción no puede superar los 200 caracteres.</hlm-field-error>
@@ -87,7 +95,7 @@
   <div class="flex flex-col gap-2">
     <label class="border-border flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2 text-xs">
       <div class="flex flex-col gap-0.5">
-        <span class="text-foreground font-medium">Se cobra aparte de la sesión convencional</span>
+        <span class="text-foreground font-medium">Se cobra aparte de la sesión convencional (+Plus)</span>
         <span class="text-muted-foreground text-[11px]">
           Útil para terapias de alta tecnología o procedimientos adicionales en presupuestos.
         </span>
@@ -95,7 +103,7 @@
       <hlm-switch
         [checked]="form.controls.isSeparateFromConventional.value"
         (checkedChange)="form.controls.isSeparateFromConventional.setValue($event)"
-        aria-label="Se cobra aparte de la sesión convencional"
+        aria-label="Se cobra aparte de la sesión convencional (+Plus)"
       />
     </label>
 
@@ -104,7 +112,7 @@
       <hlm-switch
         [checked]="form.controls.isActive.value"
         (checkedChange)="form.controls.isActive.setValue($event)"
-        aria-label="Activar servicio"
+        aria-label="Servicio activo y disponible en Caja y Presupuestos"
       />
     </label>
   </div>
@@ -118,7 +126,7 @@
       hlmBtn
       type="button"
       variant="outline"
-      class="min-h-11 sm:min-h-9"
+      class="min-h-11 xl:min-h-9"
       [disabled]="saving()"
       (click)="cancel()"
     >
@@ -127,7 +135,7 @@
     <button
       hlmBtn
       type="submit"
-      class="min-h-11 gap-2 sm:min-h-9"
+      class="min-h-11 gap-2 xl:min-h-9"
       [disabled]="saving()"
     >
       @if (saving()) {

@@ -121,9 +121,9 @@ describe('MessageTemplateService', () => {
 
   it('loads, updates, creates, resets, and deletes custom templates via repository', async () => {
     await service.reload();
-    expect(service.templates().length).toBe(4);
+    expect(service.templates().length).toBe(5);
     expect(service.confirmationTemplates().length).toBe(3);
-    expect(service.whatsappTemplates().length).toBe(1);
+    expect(service.whatsappTemplates().length).toBe(2);
 
     const confirmation = service.getTemplateByKey('appointment_confirmation');
     expect(confirmation).toBeDefined();
@@ -156,13 +156,13 @@ describe('MessageTemplateService', () => {
       isActive: true,
     });
     expect(created).not.toBeNull();
-    expect(service.templates().length).toBe(5);
+    expect(service.templates().length).toBe(6);
 
     const deletedSystem = await service.deleteCustomTemplate(confirmation!.id);
     expect(deletedSystem).toBe(false);
 
     const deletedCustom = await service.deleteCustomTemplate(created!.id);
     expect(deletedCustom).toBe(true);
-    expect(service.templates().length).toBe(4);
+    expect(service.templates().length).toBe(5);
   });
 });

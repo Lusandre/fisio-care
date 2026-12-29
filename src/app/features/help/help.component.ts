@@ -65,9 +65,9 @@ const HELP_SECTIONS: readonly HelpGuideSection[] = [
     route: '/estacion',
     routeLabel: 'Ir a Estación',
     summary:
-      'Asigna pacientes confirmados a las camillas C1–C8, marca equipos/técnicas aplicadas y finaliza la sesión.',
+      'Asigna pacientes confirmados a las camillas C1–C6, marca equipos/técnicas aplicadas y finaliza la sesión.',
     steps: [
-      'En "En Espera Hoy", selecciona una camilla libre (C1–C8) y presiona "Pasar a C#".',
+      'En "En Espera Hoy", selecciona una camilla libre (C1–C6) y presiona "Pasar a C#".',
       'Marca los agentes físicos, equipos de Alta Tecnología (+Plus) y terapia manual aplicados.',
       'Registra el nivel de dolor EVA (1–10), movilidad y notas clínicas.',
       'Presiona "Finalizar Sesión": la cita pasa a Completada, se libera la camilla y queda lista para cobro en Caja.',
@@ -80,20 +80,21 @@ const HELP_SECTIONS: readonly HelpGuideSection[] = [
   },
   {
     id: 'pacientes',
-    title: '3. Pacientes, Auditoría e Historias Iniciales',
+    title: '3. Pacientes, Altas, Episodios e Historias',
     roleFilter: 'general',
     roleLabel: 'Todo el equipo',
     route: '/pacientes',
     routeLabel: 'Ir a Pacientes',
     summary:
-      'Consulta la Auditoría Rápida de Tratamiento (sesiones, semanas y equipos aplicados) y gestiona Historias Iniciales.',
+      'Gestiona el ciclo de vida del paciente (Activos, Inactivos +30d, De alta), episodios de atención, saldos e Historias Iniciales.',
     steps: [
-      'Busca al paciente por nombre o cédula en el panel izquierdo.',
-      'En "Datos", revisa las sesiones realizadas, semanas de tratamiento y cuántas veces se aplicó cada equipo.',
-      'En "Historias Médicas", crea o edita la evaluación inicial y usa "Crear presupuesto" para cotizar directo.',
+      'Usa los filtros rápidos (Activos, Saldo pend., Inactivos +30d, De alta) o busca por nombre/cédula para evitar duplicados.',
+      'Al terminar un tratamiento, presiona "Dar de alta" (puedes cancelar citas futuras, liquidar sesiones a favor o emitir el Resumen de Alta en PDF/WhatsApp).',
+      'Si un alta fue por error, usa "Revertir alta"; si regresa por una nueva lesión, usa "Nuevo ingreso" (o agéndale una cita) para abrir un episodio separado.',
+      'En "Historias Médicas" crea o edita la evaluación inicial y usa "Crear presupuesto" para cotizar directo.',
     ],
     tips: [
-      'Los tratamientos con costo adicional se destacan con el badge +Plus en el desglose.',
+      'Los tratamientos con costo adicional se destacan con el badge +Plus en el desglose, y en Evolución puedes filtrar la gráfica EVA por episodio.',
     ],
     imageSrc: '/manual-assets/03-pacientes-desktop.png',
     imageAlt: 'Captura de Pacientes y Auditoría Rápida de Tratamiento',

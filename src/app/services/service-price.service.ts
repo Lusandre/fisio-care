@@ -20,15 +20,22 @@ export class ServicePriceService {
 
   private readonly servicesSignal = signal<ServicePrice[]>(this.loadLocalFallback());
   private readonly loadingSignal = signal(false);
-  private readonly savingIdSignal = signal<string | null>(null);
+  private readonly savingIdsSignal = signal<ReadonlySet<string>>(new Set());
   private readonly errorMessageSignal = signal<string | null>(null);
   private readonly usingLocalFallbackSignal = signal(false);
 
   readonly services = this.servicesSignal.asReadonly();
   readonly loading = this.loadingSignal.asReadonly();
-  readonly savingId = this.savingIdSignal.asReadonly();
+  readonly savingId = computed<string | null>(() => {
+    const first = this.savingIdsSignal().values().next();
+    return first.done ? null : first.value;
+  });
   readonly errorMessage = this.errorMessageSignal.asReadonly();
   readonly usingLocalFallback = this.usingLocalFallbackSignal.asReadonly();
+
+  isSaving(id: string): boolean {
+    return this.savingIdsSignal().has(id);
+  }
 
   readonly activeServices = computed(() =>
     this.servicesSignal().filter((svc) => svc.isActive),
@@ -89,7 +96,7 @@ export class ServicePriceService {
   }
 
   async saveServicePrice(id: string, dto: UpdateServicePriceDto): Promise<boolean> {
-    this.savingIdSignal.set(id);
+    this.addSavingId(id);
     this.errorMessageSignal.set(null);
 
     try {
@@ -113,7 +120,17 @@ export class ServicePriceService {
         return true;
       }
 
-      const saved = await this.repository.updateServicePrice(id, dto);
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        this.errorMessageSignal.set(
+          'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+        );
+        return false;
+      }
+
+      const saved = await this.repository.updateServicePrice(id, {
+        ...dto,
+        priceUsd: this.normalizePrice(dto.priceUsd),
+      });
       const next = this.servicesSignal().map((svc) => (svc.id === id ? saved : svc));
       this.servicesSignal.set(next);
       this.saveLocalFallback(next);
@@ -124,12 +141,12 @@ export class ServicePriceService {
       );
       return false;
     } finally {
-      this.savingIdSignal.set(null);
+      this.removeSavingId(id);
     }
   }
 
   async createServicePrice(dto: CreateServicePriceDto): Promise<ServicePrice | null> {
-    this.savingIdSignal.set('__creating__');
+    this.addSavingId('__creating__');
     this.errorMessageSignal.set(null);
 
     try {
@@ -142,8 +159,8 @@ export class ServicePriceService {
           description: dto.description.trim(),
           priceUsd: this.normalizePrice(dto.priceUsd),
           isSeparateFromConventional: dto.isSeparateFromConventional,
-          isSystem: false,
           isActive: dto.isActive,
+          isSystem: false,
           sortOrder: this.servicesSignal().length + 1,
           updatedAt: new Date().toISOString(),
         };
@@ -153,7 +170,17 @@ export class ServicePriceService {
         return created;
       }
 
-      const created = await this.repository.createServicePrice(dto);
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        this.errorMessageSignal.set(
+          'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+        );
+        return null;
+      }
+
+      const created = await this.repository.createServicePrice({
+        ...dto,
+        priceUsd: this.normalizePrice(dto.priceUsd),
+      });
       const next = [...this.servicesSignal(), created];
       this.servicesSignal.set(next);
       this.saveLocalFallback(next);
@@ -164,16 +191,22 @@ export class ServicePriceService {
       );
       return null;
     } finally {
-      this.savingIdSignal.set(null);
+      this.removeSavingId('__creating__');
     }
   }
 
   async deleteServicePrice(id: string): Promise<boolean> {
-    this.savingIdSignal.set(id);
+    this.addSavingId(id);
     this.errorMessageSignal.set(null);
 
     try {
       if (!this.usingLocalFallbackSignal()) {
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          this.errorMessageSignal.set(
+            'Sin conexión a internet. Verifica tu conexión e intenta nuevamente.',
+          );
+          return false;
+        }
         await this.repository.deleteServicePrice(id);
       }
       const next = this.servicesSignal().filter((svc) => svc.id !== id);
@@ -186,8 +219,25 @@ export class ServicePriceService {
       );
       return false;
     } finally {
-      this.savingIdSignal.set(null);
+      this.removeSavingId(id);
     }
+  }
+
+  private addSavingId(id: string): void {
+    this.savingIdsSignal.update((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+  }
+
+  private removeSavingId(id: string): void {
+    this.savingIdsSignal.update((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
   }
 
   private normalizePrice(value: number): number {

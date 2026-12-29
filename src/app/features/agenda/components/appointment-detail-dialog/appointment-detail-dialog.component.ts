@@ -427,6 +427,22 @@ export class AppointmentDetailDialogComponent {
     this.statusFeedback.set(null);
 
     try {
+      const isActivating =
+        status === 'Pendiente' || status === 'Confirmada' || status === 'En sala';
+      const pat = this.patient();
+      if (isActivating && pat?.careStatus === 'discharged' && this.state.readmitPatient) {
+        const readmitRes = await this.state.readmitPatient({
+          patientId: pat.id,
+          reason: apt.notes?.trim() || 'Nuevo ingreso',
+        });
+        if (!readmitRes.ok) {
+          this.statusError.set(
+            readmitRes.error ?? 'No se pudo reactivar al paciente antes de activar la cita.',
+          );
+          return;
+        }
+      }
+
       const result = await this.state.updateAppointmentStatus(apt.id, status);
       if (!result.ok) {
         this.statusError.set(
@@ -436,7 +452,11 @@ export class AppointmentDetailDialogComponent {
       }
       this.pendingCriticalAction.set(null);
       this.selectedTemplateId.set(null);
-      this.statusFeedback.set(`Estado actualizado a ${status}.`);
+      this.statusFeedback.set(
+        isActivating && pat?.careStatus === 'discharged'
+          ? `Paciente reactivado y estado actualizado a ${status}.`
+          : `Estado actualizado a ${status}.`,
+      );
     } catch {
       this.statusError.set(
         'Error de conexión al actualizar el estado. Verifica tu Wi-Fi e intenta nuevamente.',

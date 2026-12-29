@@ -39,10 +39,43 @@
         {{ ctx.histories.length }} {{ ctx.histories.length === 1 ? 'historia' : 'historias' }}
       </span>
       <span hlmBadge variant="secondary" class="text-[11px]">
-        {{ ctx.evolutions.length }} {{ ctx.evolutions.length === 1 ? 'sesión' : 'sesiones' }}
+        {{ filteredEvolutions().length }} {{ filteredEvolutions().length === 1 ? 'sesión' : 'sesiones' }}
       </span>
     </div>
   </div>
+
+  @if (availableEpisodes().length > 1) {
+    <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar exportación por episodio">
+      <button
+        type="button"
+        (click)="selectedEpisodeId.set(null)"
+        [attr.aria-pressed]="selectedEpisodeId() === null"
+        [class]="
+          selectedEpisodeId() === null
+            ? 'border-primary bg-primary text-primary-foreground'
+            : 'border-border bg-muted/40 text-muted-foreground hover:bg-accent hover:text-foreground'
+        "
+        class="focus-visible:ring-ring min-h-9 cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+      >
+        Todos los episodios
+      </button>
+      @for (ep of availableEpisodes(); track ep.id) {
+        <button
+          type="button"
+          (click)="selectedEpisodeId.set(ep.id)"
+          [attr.aria-pressed]="selectedEpisodeId() === ep.id"
+          [class]="
+            selectedEpisodeId() === ep.id
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'border-border bg-muted/40 text-muted-foreground hover:bg-accent hover:text-foreground'
+          "
+          class="focus-visible:ring-ring min-h-9 max-w-full cursor-pointer truncate rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        >
+          Ep. #{{ ep.episodeNumber }} · {{ ep.reason }}@if (ep.status === 'discharged') { (Alta) }
+        </button>
+      }
+    </div>
+  }
 
   <!-- Vista previa del texto generado -->
   <div class="flex flex-col gap-1.5">

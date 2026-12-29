@@ -1,4 +1,37 @@
 <div class="flex flex-col gap-4">
+  @if (episodes().length > 1) {
+    <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar evolución por episodio">
+      <button
+        type="button"
+        (click)="episodeFilterChange.emit(null)"
+        [attr.aria-pressed]="selectedEpisodeId() === null"
+        [class]="
+          selectedEpisodeId() === null
+            ? 'border-primary bg-primary text-primary-foreground'
+            : 'border-border bg-muted/40 text-muted-foreground hover:bg-accent hover:text-foreground'
+        "
+        class="focus-visible:ring-ring min-h-10 cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none lg:min-h-8"
+      >
+        Todos los episodios ({{ timelineItems().length }})
+      </button>
+      @for (ep of episodes(); track ep.id) {
+        <button
+          type="button"
+          (click)="episodeFilterChange.emit(ep.id)"
+          [attr.aria-pressed]="selectedEpisodeId() === ep.id"
+          [class]="
+            selectedEpisodeId() === ep.id
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'border-border bg-muted/40 text-muted-foreground hover:bg-accent hover:text-foreground'
+          "
+          class="focus-visible:ring-ring min-h-10 max-w-full cursor-pointer truncate rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none lg:min-h-8"
+        >
+          Ep. #{{ ep.episodeNumber }} · {{ ep.reason }}@if (ep.status === 'discharged') { (Alta) }
+        </button>
+      }
+    </div>
+  }
+
   <!-- Resumen rápido de evolución -->
   @if (latestEvolution(); as latest) {
     <div class="grid grid-cols-1 gap-2 min-[360px]:grid-cols-3">
@@ -7,7 +40,7 @@
           Sesiones
         </span>
         <span class="text-foreground text-base font-bold tabular-nums">
-          {{ timelineItems().length }}
+          {{ filteredTimelineItems().length }}
         </span>
       </div>
 
@@ -61,7 +94,7 @@
   }
 
   @defer (on viewport) {
-    <app-pain-chart [evolutions]="evolutions()" />
+    <app-pain-chart [evolutions]="filteredEvolutions()" />
   } @placeholder {
     <hlm-skeleton class="h-52 w-full rounded-2xl" />
   }
@@ -72,7 +105,7 @@
       <h3 id="evolution-timeline-heading" class="text-foreground scroll-mt-4 text-sm font-bold">
         Línea de Tiempo Clínica
       </h3>
-      @if (timelineItems().length > 0) {
+      @if (filteredTimelineItems().length > 0) {
         <span class="text-muted-foreground text-xs tabular-nums">
           @if (totalPages() > 1) {
             Mostrando {{ pageRangeLabel() }} · Más reciente primero
@@ -83,7 +116,7 @@
       }
     </div>
 
-    @if (timelineItems().length > 0) {
+    @if (filteredTimelineItems().length > 0) {
       <ol class="border-primary/20 relative ms-1.5 flex flex-col gap-3 border-l-2 ps-4">
         @for (item of paginatedItems(); track item.evolution.id) {
           @let ev = item.evolution;
@@ -102,6 +135,13 @@
                       <span hlmBadge variant="secondary" class="bg-primary/10 text-primary text-[11px] font-bold">
                         Sesión #{{ item.sessionNumber }}
                       </span>
+                      @if (selectedEpisodeId() === null && episodes().length > 1) {
+                        @if (getEpisodeLabel(ev.episodeId); as epLabel) {
+                          <span hlmBadge variant="outline" class="max-w-44 truncate text-[10px] font-medium">
+                            {{ epLabel }}
+                          </span>
+                        }
+                      }
                       <span class="text-foreground text-xs font-semibold tabular-nums">
                         {{ item.formattedDate }}
                       </span>

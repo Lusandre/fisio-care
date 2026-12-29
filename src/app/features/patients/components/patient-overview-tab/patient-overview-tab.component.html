@@ -170,6 +170,92 @@
     </div>
   </section>
 
+  <!-- 1.5 Control de Visitas e Ingresos (Episodios) -->
+  @if (visitStats(); as stats) {
+    <section hlmCard class="py-4 shadow-none">
+      <div hlmCardContent class="flex flex-col gap-3 px-4 sm:px-5">
+        <div class="border-border flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+          <div class="flex flex-col gap-0.5">
+            <h3 class="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+              Control de Visitas e Ingresos
+            </h3>
+            <p class="text-muted-foreground text-xs">
+              Historial de episodios por motivo de consulta y altas registradas
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 text-xs tabular-nums">
+            <span class="border-border bg-muted/40 text-foreground rounded-full border px-2.5 py-1 font-semibold">
+              {{ stats.totalEpisodes || 1 }} {{ (stats.totalEpisodes || 1) === 1 ? 'ingreso' : 'ingresos' }}
+            </span>
+            <span class="border-border bg-muted/40 text-foreground rounded-full border px-2.5 py-1 font-semibold">
+              {{ stats.totalVisits }} {{ stats.totalVisits === 1 ? 'visita' : 'visitas' }}
+            </span>
+            @if (stats.lastVisitDate) {
+              <span class="text-muted-foreground">
+                Última: <strong class="text-foreground">{{ formatEsDate(stats.lastVisitDate) }}</strong>
+              </span>
+            }
+          </div>
+        </div>
+
+        @if (episodes().length > 0) {
+          <div class="flex flex-col gap-2">
+            @for (ep of episodes(); track ep.id) {
+              @let epVisits = getEpisodeVisits(ep.id);
+              <div class="border-border bg-muted/20 flex flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex min-w-0 flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-foreground text-xs font-bold">
+                      Episodio #{{ ep.episodeNumber }}
+                    </span>
+                    @if (ep.status === 'active') {
+                      <span hlmBadge variant="outline" [class]="badgeClasses.emerald" class="text-[10px] font-semibold">
+                        En tratamiento
+                      </span>
+                    } @else {
+                      <span hlmBadge variant="secondary" class="text-[10px] font-semibold">
+                        {{ ep.dischargeReason || 'De alta' }}
+                      </span>
+                    }
+                    <span class="text-muted-foreground text-[11px] tabular-nums">
+                      · {{ epVisits }} {{ epVisits === 1 ? 'sesión' : 'sesiones' }}
+                    </span>
+                  </div>
+                  <p class="text-foreground text-xs font-medium">{{ ep.reason }}</p>
+                  <p class="text-muted-foreground text-[11px] tabular-nums">
+                    Ingreso: {{ formatEsDate(ep.openedAt) }}
+                    @if (ep.closedAt) {
+                      <span> · Alta: {{ formatEsDate(ep.closedAt) }}</span>
+                    }
+                  </p>
+                  @if (ep.dischargeNotes) {
+                    <p class="text-muted-foreground text-[11px] italic">"{{ ep.dischargeNotes }}"</p>
+                  }
+                </div>
+
+                <button
+                  hlmBtn
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  class="min-h-10 shrink-0 text-xs lg:min-h-8"
+                  (click)="viewEpisodeEvolution.emit(ep.id)"
+                >
+                  Ver evolución
+                </button>
+              </div>
+            }
+          </div>
+        } @else {
+          <p class="text-muted-foreground text-xs">
+            Aún no hay episodios cerrados registrados para este paciente.
+          </p>
+        }
+      </div>
+    </section>
+  }
+
   <!-- 2. Datos y Estado de Ficha consolidados (sin duplicar cédula ni teléfono) -->
   <section hlmCard class="bg-muted/20 py-4 shadow-none">
     <div hlmCardContent class="flex flex-col gap-3 px-4 sm:px-5">

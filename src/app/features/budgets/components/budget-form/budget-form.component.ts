@@ -113,14 +113,18 @@ export class BudgetFormComponent {
   readonly filteredPatients = computed(() => {
     const q = this.patientSearch().trim().toLowerCase();
     const all = this.patients();
-    if (!q) return all;
     const selectedId = this.draft().patientId;
-    return all.filter(
-      (pt) =>
-        pt.id === selectedId ||
-        pt.fullName.toLowerCase().includes(q) ||
-        pt.cedula.toLowerCase().includes(q),
-    );
+    if (!q) {
+      return all.filter((pt) => pt.careStatus !== 'discharged' || pt.id === selectedId);
+    }
+    return all
+      .filter(
+        (pt) =>
+          pt.id === selectedId ||
+          pt.fullName.toLowerCase().includes(q) ||
+          pt.cedula.toLowerCase().includes(q),
+      )
+      .sort((a, b) => (a.careStatus === 'discharged' ? 1 : 0) - (b.careStatus === 'discharged' ? 1 : 0));
   });
 
   readonly filteredHistories = computed(() => {

@@ -20,7 +20,11 @@ import {
   lucideMessageCircle,
   lucidePencil,
   lucidePlus,
+  lucidePrinter,
+  lucideRotateCcw,
   lucideSparkles,
+  lucideUndo2,
+  lucideUserCheck,
   lucideUsers,
   lucideWallet,
   lucideX,
@@ -30,7 +34,8 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
 import { AuthService } from '../../core/auth/auth.service';
-import { Patient } from '../../models/clinic.models';
+import { CLINICAL_DISCHARGE_REASONS, Patient, PatientEpisode } from '../../models/clinic.models';
+import { addDaysIso } from '../../shared/utils/date.utils';
 import { ClinicStateService } from '../../services/clinic-state.service';
 import { MedicalHistoriesService } from '../../services/medical-histories.service';
 import {
@@ -45,10 +50,24 @@ import {
   isStepCompleted,
 } from '../initial-evaluation/initial-evaluation.models';
 import {
+  DischargePatientDialogComponent,
+  DischargePatientDialogContext,
+  DischargePatientDialogResult,
+} from './components/discharge-patient-dialog/discharge-patient-dialog.component';
+import {
+  DischargeSummaryDialogComponent,
+  DischargeSummaryDialogContext,
+} from './components/discharge-summary-dialog/discharge-summary-dialog.component';
+import {
   EditPatientDialogComponent,
   EditPatientDialogContext,
   EditPatientDialogResult,
 } from './components/edit-patient-dialog/edit-patient-dialog.component';
+import {
+  ReadmitPatientDialogComponent,
+  ReadmitPatientDialogContext,
+  ReadmitPatientDialogResult,
+} from './components/readmit-patient-dialog/readmit-patient-dialog.component';
 import {
   PatientAiExportDialogComponent,
   PatientAiExportDialogContext,
@@ -100,6 +119,10 @@ const VALID_TABS: readonly PatientTab[] = ['datos', 'historias', 'evolucion'];
       lucideCheckCircle2,
       lucidePlus,
       lucidePencil,
+      lucidePrinter,
+      lucideRotateCcw,
+      lucideUndo2,
+      lucideUserCheck,
       lucideMessageCircle,
       lucideFileText,
       lucideSparkles,
@@ -126,8 +149,9 @@ export class PatientsComponent implements OnDestroy {
   private feedbackPaused = false;
 
   protected readonly searchQuery = signal('');
-  protected readonly quickFilter = signal<PatientQuickFilter>('all');
+  protected readonly quickFilter = signal<PatientQuickFilter>('active');
   protected readonly activeTab = signal<PatientTab>(this.readInitialTab());
+  protected readonly selectedEpisodeFilterId = signal<string | null>(null);
   protected readonly viewMode = signal<ViewMode>('detail');
   protected readonly activeHistoryKind = signal<HistoryKind>('general');
   protected readonly editingHistory = signal<InitialEvaluationRecord | null>(null);
@@ -135,12 +159,18 @@ export class PatientsComponent implements OnDestroy {
     Boolean(this.route.snapshot.queryParamMap.get('patientId')),
   );
   protected readonly feedbackMessage = signal<string | null>(null);
+  protected readonly confirmingRevertPatientId = signal<string | null>(null);
+  protected readonly revertingDischarge = signal(false);
 
   protected readonly canManageHistories = computed(() =>
     this.auth.hasAnyRole(['admin', 'recepcion', 'fisioterapeuta', 'pasante']),
   );
 
   protected readonly canEditPatient = computed(() =>
+    this.auth.hasAnyRole(['admin', 'recepcion', 'fisioterapeuta']),
+  );
+
+  protected readonly canManageCareStatus = computed(() =>
     this.auth.hasAnyRole(['admin', 'recepcion', 'fisioterapeuta']),
   );
 
@@ -193,11 +223,23 @@ export class PatientsComponent implements OnDestroy {
   protected readonly filterCounts = computed<PatientFilterCounts>(() => {
     const patients = this.state.patients();
     const histCounts = this.historyCountByCedula();
+    const cutoff30d = addDaysIso(this.state.todayIso, -30);
+    let active = 0;
+    let discharged = 0;
+    let inactive30d = 0;
     let pending = 0;
     let noHistory = 0;
     let quickProfile = 0;
 
     for (const p of patients) {
+      if (p.careStatus === 'discharged') {
+        discharged++;
+      } else {
+        active++;
+        if (this.isInactive30d(p.id, cutoff30d)) {
+          inactive30d++;
+        }
+      }
       if (this.hasPendingBalance(p.id)) pending++;
       if ((histCounts.get(p.cedula.trim().toUpperCase()) ?? 0) === 0) noHistory++;
       if (p.profileStatus === 'quick') quickProfile++;
@@ -205,6 +247,9 @@ export class PatientsComponent implements OnDestroy {
 
     return {
       all: patients.length,
+      active,
+      discharged,
+      inactive30d,
       pending,
       noHistory,
       quickProfile,
@@ -231,30 +276,52 @@ export class PatientsComponent implements OnDestroy {
     const qCompact = normalizeCompactId(this.searchQuery());
     const filter = this.quickFilter();
     const histCounts = this.historyCountByCedula();
+    const cutoff30d = addDaysIso(this.state.todayIso, -30);
 
-    return this.indexedPatients()
-      .filter((entry) => {
-        const { patient } = entry;
-        if (q) {
-          const matchesName = entry.normName.includes(q);
-          const matchesCedula =
-            entry.normCedula.includes(q) ||
-            (qCompact.length > 0 && entry.compactCedula.includes(qCompact));
-          const matchesPhone =
-            qCompact.length > 0 && entry.compactPhone.includes(qCompact);
-          if (!matchesName && !matchesCedula && !matchesPhone) return false;
-        }
-        if (filter === 'pending') return this.hasPendingBalance(patient.id);
-        if (filter === 'no_history') {
-          return (histCounts.get(entry.upperCedula) ?? 0) === 0;
-        }
-        if (filter === 'quick_profile') return patient.profileStatus === 'quick';
-        return true;
-      })
-      .map(({ patient }) => ({
+    const matched = this.indexedPatients().filter((entry) => {
+      const { patient } = entry;
+      const isDischarged = patient.careStatus === 'discharged';
+      if (q) {
+        const matchesName = entry.normName.includes(q);
+        const matchesCedula =
+          entry.normCedula.includes(q) ||
+          (qCompact.length > 0 && entry.compactCedula.includes(qCompact));
+        const matchesPhone =
+          qCompact.length > 0 && entry.compactPhone.includes(qCompact);
+        if (!matchesName && !matchesCedula && !matchesPhone) return false;
+      }
+      // Si el usuario escribe una búsqueda estando en "Activos", incluir también dados de alta para no perder reingresos
+      if (filter === 'active') return !isDischarged || Boolean(q);
+      if (filter === 'discharged') return isDischarged;
+      if (filter === 'inactive_30d') {
+        return !isDischarged && this.isInactive30d(patient.id, cutoff30d);
+      }
+      if (filter === 'pending') return this.hasPendingBalance(patient.id);
+      if (filter === 'no_history') {
+        return (histCounts.get(entry.upperCedula) ?? 0) === 0;
+      }
+      if (filter === 'quick_profile') return patient.profileStatus === 'quick';
+      return true;
+    });
+
+    // Activos primero, dados de alta al final
+    matched.sort((a, b) => {
+      const aDis = a.patient.careStatus === 'discharged' ? 1 : 0;
+      const bDis = b.patient.careStatus === 'discharged' ? 1 : 0;
+      if (aDis !== bDis) return aDis - bDis;
+      return a.patient.fullName.localeCompare(b.patient.fullName);
+    });
+
+    return matched.map(({ patient }) => {
+      const stats = this.state.getPatientVisitStats?.(patient.id);
+      return {
         patient,
         badge: this.buildPatientBadge(patient),
-      }));
+        episodesCount: stats?.totalEpisodes ?? 0,
+        visitsCount: stats?.totalVisits ?? 0,
+        isDischarged: patient.careStatus === 'discharged',
+      };
+    });
   });
 
   protected readonly selectedPatient = computed<Patient | null>(() => {
@@ -316,7 +383,203 @@ export class PatientsComponent implements OnDestroy {
     this.state.getPatientBalance(this.selectedPatient()?.id),
   );
 
+  protected readonly selectedPatientEpisodes = computed(() =>
+    this.state.getEpisodesByPatient?.(this.selectedPatient()?.id) ?? [],
+  );
+
+  protected readonly selectedPatientVisitStats = computed(() =>
+    this.state.getPatientVisitStats?.(this.selectedPatient()?.id) ?? null,
+  );
+
+  protected readonly latestDischargedEpisode = computed<PatientEpisode | null>(
+    () => this.selectedPatientEpisodes().find((e) => e.status === 'discharged') ?? null,
+  );
+
+  protected canModifyDischarge(patient: Patient): boolean {
+    if (!this.canManageCareStatus()) return false;
+    if (
+      this.auth.role() === 'recepcion' &&
+      patient.dischargeReason &&
+      CLINICAL_DISCHARGE_REASONS.includes(patient.dischargeReason)
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  private isInactive30d(patientId: string, cutoff30d: string): boolean {
+    const stats = this.state.getPatientVisitStats?.(patientId);
+    if (!stats?.lastVisitDate || stats.lastVisitDate >= cutoff30d) return false;
+    const upcoming = this.state.getUpcomingAppointmentsForPatient?.(patientId).length ?? 0;
+    return upcoming === 0;
+  }
+
+  protected openEditDischargeDialog(patient: Patient): void {
+    const ep = this.latestDischargedEpisode();
+    if (!ep) return;
+    const ref = this.dialogService.open<DischargePatientDialogResult>(
+      DischargePatientDialogComponent,
+      {
+        contentClass:
+          'w-[calc(100vw-1.5rem)] max-w-[520px] max-h-[90dvh] overflow-y-auto p-4 sm:p-6',
+        context: {
+          patient,
+          activeEpisode: null,
+          editEpisode: ep,
+          episodeVisitsCount: 0,
+          upcomingAppointmentsCount: 0,
+          balance: this.state.getPatientBalance(patient.id),
+        } satisfies DischargePatientDialogContext,
+      },
+    );
+
+    ref.closed$.subscribe((result) => {
+      if (result?.updated) {
+        this.showFeedback(`Cierre de alta de ${patient.fullName} actualizado.`);
+      }
+    });
+  }
+
+  protected openDischargeSummaryDialog(patient: Patient): void {
+    const ep = this.latestDischargedEpisode();
+    if (!ep) return;
+    this.dialogService.open<void, DischargeSummaryDialogContext>(
+      DischargeSummaryDialogComponent,
+      {
+        contentClass:
+          'w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] sm:max-w-2xl max-h-[92dvh] overflow-hidden p-4 sm:p-6',
+        context: {
+          patient,
+          episode: ep,
+          evolutions: this.patientEvolutions(),
+          todayIso: this.state.todayIso,
+        },
+      },
+    );
+  }
+
+  protected requestRevertDischarge(patientId: string): void {
+    this.confirmingRevertPatientId.set(patientId);
+  }
+
+  protected cancelRevertDischarge(): void {
+    if (this.revertingDischarge()) return;
+    this.confirmingRevertPatientId.set(null);
+  }
+
+  protected async confirmRevertDischarge(patient: Patient): Promise<void> {
+    if (this.revertingDischarge() || !this.state.revertPatientDischarge) return;
+    this.revertingDischarge.set(true);
+    try {
+      const ep = this.latestDischargedEpisode();
+      const res = await this.state.revertPatientDischarge(patient.id, ep?.id);
+      if (res.ok) {
+        this.confirmingRevertPatientId.set(null);
+        this.quickFilter.set('active');
+        this.showFeedback(
+          `Alta revertida · ${patient.fullName} vuelve a estar activo en Episodio #${res.episode?.episodeNumber ?? 1}.`,
+        );
+      } else {
+        this.showFeedback(res.error ?? 'No se pudo revertir el alta.');
+      }
+    } finally {
+      this.revertingDischarge.set(false);
+    }
+  }
+
+  protected formatDischargedDate(iso?: string | null): string {
+    if (!iso) return '';
+    return formatEsDate(iso.slice(0, 10));
+  }
+
+  protected openEpisodeEvolution(episodeId: string | null): void {
+    this.selectedEpisodeFilterId.set(episodeId);
+    this.setActiveTab('evolucion');
+  }
+
+  protected openDischargeDialog(patient: Patient): void {
+    const activeEpisode = this.state.getActiveEpisode?.(patient.id) ?? null;
+    const stats = this.state.getPatientVisitStats?.(patient.id);
+    const episodeVisitsCount = activeEpisode
+      ? (stats?.visitsByEpisodeId.get(activeEpisode.id) ?? 0)
+      : (stats?.totalVisits ?? 0);
+    const upcomingCount = this.state.getUpcomingAppointmentsForPatient?.(patient.id).length ?? 0;
+    const inSessionCount = this.state.getInSessionAppointmentsForPatient?.(patient.id).length ?? 0;
+
+    const ref = this.dialogService.open<DischargePatientDialogResult>(
+      DischargePatientDialogComponent,
+      {
+        contentClass:
+          'w-[calc(100vw-1.5rem)] max-w-[520px] max-h-[90dvh] overflow-y-auto p-4 sm:p-6',
+        context: {
+          patient,
+          activeEpisode,
+          episodeVisitsCount,
+          upcomingAppointmentsCount: upcomingCount,
+          inSessionAppointmentsCount: inSessionCount,
+          balance: this.state.getPatientBalance(patient.id),
+        } satisfies DischargePatientDialogContext,
+      },
+    );
+
+    ref.closed$.subscribe((result) => {
+      if (result?.discharged) {
+        const extra =
+          (result.cancelledAppointmentsCount ?? 0) > 0
+            ? ` (${result.cancelledAppointmentsCount} cita(s) futura(s) cancelada(s))`
+            : '';
+        this.showFeedback(`${patient.fullName} dado de alta correctamente${extra}.`);
+      }
+    });
+  }
+
+  protected openReadmitDialog(patient: Patient): void {
+    const episodes = this.state.getEpisodesByPatient?.(patient.id) ?? [];
+    const maxEpNum = episodes.reduce((m, e) => Math.max(m, e.episodeNumber), 0);
+
+    const ref = this.dialogService.open<ReadmitPatientDialogResult>(
+      ReadmitPatientDialogComponent,
+      {
+        contentClass:
+          'w-[calc(100vw-1.5rem)] max-w-[520px] max-h-[90dvh] overflow-y-auto p-4 sm:p-6',
+        context: {
+          patient,
+          nextEpisodeNumber: maxEpNum + 1,
+          lastEpisode: episodes[0] ?? null,
+        } satisfies ReadmitPatientDialogContext,
+      },
+    );
+
+    ref.closed$.subscribe((result) => {
+      if (result?.readmitted) {
+        this.quickFilter.set('active');
+        this.selectedEpisodeFilterId.set(null);
+        this.showFeedback(
+          `${patient.fullName} reactivado · Episodio #${result.episode?.episodeNumber ?? maxEpNum + 1} abierto.`,
+        );
+        if (result.openEvaluation) {
+          this.openCreateHistoryForPatient(patient, 'general', result.episode?.reason);
+        }
+      }
+    });
+  }
+
   protected readonly treatmentStartDate = computed<string | null>(() => {
+    const patient = this.selectedPatient();
+    const episodes = this.selectedPatientEpisodes();
+    const activeEp = episodes.find((e) => e.status === 'active') ?? null;
+    const focusEp =
+      activeEp ?? (patient?.careStatus === 'discharged' ? (episodes[0] ?? null) : null);
+
+    if (focusEp) {
+      const epDates = this.patientEvolutions()
+        .filter((ev) => ev.episodeId === focusEp.id)
+        .map((ev) => ev.date)
+        .filter((d) => Boolean(d))
+        .sort();
+      return epDates[0] ?? focusEp.openedAt ?? null;
+    }
+
     const dates = this.patientEvolutions()
       .map((ev) => ev.date)
       .filter((d) => Boolean(d))
@@ -332,10 +595,16 @@ export class PatientsComponent implements OnDestroy {
   protected readonly treatmentWeeks = computed<number>(() => {
     const start = this.treatmentStartDate();
     if (!start) return 0;
+    const patient = this.selectedPatient();
+    const episodes = this.selectedPatientEpisodes();
+    const endIso =
+      patient?.careStatus === 'discharged'
+        ? (episodes[0]?.closedAt || patient.dischargedAt?.slice(0, 10) || this.state.todayIso)
+        : this.state.todayIso;
     const startMs = Date.parse(start);
-    const todayMs = Date.parse(this.state.todayIso);
-    if (!Number.isFinite(startMs) || !Number.isFinite(todayMs)) return 1;
-    const diffDays = Math.max(0, Math.floor((todayMs - startMs) / 86400000));
+    const endMs = Date.parse(endIso);
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return 1;
+    const diffDays = Math.max(0, Math.floor((endMs - startMs) / 86400000));
     return Math.max(1, Math.ceil((diffDays + 1) / 7));
   });
 
@@ -416,8 +685,10 @@ export class PatientsComponent implements OnDestroy {
   protected openCreateHistoryForPatient(
     patient: Patient,
     kind: HistoryKind = 'general',
+    episodeReasonOverride?: string,
   ): void {
     this.activeHistoryKind.set(kind);
+    const isNewEpisodeEvaluation = Boolean(episodeReasonOverride?.trim());
     const isMinor = Boolean(patient.isMinorWithoutId);
     const prefix = isMinor
       ? patient.representativeDocumentType === 'E'
@@ -447,12 +718,14 @@ export class PatientsComponent implements OnDestroy {
       address: patient.address ?? '',
       email: patient.email ?? '',
       referredBy: patient.referredBy ?? patient.clinicalAssessment.origin,
-      medicalDiagnosis: patient.clinicalAssessment.medicalDiagnosis,
+      medicalDiagnosis: isNewEpisodeEvaluation
+        ? episodeReasonOverride!.trim()
+        : patient.clinicalAssessment.medicalDiagnosis,
       personalHistoryTags: [],
       personalHistoryNotes: '',
       pharmacologicalTags: [],
       pharmacologicalNotes: '',
-      anamnesis: patient.clinicalAssessment.mainSymptom,
+      anamnesis: isNewEpisodeEvaluation ? '' : patient.clinicalAssessment.mainSymptom,
       affectedZones: [],
       evaIntensity: null,
       painTypes: [],
@@ -528,6 +801,7 @@ export class PatientsComponent implements OnDestroy {
           patient,
           histories: this.patientHistories(),
           evolutions: this.patientEvolutions(),
+          episodes: this.selectedPatientEpisodes(),
           resolveTherapistName: (id: string) =>
             this.state.getTherapistById(id)?.fullName ?? 'Fisioterapeuta',
           safetyAlerts: this.clinicalSafetyAlerts(),

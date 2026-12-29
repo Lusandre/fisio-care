@@ -7,7 +7,7 @@ import {
   CLINIC_REPOSITORY,
   ClinicRepository,
 } from '../core/repositories/clinic.repository';
-import { createInitialClinicState } from '../data/mock-clinic.data';
+import { addDaysIso, createInitialClinicState } from '../data/mock-clinic.data';
 import {
   Appointment,
   ClinicPersistedState,
@@ -452,5 +452,262 @@ describe('ClinicStateService', () => {
   it('builds sanitized WhatsApp URLs', () => {
     const url = service.buildWhatsAppUrl('+58 (414) 555-1284', 'Hola Carlos!');
     expect(url).toBe('https://wa.me/584145551284?text=Hola%20Carlos!');
+  });
+
+  it('discharges and readmits patients locally, cancelling future appointments and tracking episodes', async () => {
+    const futureDate = addDaysIso(service.todayIso, 1);
+    const pastTimeToday = '00:00';
+    const pat = makePatient({ id: 'pat-1', careStatus: 'active' });
+    const futureApt = makeAppointment({
+      id: 'apt-future',
+      patientId: 'pat-1',
+      date: futureDate,
+      time: '09:00',
+      status: 'Pendiente',
+    });
+    const earlierTodayApt = makeAppointment({
+      id: 'apt-earlier',
+      patientId: 'pat-1',
+      date: service.todayIso,
+      time: pastTimeToday,
+      status: 'Confirmada',
+    });
+
+    repoMock.loadSnapshot.mockResolvedValueOnce({
+      ...createInitialClinicState(),
+      patients: [pat],
+      appointments: [futureApt, earlierTodayApt],
+      evolutions: [
+        {
+          id: 'ev-1',
+          patientId: 'pat-1',
+          therapistId: 'th-1',
+          episodeId: null,
+          date: '2026-12-01',
+          painScale: 5,
+          mobilityLevel: 'Moderada',
+          mobilityNotes: '',
+          clinicalNotes: 'Sesión 1',
+          homeRoutine: [],
+        },
+      ],
+      payments: [],
+      episodes: [
+        {
+          id: 'ep-1',
+          patientId: 'pat-1',
+          episodeNumber: 1,
+          reason: 'Esguince de tobillo',
+          status: 'active',
+          openedAt: '2026-12-01',
+        },
+      ],
+    });
+
+    await service.refreshFromRepository();
+    // Solo la cita futura de mañana cuenta; la de hoy a las 00:00 no se cancela
+    expect(service.getUpcomingAppointmentsForPatient('pat-1')).toHaveLength(1);
+
+    const disRes = await service.dischargePatient({
+      patientId: 'pat-1',
+      dischargeReason: 'Alta terapéutica',
+      dischargeNotes: 'Recuperado sin dolor',
+      cancelFutureAppointments: true,
+    });
+    expect(disRes.ok).toBe(true);
+    expect(disRes.cancelledCount).toBe(1);
+    expect(service.getPatientById('pat-1')?.careStatus).toBe('discharged');
+    expect(service.appointments().find((a) => a.id === 'apt-future')?.status).toBe('Cancelada');
+    expect(service.appointments().find((a) => a.id === 'apt-earlier')?.status).toBe('Confirmada');
+    // Adopta evolución huérfana (episodeId null) al episodio cerrado
+    expect(service.evolutions().find((e) => e.id === 'ev-1')?.episodeId).toBe('ep-1');
+    expect(service.getActiveEpisode('pat-1')).toBeNull();
+
+    const readmitRes = await service.readmitPatient({
+      patientId: 'pat-1',
+      reason: 'Tendinitis de hombro',
+    });
+    expect(readmitRes.ok).toBe(true);
+    expect(readmitRes.episode?.episodeNumber).toBe(2);
+    expect(service.getPatientById('pat-1')?.careStatus).toBe('active');
+    expect(service.getEpisodesByPatient('pat-1')).toHaveLength(2);
+
+    const stats = service.getPatientVisitStats('pat-1');
+    expect(stats.totalEpisodes).toBe(2);
+    expect(stats.dischargedEpisodes).toBe(1);
+    expect(stats.totalVisits).toBe(1);
+    expect(stats.visitsByEpisodeId.get('ep-1')).toBe(1);
+  });
+
+  it('blocks discharge when patient has an appointment En sala', async () => {
+    const pat = makePatient({ id: 'pat-in-room', careStatus: 'active' });
+    const inRoomApt = makeAppointment({
+      id: 'apt-room',
+      patientId: 'pat-in-room',
+      date: service.todayIso,
+      status: 'En sala',
+    });
+
+    repoMock.loadSnapshot.mockResolvedValueOnce({
+      ...createInitialClinicState(),
+      patients: [pat],
+      appointments: [inRoomApt],
+      evolutions: [],
+      payments: [],
+      episodes: [],
+    });
+
+    await service.refreshFromRepository();
+    expect(service.isPatientInSession('pat-in-room')).toBe(true);
+
+    const disRes = await service.dischargePatient({
+      patientId: 'pat-in-room',
+      dischargeReason: 'Alta terapéutica',
+      cancelFutureAppointments: true,
+    });
+    expect(disRes.ok).toBe(false);
+    expect(disRes.error).toContain('En sala');
+    expect(service.getPatientById('pat-in-room')?.careStatus).toBe('active');
+  });
+
+  it('creates initial Episode #1 automatically in quickCreatePatient (local mode)', async () => {
+    const { patient, error } = await service.quickCreatePatient({
+      fullName: 'Carlos Nuevo',
+      isMinorWithoutId: false,
+      documentType: 'V',
+      documentNumber: '25111222',
+      phone: '+584145550000',
+    });
+
+    expect(error).toBeUndefined();
+    expect(patient).toBeDefined();
+    expect(patient?.careStatus).toBe('active');
+    expect(patient?.activeEpisodeId).toBeTruthy();
+
+    const activeEp = service.getActiveEpisode(patient!.id);
+    expect(activeEp).not.toBeNull();
+    expect(activeEp?.episodeNumber).toBe(1);
+    expect(activeEp?.id).toBe(patient?.activeEpisodeId);
+  });
+
+  it('auto-readmits discharged patient and links medicalHistoryNumber when saving a history', async () => {
+    const dischargedPat = makePatient({
+      id: 'pat-dis',
+      cedula: 'V-20.111.222',
+      phone: '+58 414 111 2222',
+      careStatus: 'discharged',
+      activeEpisodeId: null,
+    });
+
+    repoMock.loadSnapshot.mockResolvedValueOnce({
+      ...createInitialClinicState(),
+      patients: [dischargedPat],
+      appointments: [],
+      evolutions: [],
+      payments: [],
+      episodes: [
+        {
+          id: 'ep-old',
+          patientId: 'pat-dis',
+          episodeNumber: 1,
+          reason: 'Lesión vieja',
+          status: 'discharged',
+          openedAt: '2026-10-01',
+          closedAt: '2026-11-01',
+        },
+      ],
+    });
+
+    await service.refreshFromRepository();
+
+    service.upsertPatientFromHistory({
+      historyNumber: 'HIST-2026-099',
+      fullName: dischargedPat.fullName,
+      cedula: dischargedPat.cedula,
+      phone: dischargedPat.phone,
+      medicalDiagnosis: 'Cervicalgia aguda',
+      mainSymptom: 'Dolor al girar el cuello',
+      affectedZoneLabels: ['Cervical'],
+    });
+
+    await Promise.resolve();
+
+    const updated = service.getPatientById('pat-dis');
+    expect(updated?.careStatus).toBe('active');
+    const activeEp = service.getActiveEpisode('pat-dis');
+    expect(activeEp?.episodeNumber).toBe(2);
+    expect(activeEp?.reason).toBe('Cervicalgia aguda');
+    expect(activeEp?.medicalHistoryNumber).toBe('HIST-2026-099');
+  });
+
+  it('forfeits remaining positive sessions when requested and restores them on revertPatientDischarge', async () => {
+    const pat = makePatient({ id: 'pat-credit', careStatus: 'active' });
+    repoMock.loadSnapshot.mockResolvedValueOnce({
+      ...createInitialClinicState(),
+      patients: [pat],
+      appointments: [],
+      evolutions: [],
+      payments: [
+        {
+          id: 'pay-credit',
+          date: service.todayIso,
+          time: '09:00',
+          patientId: 'pat-credit',
+          concept: 'Paquete 5 sesiones',
+          conceptType: 'Sesión / Adelanto',
+          sessionsCount: 5,
+          methodId: 'pm-cash-usd',
+          methodName: 'Efectivo USD',
+          currency: 'USD',
+          amountUsd: 150,
+          amountBs: 7800,
+          exchangeRate: 52,
+          status: 'active',
+        },
+      ],
+      episodes: [
+        {
+          id: 'ep-credit-1',
+          patientId: 'pat-credit',
+          episodeNumber: 1,
+          reason: 'Lumbalgia',
+          status: 'active',
+          openedAt: '2026-12-01',
+        },
+      ],
+    });
+
+    await service.refreshFromRepository();
+    expect(service.getPatientBalance('pat-credit').sessionsBalance).toBe(5);
+
+    const disRes = await service.dischargePatient({
+      patientId: 'pat-credit',
+      dischargeReason: 'Alta voluntaria',
+      dischargeNotes: 'Reembolso acordado',
+      cancelFutureAppointments: false,
+      forfeitRemainingSessions: true,
+    });
+    expect(disRes.ok).toBe(true);
+    expect(disRes.forfeitedSessions).toBe(5);
+    expect(service.getPatientBalance('pat-credit').sessionsBalance).toBe(0);
+    expect(service.getPatientById('pat-credit')?.activePackage).toBeNull();
+
+    // Editar nota de cierre
+    const editRes = await service.updateEpisodeDischargeInfo({
+      episodeId: 'ep-credit-1',
+      dischargeReason: 'Otro',
+      dischargeNotes: 'Cierre actualizado',
+    });
+    expect(editRes.ok).toBe(true);
+    expect(service.getPatientById('pat-credit')?.dischargeReason).toBe('Otro');
+    expect(service.getPatientById('pat-credit')?.dischargeNotes).toBe('Cierre actualizado');
+
+    // Revertir alta por error: reabre el mismo episodio #1 y devuelve el saldo
+    const revertRes = await service.revertPatientDischarge('pat-credit', 'ep-credit-1');
+    expect(revertRes.ok).toBe(true);
+    expect(revertRes.episode?.episodeNumber).toBe(1);
+    expect(service.getPatientById('pat-credit')?.careStatus).toBe('active');
+    expect(service.getEpisodesByPatient('pat-credit')).toHaveLength(1);
+    expect(service.getPatientBalance('pat-credit').sessionsBalance).toBe(5);
   });
 });

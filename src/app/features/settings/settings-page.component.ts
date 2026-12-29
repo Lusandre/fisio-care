@@ -58,4 +58,11 @@ export class SettingsPageComponent {
     if (!role) return [];
     return SETTINGS_TABS.filter((tab) => tab.allowedRoles.includes(role));
   });
+
+  protected readonly subtitle = computed(() => {
+    const hasCatalogs = this.visibleTabs().some((t) => t.route === '/configuracion/catalogos');
+    return hasCatalogs
+      ? 'Administra los mensajes preconfigurados, tarifas de sesiones y catálogos clínicos.'
+      : 'Administra los mensajes preconfigurados y tarifas de sesiones de la clínica.';
+  });
 }

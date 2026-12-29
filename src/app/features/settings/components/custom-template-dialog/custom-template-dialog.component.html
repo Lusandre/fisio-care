@@ -15,15 +15,15 @@
         type="text"
         formControlName="name"
         placeholder="Ej. Ubicación de la clínica"
-        class="min-h-11 sm:min-h-9"
+        class="min-h-11 xl:min-h-9"
       />
       @if ((form.controls.name.touched || submitted()) && form.controls.name.invalid) {
-        <hlm-field-error>Ingresa un nombre para identificar la plantilla.</hlm-field-error>
+        <hlm-field-error>Ingresa un nombre válido (máximo 80 caracteres).</hlm-field-error>
       }
     </div>
 
     <div hlmField>
-      <label hlmFieldLabel for="custom-tpl-category">Categoría *</label>
+      <label hlmFieldLabel id="custom-tpl-category-label" for="custom-tpl-category">Categoría *</label>
       <hlm-select
         [value]="form.controls.category.value"
         [itemToString]="categoryItemToString"
@@ -31,7 +31,7 @@
       >
         <hlm-select-trigger
           id="custom-tpl-category"
-          class="min-h-11 w-full sm:min-h-9"
+          class="min-h-11 w-full xl:min-h-9"
           aria-label="Seleccionar categoría de plantilla"
         >
           <hlm-select-value placeholder="Selecciona una categoría" />
@@ -52,14 +52,40 @@
       type="text"
       formControlName="description"
       placeholder="¿Cuándo conviene usar este mensaje?"
-      class="min-h-11 sm:min-h-9"
+      class="min-h-11 xl:min-h-9"
     />
+    @if ((form.controls.description.touched || submitted()) && form.controls.description.invalid) {
+      <hlm-field-error>La descripción no puede superar los 160 caracteres.</hlm-field-error>
+    }
   </div>
 
   <div hlmField>
-    <label hlmFieldLabel for="custom-tpl-body">Mensaje *</label>
+    <div class="flex items-center justify-between gap-2">
+      <label
+        hlmFieldLabel
+        id="custom-tpl-body-label"
+        class="cursor-pointer"
+        (click)="customBodyEditor.focusEditor()"
+      >
+        Mensaje *
+      </label>
+      <span
+        class="text-[11px] tabular-nums"
+        [class.text-destructive]="bodyLength() > 1000"
+        [class.text-muted-foreground]="bodyLength() <= 1000"
+      >
+        {{ bodyLength() }} / 1000
+      </span>
+    </div>
     <app-message-template-editor
+      #customBodyEditor
       inputId="custom-tpl-body"
+      labelledBy="custom-tpl-body-label"
+      [describedBy]="
+        (form.controls.body.touched || submitted()) && form.controls.body.invalid
+          ? 'custom-tpl-body-error'
+          : null
+      "
       placeholder="Escribe el texto del mensaje..."
       [value]="form.controls.body.value"
       [invalid]="(form.controls.body.touched || submitted()) && form.controls.body.invalid"
@@ -67,7 +93,13 @@
       (blurred)="onBodyBlurred()"
     />
     @if ((form.controls.body.touched || submitted()) && form.controls.body.invalid) {
-      <hlm-field-error>El mensaje es obligatorio (mínimo 5 caracteres).</hlm-field-error>
+      <hlm-field-error id="custom-tpl-body-error">
+        @if (form.controls.body.hasError('maxlength')) {
+          El mensaje no puede superar los 1000 caracteres.
+        } @else {
+          El mensaje es obligatorio y debe tener al menos 5 caracteres.
+        }
+      </hlm-field-error>
     }
   </div>
 
@@ -87,7 +119,7 @@
     <hlm-switch
       [checked]="form.controls.isActive.value"
       (checkedChange)="form.controls.isActive.setValue($event)"
-      aria-label="Activar plantilla"
+      aria-label="Plantilla activa y visible en la Agenda"
     />
   </label>
 
@@ -100,7 +132,7 @@
       hlmBtn
       type="button"
       variant="outline"
-      class="min-h-11 sm:min-h-9"
+      class="min-h-11 xl:min-h-9"
       [disabled]="saving()"
       (click)="cancel()"
     >
@@ -109,7 +141,7 @@
     <button
       hlmBtn
       type="submit"
-      class="min-h-11 gap-2 sm:min-h-9"
+      class="min-h-11 gap-2 xl:min-h-9"
       [disabled]="saving()"
     >
       @if (saving()) {

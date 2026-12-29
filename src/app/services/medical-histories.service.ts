@@ -330,6 +330,7 @@ export class MedicalHistoriesService {
 
     // Sincronizar paciente, filiación completa y diagnóstico con ClinicStateService (Agenda / Estación En Sala)
     this.clinicState.upsertPatientFromHistory({
+      historyNumber: saved.historyNumber,
       fullName: saved.fullName,
       cedula: `${saved.cedulaPrefix}${saved.cedulaNumber}`,
       phone: saved.mobilePhone,

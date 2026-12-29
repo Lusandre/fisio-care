@@ -7,11 +7,13 @@ import {
   ClinicalAssessment,
   ClinicPersistedState,
   CurrencyCode,
+  DischargeReason,
   DocumentType,
   ExchangeRateRecord,
   MobilityLevel,
   Patient,
   PatientDominantHand,
+  PatientEpisode,
   PaymentConceptType,
   PaymentLineItem,
   PaymentRecord,
@@ -58,12 +60,34 @@ export interface UpdatePatientBasicInfoDto {
 export interface CreateAppointmentDto {
   patientId: string;
   therapistId: string;
+  episodeId?: string | null;
   date: string;
   time: string;
   durationMinutes?: number;
   type: AppointmentType;
   therapyType: TherapyType;
   notes?: string;
+}
+
+export interface DischargePatientDto {
+  patientId: string;
+  dischargeReason: DischargeReason;
+  dischargeNotes?: string;
+  cancelFutureAppointments: boolean;
+  forfeitRemainingSessions?: boolean;
+}
+
+export interface DischargePatientResult {
+  episode: PatientEpisode;
+  dischargedAt: string;
+  cancelledAppointmentIds: string[];
+  forfeitedSessions?: number;
+}
+
+export interface ReadmitPatientDto {
+  patientId: string;
+  reason: string;
+  medicalHistoryNumber?: string | null;
 }
 
 export type UpdateAppointmentDto = CreateAppointmentDto;
@@ -78,6 +102,7 @@ export interface CreateEvolutionDto {
   appointmentId?: string;
   patientId: string;
   therapistId: string;
+  episodeId?: string | null;
   painScale: number;
   mobilityLevel: MobilityLevel;
   mobilityNotes: string;
@@ -109,6 +134,19 @@ export interface ClinicRepository {
   createPatient(dto: CreatePatientDto): Promise<Patient>;
   completePatientProfile(patientId: string, dto: CompletePatientProfileDto): Promise<Patient>;
   updatePatientBasicInfo(patientId: string, dto: UpdatePatientBasicInfoDto): Promise<Patient>;
+  dischargePatient?(dto: DischargePatientDto): Promise<DischargePatientResult>;
+  readmitPatient?(dto: ReadmitPatientDto): Promise<PatientEpisode>;
+  revertPatientDischarge?(patientId: string, episodeId?: string): Promise<PatientEpisode>;
+  updateEpisodeDischargeInfo?(
+    episodeId: string,
+    dischargeReason: DischargeReason,
+    dischargeNotes?: string,
+  ): Promise<PatientEpisode>;
+  updateEpisodeReason?(
+    episodeId: string,
+    reason: string,
+    medicalHistoryNumber?: string | null,
+  ): Promise<void>;
   updateAssessment(patientId: string, assessment: ClinicalAssessment): Promise<void>;
   createAppointment(dto: CreateAppointmentDto): Promise<Appointment>;
   updateAppointment(appointmentId: string, dto: UpdateAppointmentDto): Promise<Appointment>;

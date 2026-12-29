@@ -12,14 +12,18 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideAlertCircle,
+  lucideArrowLeft,
   lucideCalendarCheck,
   lucideCheckCircle2,
   lucideEye,
   lucideMessageCircle,
   lucidePlus,
+  lucideRefreshCw,
   lucideRotateCcw,
   lucideSave,
   lucideTrash2,
+  lucideWifiOff,
+  lucideX,
 } from '@ng-icons/lucide';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
@@ -50,6 +54,10 @@ import {
 } from '../../../../shared/components/message-preview-dialog/message-preview-dialog.component';
 
 type CategoryFilter = 'all' | MessageTemplateCategory;
+type PendingSwitch =
+  | { type: 'template'; template: MessageTemplate }
+  | { type: 'filter'; filter: CategoryFilter }
+  | { type: 'mobileBack' };
 
 @Component({
   selector: 'app-message-templates-settings',
@@ -78,6 +86,10 @@ type CategoryFilter = 'all' | MessageTemplateCategory;
       lucideCheckCircle2,
       lucideAlertCircle,
       lucideEye,
+      lucideArrowLeft,
+      lucideRefreshCw,
+      lucideWifiOff,
+      lucideX,
     }),
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -89,22 +101,48 @@ export class MessageTemplatesSettingsComponent {
   protected readonly templateService = inject(MessageTemplateService);
 
   protected readonly categoryFilter = signal<CategoryFilter>('all');
+  protected readonly mobileView = signal<'list' | 'editor'>('list');
   protected readonly submitted = signal(false);
   protected readonly confirmingDelete = signal(false);
+  protected readonly confirmingReset = signal(false);
+  protected readonly pendingSwitch = signal<PendingSwitch | null>(null);
   protected readonly feedbackMessage = signal<string | null>(null);
   protected readonly actionType = signal<'save' | 'reset' | 'delete' | null>(null);
 
   protected readonly form = this.fb.nonNullable.group({
-    name: ['', [Validators.required, Validators.maxLength(80)]],
+    name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(80)]],
     category: ['confirmacion_cita' as MessageTemplateCategory, [Validators.required]],
     description: ['', [Validators.maxLength(160)]],
-    body: ['', [Validators.required, Validators.minLength(5), Validators.maxLength(1000)]],
+    body: [
+      '',
+      [
+        Validators.required,
+        Validators.pattern(/\S/),
+        Validators.minLength(5),
+        Validators.maxLength(1000),
+      ],
+    ],
     isActive: [true],
   });
 
   private readonly bodyValue = toSignal(this.form.controls.body.valueChanges, {
     initialValue: this.form.controls.body.value,
   });
+
+  private readonly formChangeTick = toSignal(this.form.valueChanges, {
+    initialValue: null,
+  });
+
+  private readonly dirtyOverride = signal(0);
+  private lastPatchedKey: string | null = null;
+
+  protected readonly isDirty = computed(() => {
+    this.formChangeTick();
+    this.dirtyOverride();
+    return this.form.dirty;
+  });
+
+  protected readonly bodyLength = computed(() => this.bodyValue().length);
 
   protected readonly filteredTemplates = computed(() => {
     const filter = this.categoryFilter();
@@ -141,23 +179,69 @@ export class MessageTemplatesSettingsComponent {
   constructor() {
     effect(() => {
       const selected = this.selectedTemplate();
-      if (!selected) return;
-      this.patchFormFromTemplate(selected);
+      if (!selected) {
+        this.lastPatchedKey = null;
+        return;
+      }
+      const key = `${selected.id}|${selected.updatedAt}`;
+      // Evita sobrescribir cambios en curso si ocurre un reload en segundo plano
+      if (this.lastPatchedKey?.startsWith(`${selected.id}|`) && this.form.dirty) {
+        return;
+      }
+      if (this.lastPatchedKey !== key) {
+        this.lastPatchedKey = key;
+        this.patchFormFromTemplate(selected);
+      }
     });
   }
 
   protected setFilter(filter: CategoryFilter): void {
-    this.categoryFilter.set(filter);
-    this.confirmingDelete.set(false);
-    this.feedbackMessage.set(null);
+    if (filter === this.categoryFilter()) return;
+    if (this.form.dirty) {
+      this.pendingSwitch.set({ type: 'filter', filter });
+      return;
+    }
+    this.applyFilter(filter);
   }
 
   protected selectTemplate(tpl: MessageTemplate): void {
-    this.selectedId.set(tpl.id);
-    this.submitted.set(false);
-    this.confirmingDelete.set(false);
-    this.feedbackMessage.set(null);
-    this.patchFormFromTemplate(tpl);
+    if (this.selectedTemplate()?.id === tpl.id) {
+      this.mobileView.set('editor');
+      return;
+    }
+    if (this.form.dirty) {
+      this.pendingSwitch.set({ type: 'template', template: tpl });
+      return;
+    }
+    this.applyTemplateSelection(tpl);
+  }
+
+  protected backToMobileList(): void {
+    if (this.form.dirty) {
+      this.pendingSwitch.set({ type: 'mobileBack' });
+      return;
+    }
+    this.mobileView.set('list');
+  }
+
+  protected confirmPendingSwitch(): void {
+    const pending = this.pendingSwitch();
+    if (!pending) return;
+    this.pendingSwitch.set(null);
+    this.form.markAsPristine();
+    this.dirtyOverride.update((v) => v + 1);
+
+    if (pending.type === 'template') {
+      this.applyTemplateSelection(pending.template);
+    } else if (pending.type === 'filter') {
+      this.applyFilter(pending.filter);
+    } else {
+      this.mobileView.set('list');
+    }
+  }
+
+  protected cancelPendingSwitch(): void {
+    this.pendingSwitch.set(null);
   }
 
   protected onCategoryChange(
@@ -167,12 +251,14 @@ export class MessageTemplatesSettingsComponent {
     if (next) {
       this.form.controls.category.setValue(next);
       this.form.controls.category.markAsDirty();
+      this.dirtyOverride.update((v) => v + 1);
     }
   }
 
   protected onBodyChange(nextBody: string): void {
     this.form.controls.body.setValue(nextBody);
     this.form.controls.body.markAsDirty();
+    this.dirtyOverride.update((v) => v + 1);
   }
 
   protected onBodyBlurred(): void {
@@ -197,14 +283,14 @@ export class MessageTemplatesSettingsComponent {
     this.dialogService.open(MessagePreviewDialogComponent, {
       context,
       contentClass:
-        'w-[calc(100vw-1.5rem)] max-w-[460px] max-h-[90dvh] overflow-y-auto p-4 sm:p-6',
+        'w-[calc(100vw-1.5rem)] max-w-[460px] max-h-[90dvh] overflow-y-auto [scrollbar-gutter:stable] p-4 sm:p-6',
     });
   }
 
   protected openCreateDialog(): void {
     const dialogRef = this.dialogService.open(CustomTemplateDialogComponent, {
       contentClass:
-        'w-[calc(100vw-1.5rem)] max-w-[540px] max-h-[90dvh] overflow-y-auto p-4 sm:p-6',
+        'w-[calc(100vw-1.5rem)] max-w-[540px] max-h-[90dvh] overflow-y-auto [scrollbar-gutter:stable] p-4 sm:p-6',
     });
 
     dialogRef.closed$.subscribe((rawResult) => {
@@ -212,6 +298,7 @@ export class MessageTemplatesSettingsComponent {
       if (result?.created) {
         this.categoryFilter.set('all');
         this.selectedId.set(result.created.id);
+        this.mobileView.set('editor');
         this.showFeedback(`Plantilla "${result.created.name}" creada correctamente.`);
       }
     });
@@ -233,15 +320,18 @@ export class MessageTemplatesSettingsComponent {
     try {
       const value = this.form.getRawValue();
       const ok = await this.templateService.saveTemplate(current.id, {
-        name: value.name,
+        name: value.name.trim(),
         category: value.category,
-        description: value.description,
-        body: value.body,
+        description: value.description.trim(),
+        body: value.body.trim(),
         isActive: value.isActive,
       });
 
       if (ok) {
         this.form.markAsPristine();
+        this.dirtyOverride.update((v) => v + 1);
+        this.confirmingReset.set(false);
+        this.pendingSwitch.set(null);
         this.showFeedback('Plantilla guardada y disponible inmediatamente en la Agenda.');
       }
     } finally {
@@ -253,11 +343,25 @@ export class MessageTemplatesSettingsComponent {
     const current = this.selectedTemplate();
     if (!current || !current.isSystem) return;
 
+    if (!this.confirmingReset()) {
+      this.confirmingReset.set(true);
+      return;
+    }
+
     this.feedbackMessage.set(null);
     this.actionType.set('reset');
     try {
       const ok = await this.templateService.resetSystemTemplate(current);
       if (ok) {
+        this.confirmingReset.set(false);
+        this.form.markAsPristine();
+        this.dirtyOverride.update((v) => v + 1);
+        this.lastPatchedKey = null;
+        const refreshed = this.selectedTemplate();
+        if (refreshed) {
+          this.lastPatchedKey = `${refreshed.id}|${refreshed.updatedAt}`;
+          this.patchFormFromTemplate(refreshed);
+        }
         this.showFeedback('Se restauró el mensaje predeterminado.');
       }
     } finally {
@@ -280,7 +384,12 @@ export class MessageTemplatesSettingsComponent {
       const ok = await this.templateService.deleteCustomTemplate(current.id);
       if (ok) {
         this.confirmingDelete.set(false);
-        this.selectedId.set(null);
+        this.form.markAsPristine();
+        this.dirtyOverride.update((v) => v + 1);
+        this.lastPatchedKey = null;
+        if (!this.filteredTemplates().length) {
+          this.mobileView.set('list');
+        }
         this.showFeedback(`Plantilla "${current.name}" eliminada.`);
       }
     } finally {
@@ -288,11 +397,40 @@ export class MessageTemplatesSettingsComponent {
     }
   }
 
+  protected retryReload(): void {
+    this.feedbackMessage.set(null);
+    void this.templateService.reload();
+  }
+
+  protected dismissFeedback(): void {
+    this.feedbackMessage.set(null);
+  }
+
   protected readonly categoryItemToString = (category: MessageTemplateCategory): string =>
     category === 'confirmacion_cita' ? 'Confirmación de cita' : 'Mensaje WhatsApp';
 
   protected categoryLabel(category: MessageTemplateCategory): string {
     return category === 'confirmacion_cita' ? 'Confirmación de cita' : 'WhatsApp';
+  }
+
+  private applyFilter(filter: CategoryFilter): void {
+    this.categoryFilter.set(filter);
+    this.confirmingDelete.set(false);
+    this.confirmingReset.set(false);
+    this.pendingSwitch.set(null);
+    this.feedbackMessage.set(null);
+  }
+
+  private applyTemplateSelection(tpl: MessageTemplate): void {
+    this.selectedId.set(tpl.id);
+    this.mobileView.set('editor');
+    this.submitted.set(false);
+    this.confirmingDelete.set(false);
+    this.confirmingReset.set(false);
+    this.pendingSwitch.set(null);
+    this.feedbackMessage.set(null);
+    this.lastPatchedKey = `${tpl.id}|${tpl.updatedAt}`;
+    this.patchFormFromTemplate(tpl);
   }
 
   private patchFormFromTemplate(tpl: MessageTemplate): void {
@@ -306,6 +444,7 @@ export class MessageTemplatesSettingsComponent {
       },
       { emitEvent: true },
     );
+    this.dirtyOverride.update((v) => v + 1);
   }
 
   private showFeedback(message: string): void {

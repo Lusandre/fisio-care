@@ -14,28 +14,27 @@
       hlmBtn
       type="button"
       size="sm"
-      class="min-h-11 shrink-0 gap-1.5 sm:min-h-9"
+      class="min-h-11 shrink-0 gap-1.5 xl:min-h-9"
       (click)="openCreateDialog()"
     >
       <ng-icon name="lucidePlus" size="16" aria-hidden="true" />
-      Nueva plantilla WS
+      Nueva plantilla
     </button>
   </div>
 
   <!-- Filtros por categoría -->
   <div
-    role="tablist"
+    role="group"
     aria-label="Filtrar plantillas por categoría"
     class="flex flex-wrap items-center gap-2"
   >
     <button
       hlmBtn
       type="button"
-      role="tab"
-      [attr.aria-selected]="categoryFilter() === 'all'"
+      [attr.aria-pressed]="categoryFilter() === 'all'"
       [variant]="categoryFilter() === 'all' ? 'default' : 'outline'"
       size="sm"
-      class="min-h-11 gap-2 sm:min-h-9"
+      class="min-h-11 gap-2 xl:min-h-9"
       (click)="setFilter('all')"
     >
       <span>Todas</span>
@@ -51,11 +50,10 @@
     <button
       hlmBtn
       type="button"
-      role="tab"
-      [attr.aria-selected]="categoryFilter() === 'confirmacion_cita'"
+      [attr.aria-pressed]="categoryFilter() === 'confirmacion_cita'"
       [variant]="categoryFilter() === 'confirmacion_cita' ? 'default' : 'outline'"
       size="sm"
-      class="min-h-11 gap-2 sm:min-h-9"
+      class="min-h-11 gap-2 xl:min-h-9"
       (click)="setFilter('confirmacion_cita')"
     >
       <ng-icon name="lucideCalendarCheck" size="15" aria-hidden="true" />
@@ -72,11 +70,10 @@
     <button
       hlmBtn
       type="button"
-      role="tab"
-      [attr.aria-selected]="categoryFilter() === 'whatsapp'"
+      [attr.aria-pressed]="categoryFilter() === 'whatsapp'"
       [variant]="categoryFilter() === 'whatsapp' ? 'default' : 'outline'"
       size="sm"
-      class="min-h-11 gap-2 sm:min-h-9"
+      class="min-h-11 gap-2 xl:min-h-9"
       (click)="setFilter('whatsapp')"
     >
       <ng-icon name="lucideMessageCircle" size="15" aria-hidden="true" />
@@ -91,13 +88,86 @@
     </button>
   </div>
 
+  <!-- Confirmación de cambios sin guardar -->
+  @if (pendingSwitch()) {
+    <div
+      role="alert"
+      class="border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-100 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-xs"
+    >
+      <div class="flex items-center gap-2 font-medium">
+        <ng-icon name="lucideAlertCircle" size="16" class="shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
+        <span>Tienes cambios sin guardar en esta plantilla. ¿Deseas descartarlos?</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          size="sm"
+          class="min-h-11 text-xs xl:min-h-8"
+          (click)="cancelPendingSwitch()"
+        >
+          Seguir editando
+        </button>
+        <button
+          hlmBtn
+          type="button"
+          variant="destructive"
+          size="sm"
+          class="min-h-11 text-xs xl:min-h-8"
+          (click)="confirmPendingSwitch()"
+        >
+          Descartar cambios
+        </button>
+      </div>
+    </div>
+  }
+
   @if (templateService.errorMessage(); as error) {
     <div
       role="alert"
-      class="border-destructive/30 bg-destructive/10 text-destructive flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium"
+      class="border-destructive/30 bg-destructive/10 text-destructive flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium"
     >
-      <ng-icon name="lucideAlertCircle" size="16" class="shrink-0" aria-hidden="true" />
-      <span>{{ error }}</span>
+      <div class="flex items-center gap-2">
+        <ng-icon name="lucideAlertCircle" size="16" class="shrink-0" aria-hidden="true" />
+        <span>{{ error }}</span>
+      </div>
+      <button
+        hlmBtn
+        type="button"
+        variant="outline"
+        size="sm"
+        class="border-destructive/40 text-destructive hover:bg-destructive/10 min-h-11 gap-1.5 text-xs xl:min-h-8"
+        (click)="retryReload()"
+      >
+        <ng-icon name="lucideRefreshCw" size="13" aria-hidden="true" />
+        Reintentar
+      </button>
+    </div>
+  }
+
+  @if (templateService.usingLocalFallback()) {
+    <div
+      role="status"
+      class="border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-xs"
+    >
+      <div class="flex items-center gap-2">
+        <ng-icon name="lucideWifiOff" size="16" class="shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
+        <span>
+          Mostrando plantillas en caché local (sin conexión con el servidor). Los cambios en este modo no se sincronizan automáticamente.
+        </span>
+      </div>
+      <button
+        hlmBtn
+        type="button"
+        variant="outline"
+        size="sm"
+        class="min-h-11 gap-1.5 text-xs xl:min-h-8"
+        (click)="retryReload()"
+      >
+        <ng-icon name="lucideRefreshCw" size="13" aria-hidden="true" />
+        Reintentar conexión
+      </button>
     </div>
   }
 
@@ -105,268 +175,374 @@
     <div
       role="status"
       aria-live="polite"
-      class="border-primary/30 bg-primary/10 text-primary flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium"
+      class="border-primary/30 bg-primary/10 text-primary flex items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium"
     >
-      <ng-icon name="lucideCheckCircle2" size="16" class="shrink-0" aria-hidden="true" />
-      <span>{{ feedback }}</span>
+      <div class="flex items-center gap-2">
+        <ng-icon name="lucideCheckCircle2" size="16" class="shrink-0" aria-hidden="true" />
+        <span>{{ feedback }}</span>
+      </div>
+      <button
+        hlmBtn
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        class="min-h-11 min-w-11 xl:min-h-8 xl:min-w-8"
+        aria-label="Cerrar notificación"
+        (click)="dismissFeedback()"
+      >
+        <ng-icon name="lucideX" size="14" aria-hidden="true" />
+      </button>
     </div>
   }
 
-  <!-- Layout maestro-detalle responsive -->
-  <div class="grid grid-cols-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
-    <!-- Lista de plantillas -->
-    <aside
-      aria-label="Lista de plantillas de mensajes"
-      class="flex flex-col gap-2.5 lg:max-h-[680px] lg:overflow-y-auto lg:pe-1 lg:[scrollbar-gutter:stable]"
-    >
-      @for (tpl of filteredTemplates(); track tpl.id) {
-        @let isSelected = selectedTemplate()?.id === tpl.id;
-        <button
-          type="button"
-          (click)="selectTemplate(tpl)"
-          [attr.aria-current]="isSelected ? 'true' : null"
-          [class.border-primary]="isSelected"
-          [class.bg-primary/5]="isSelected"
-          [class.border-border]="!isSelected"
-          [class.bg-card]="!isSelected"
-          [class.opacity-65]="!tpl.isActive"
-          class="hover:bg-muted/50 focus-visible:outline-primary flex min-h-11 w-full flex-col gap-1.5 rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+  @if (templateService.loading() && templateService.templates().length === 0) {
+    <div role="status" aria-live="polite" class="text-muted-foreground flex items-center gap-2 py-8 text-sm">
+      <hlm-spinner />
+      Cargando plantillas de mensajes...
+    </div>
+  } @else {
+    <!-- Layout maestro-detalle responsive (drill-down en móvil < lg, 2 columnas en desktop) -->
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
+      <!-- Lista de plantillas -->
+      <aside
+        aria-label="Lista de plantillas de mensajes"
+        class="flex flex-col gap-2.5 lg:flex lg:max-h-[680px] lg:overflow-y-auto lg:pe-1 lg:[scrollbar-gutter:stable]"
+        [class.hidden]="mobileView() === 'editor'"
+      >
+        @for (tpl of filteredTemplates(); track tpl.id) {
+          @let isSelected = selectedTemplate()?.id === tpl.id;
+          <button
+            type="button"
+            (click)="selectTemplate(tpl)"
+            [attr.aria-current]="isSelected ? 'true' : null"
+            [class.border-primary]="isSelected"
+            [class.bg-primary/5]="isSelected"
+            [class.border-border]="!isSelected"
+            [class.bg-card]="!isSelected && tpl.isActive"
+            [class.bg-muted/30]="!isSelected && !tpl.isActive"
+            class="hover:bg-muted/50 focus-visible:outline-primary flex min-h-11 w-full flex-col gap-1.5 rounded-xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <span class="text-foreground text-sm font-semibold leading-snug">
+                {{ tpl.name }}
+              </span>
+              @if (!tpl.isActive) {
+                <span hlmBadge variant="secondary" class="shrink-0 text-[10px]">Inactiva</span>
+              }
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span hlmBadge variant="outline" class="text-[10px]">
+                {{ categoryLabel(tpl.category) }}
+              </span>
+              @if (tpl.isSystem) {
+                <span hlmBadge variant="secondary" class="text-[10px]">Predeterminada</span>
+              }
+            </div>
+
+            <p class="text-muted-foreground line-clamp-2 text-xs leading-relaxed">
+              @for (seg of getBodySegments(tpl.body); track $index) {
+                @if (seg.type === 'variable') {
+                  <span class="bg-primary/10 text-primary mx-0.5 inline-block rounded px-1 py-0 text-[10px] font-semibold">
+                    {{ seg.value }}
+                  </span>
+                } @else {
+                  <span>{{ seg.value }}</span>
+                }
+              }
+            </p>
+          </button>
+        } @empty {
+          <div class="border-border bg-card text-muted-foreground rounded-xl border p-6 text-center text-xs">
+            No hay plantillas en esta categoría. Usa «Nueva plantilla» para crear una.
+          </div>
+        }
+      </aside>
+
+      <!-- Panel editor de la plantilla seleccionada -->
+      @if (selectedTemplate(); as current) {
+        <div
+          class="flex flex-col gap-3 lg:block"
+          [class.hidden]="mobileView() !== 'editor'"
         >
-          <div class="flex items-start justify-between gap-2">
-            <span class="text-foreground text-sm font-semibold leading-snug">
-              {{ tpl.name }}
-            </span>
-            @if (!tpl.isActive) {
-              <span hlmBadge variant="secondary" class="shrink-0 text-[10px]">Inactiva</span>
+          <!-- Volver a la lista en móvil/tablet (< lg) -->
+          <div class="flex items-center justify-between gap-2 lg:hidden">
+            <button
+              hlmBtn
+              type="button"
+              variant="outline"
+              size="sm"
+              class="min-h-11 gap-1.5"
+              (click)="backToMobileList()"
+            >
+              <ng-icon name="lucideArrowLeft" size="15" aria-hidden="true" />
+              <span>Volver a plantillas</span>
+            </button>
+
+            @if (isDirty()) {
+              <span hlmBadge variant="secondary" class="text-[11px]">Sin guardar</span>
             }
           </div>
 
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span hlmBadge variant="outline" class="text-[10px]">
-              {{ categoryLabel(tpl.category) }}
-            </span>
-            @if (tpl.isSystem) {
-              <span hlmBadge variant="secondary" class="text-[10px]">Sistema</span>
-            }
-          </div>
-
-          <p class="text-muted-foreground line-clamp-2 text-xs leading-relaxed">
-            @for (seg of getBodySegments(tpl.body); track $index) {
-              @if (seg.type === 'variable') {
-                <span class="bg-primary/10 text-primary mx-0.5 inline-block rounded px-1 py-0 text-[10px] font-semibold">
-                  {{ seg.value }}
-                </span>
-              } @else {
-                <span>{{ seg.value }}</span>
-              }
-            }
-          </p>
-        </button>
-      } @empty {
-        <div class="border-border bg-card text-muted-foreground rounded-xl border p-6 text-center text-xs">
-          No hay plantillas en esta categoría. Usa «Nueva plantilla WS» para crear una.
-        </div>
-      }
-    </aside>
-
-    <!-- Panel editor de la plantilla seleccionada -->
-    @if (selectedTemplate(); as current) {
-      <section hlmCard class="gap-4 py-4 sm:py-5">
-        <div hlmCardHeader class="border-border border-b pb-4">
-          <div class="flex flex-wrap items-center gap-2">
-            <h3 hlmCardTitle class="text-base">{{ current.name }}</h3>
-            @if (current.isSystem) {
-              <span hlmBadge variant="secondary" class="text-[10px]">Predeterminada</span>
-            }
-          </div>
-          <p hlmCardDescription>
-            Edita el texto e inserta variables dinámicas que se completarán automáticamente con los datos de la cita.
-          </p>
-          <div hlmCardAction>
-            <label class="flex min-h-11 cursor-pointer items-center gap-2 text-xs sm:min-h-9">
-              <hlm-switch
-                [checked]="form.controls.isActive.value"
-                (checkedChange)="form.controls.isActive.setValue($event); form.controls.isActive.markAsDirty()"
-                [attr.aria-label]="'Activar o desactivar ' + current.name"
-              />
-              <span class="text-muted-foreground font-medium">
-                {{ form.controls.isActive.value ? 'Activa' : 'Inactiva' }}
-              </span>
-            </label>
-          </div>
-        </div>
-
-        <form [formGroup]="form" (ngSubmit)="saveCurrent()" hlmCardContent class="flex flex-col gap-4">
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div hlmField>
-              <label hlmFieldLabel for="tpl-name">Nombre *</label>
-              <input
-                hlmInput
-                id="tpl-name"
-                type="text"
-                formControlName="name"
-                class="min-h-11 sm:min-h-9"
-              />
-              @if ((form.controls.name.touched || submitted()) && form.controls.name.invalid) {
-                <hlm-field-error>El nombre de la plantilla es obligatorio.</hlm-field-error>
-              }
+          <section hlmCard class="gap-4 py-4 sm:py-5">
+            <div hlmCardHeader class="border-border border-b pb-4">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 hlmCardTitle class="text-base">{{ current.name }}</h3>
+                @if (current.isSystem) {
+                  <span hlmBadge variant="secondary" class="text-[10px]">Predeterminada</span>
+                }
+                @if (isDirty()) {
+                  <span
+                    hlmBadge
+                    variant="outline"
+                    class="border-amber-300 bg-amber-50 text-[10px] text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
+                  >
+                    Cambios sin guardar
+                  </span>
+                }
+              </div>
+              <p hlmCardDescription>
+                Edita el texto e inserta variables dinámicas que se completarán automáticamente con los datos de la cita.
+              </p>
+              <div hlmCardAction>
+                <label class="flex min-h-11 cursor-pointer items-center gap-2 text-xs xl:min-h-9">
+                  <hlm-switch
+                    [checked]="form.controls.isActive.value"
+                    (checkedChange)="form.controls.isActive.setValue($event); form.controls.isActive.markAsDirty()"
+                    [attr.aria-label]="'Activar o desactivar ' + current.name"
+                  />
+                  <span class="text-muted-foreground font-medium">
+                    {{ form.controls.isActive.value ? 'Activa' : 'Inactiva' }}
+                  </span>
+                </label>
+              </div>
             </div>
 
-            <div hlmField>
-              <label hlmFieldLabel for="tpl-category">Categoría *</label>
-              <hlm-select
-                [value]="form.controls.category.value"
-                [itemToString]="categoryItemToString"
-                (valueChange)="onCategoryChange($event)"
-              >
-                <hlm-select-trigger
-                  id="tpl-category"
-                  class="min-h-11 w-full sm:min-h-9"
-                  aria-label="Categoría de la plantilla"
-                >
-                  <hlm-select-value placeholder="Categoría" />
-                </hlm-select-trigger>
-                <hlm-select-content *hlmSelectPortal>
-                  <hlm-select-item value="confirmacion_cita">Confirmación de cita</hlm-select-item>
-                  <hlm-select-item value="whatsapp">Mensaje WhatsApp</hlm-select-item>
-                </hlm-select-content>
-              </hlm-select>
-            </div>
-          </div>
-
-          <div hlmField>
-            <label hlmFieldLabel for="tpl-description">Descripción</label>
-            <input
-              hlmInput
-              id="tpl-description"
-              type="text"
-              formControlName="description"
-              placeholder="Breve nota de uso para el equipo..."
-              class="min-h-11 sm:min-h-9"
-            />
-          </div>
-
-          <div hlmField>
-            <label hlmFieldLabel for="tpl-body">Texto del mensaje *</label>
-            <app-message-template-editor
-              inputId="tpl-body"
-              placeholder="Escribe el mensaje que se enviará por WhatsApp..."
-              [value]="form.controls.body.value"
-              [invalid]="(form.controls.body.touched || submitted()) && form.controls.body.invalid"
-              (valueChange)="onBodyChange($event)"
-              (blurred)="onBodyBlurred()"
-            />
-            @if ((form.controls.body.touched || submitted()) && form.controls.body.invalid) {
-              <hlm-field-error>
-                El mensaje es obligatorio y debe tener al menos 5 caracteres.
-              </hlm-field-error>
-            }
-          </div>
-
-          <!-- Vista previa en vivo -->
-          <div class="border-border bg-muted/40 flex flex-col gap-2 rounded-xl border p-3.5">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide">
-                <ng-icon name="lucideMessageCircle" size="14" class="text-primary" aria-hidden="true" />
-                Vista previa en vivo (WhatsApp)
-              </span>
-              <span class="text-muted-foreground text-[11px]">Datos de ejemplo</span>
-            </div>
-
-            <div class="bg-card border-border text-foreground rounded-lg border p-3 text-sm leading-relaxed whitespace-pre-wrap shadow-xs">
-              {{ livePreview() }}
-            </div>
-          </div>
-
-          <hlm-separator />
-
-          <!-- Barra de acciones -->
-          <div class="flex flex-col-reverse gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-            <div class="flex flex-wrap items-center gap-2">
-              @if (current.isSystem) {
-                <button
-                  hlmBtn
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  class="min-h-11 gap-1.5 sm:min-h-9"
-                  [disabled]="isBusy()"
-                  (click)="resetCurrent()"
-                >
-                  @if (isBusy() && actionType() === 'reset') {
-                    <hlm-spinner />
-                    Restaurando...
-                  } @else {
-                    <ng-icon name="lucideRotateCcw" size="14" aria-hidden="true" />
-                    Restaurar predeterminado
+            <form [formGroup]="form" (ngSubmit)="saveCurrent()" hlmCardContent class="flex flex-col gap-4">
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div hlmField>
+                  <label hlmFieldLabel for="tpl-name">Nombre *</label>
+                  <input
+                    hlmInput
+                    id="tpl-name"
+                    type="text"
+                    formControlName="name"
+                    class="min-h-11 xl:min-h-9"
+                  />
+                  @if ((form.controls.name.touched || submitted()) && form.controls.name.invalid) {
+                    <hlm-field-error>El nombre de la plantilla es obligatorio (máximo 80 caracteres).</hlm-field-error>
                   }
-                </button>
-              } @else {
-                <button
-                  hlmBtn
-                  type="button"
-                  [variant]="confirmingDelete() ? 'destructive' : 'outline'"
-                  size="sm"
-                  class="min-h-11 gap-1.5 sm:min-h-9"
-                  [disabled]="isBusy()"
-                  (click)="deleteCurrent()"
-                >
-                  @if (isBusy() && actionType() === 'delete') {
-                    <hlm-spinner />
-                    Eliminando...
-                  } @else {
-                    <ng-icon name="lucideTrash2" size="14" aria-hidden="true" />
-                    {{ confirmingDelete() ? 'Confirmar eliminación' : 'Eliminar plantilla' }}
-                  }
-                </button>
-                @if (confirmingDelete()) {
+                </div>
+
+                <div hlmField>
+                  <label hlmFieldLabel id="tpl-category-label" for="tpl-category">Categoría *</label>
+                  <hlm-select
+                    [value]="form.controls.category.value"
+                    [itemToString]="categoryItemToString"
+                    (valueChange)="onCategoryChange($event)"
+                  >
+                    <hlm-select-trigger
+                      id="tpl-category"
+                      class="min-h-11 w-full xl:min-h-9"
+                      aria-label="Categoría de la plantilla"
+                    >
+                      <hlm-select-value placeholder="Categoría" />
+                    </hlm-select-trigger>
+                    <hlm-select-content *hlmSelectPortal>
+                      <hlm-select-item value="confirmacion_cita">Confirmación de cita</hlm-select-item>
+                      <hlm-select-item value="whatsapp">Mensaje WhatsApp</hlm-select-item>
+                    </hlm-select-content>
+                  </hlm-select>
+                </div>
+              </div>
+
+              <div hlmField>
+                <label hlmFieldLabel for="tpl-description">Descripción</label>
+                <input
+                  hlmInput
+                  id="tpl-description"
+                  type="text"
+                  formControlName="description"
+                  placeholder="Breve nota de uso para el equipo..."
+                  class="min-h-11 xl:min-h-9"
+                />
+                @if ((form.controls.description.touched || submitted()) && form.controls.description.invalid) {
+                  <hlm-field-error>La descripción no puede superar los 160 caracteres.</hlm-field-error>
+                }
+              </div>
+
+              <div hlmField>
+                <div class="flex items-center justify-between gap-2">
+                  <label
+                    hlmFieldLabel
+                    id="tpl-body-label"
+                    class="cursor-pointer"
+                    (click)="bodyEditor.focusEditor()"
+                  >
+                    Texto del mensaje *
+                  </label>
+                  <span
+                    class="text-[11px] tabular-nums"
+                    [class.text-destructive]="bodyLength() > 1000"
+                    [class.text-muted-foreground]="bodyLength() <= 1000"
+                  >
+                    {{ bodyLength() }} / 1000
+                  </span>
+                </div>
+                <app-message-template-editor
+                  #bodyEditor
+                  inputId="tpl-body"
+                  labelledBy="tpl-body-label"
+                  [describedBy]="
+                    (form.controls.body.touched || submitted()) && form.controls.body.invalid
+                      ? 'tpl-body-error'
+                      : null
+                  "
+                  placeholder="Escribe el mensaje que se enviará por WhatsApp..."
+                  [value]="form.controls.body.value"
+                  [invalid]="(form.controls.body.touched || submitted()) && form.controls.body.invalid"
+                  (valueChange)="onBodyChange($event)"
+                  (blurred)="onBodyBlurred()"
+                />
+                @if ((form.controls.body.touched || submitted()) && form.controls.body.invalid) {
+                  <hlm-field-error id="tpl-body-error">
+                    @if (form.controls.body.hasError('maxlength')) {
+                      El mensaje no puede superar los 1000 caracteres.
+                    } @else {
+                      El mensaje es obligatorio y debe tener al menos 5 caracteres.
+                    }
+                  </hlm-field-error>
+                }
+              </div>
+
+              <!-- Vista previa en vivo -->
+              <div class="border-border bg-muted/40 flex flex-col gap-2 rounded-xl border p-3.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-muted-foreground flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide">
+                    <ng-icon name="lucideMessageCircle" size="14" class="text-primary" aria-hidden="true" />
+                    Vista previa en vivo (WhatsApp)
+                  </span>
                   <button
                     hlmBtn
                     type="button"
                     variant="ghost"
                     size="sm"
-                    class="min-h-11 sm:min-h-9"
-                    [disabled]="isBusy()"
-                    (click)="confirmingDelete.set(false)"
+                    class="min-h-11 gap-1.5 text-xs xl:min-h-8"
+                    (click)="openPreviewDialog()"
                   >
-                    Cancelar
+                    <ng-icon name="lucideEye" size="14" aria-hidden="true" />
+                    <span>Ver como chat</span>
                   </button>
-                }
+                </div>
+
+                <div class="bg-card border-border text-foreground rounded-lg border p-3 text-sm leading-relaxed whitespace-pre-wrap shadow-xs">
+                  {{ livePreview() }}
+                </div>
+              </div>
+
+              <hlm-separator />
+
+              <!-- Feedback inline junto a la barra de acciones (visible en móvil sin hacer scroll) -->
+              @if (feedbackMessage(); as inlineFeedback) {
+                <p
+                  role="status"
+                  class="text-primary flex items-center gap-1.5 text-xs font-medium lg:hidden"
+                >
+                  <ng-icon name="lucideCheckCircle2" size="14" class="shrink-0" aria-hidden="true" />
+                  <span>{{ inlineFeedback }}</span>
+                </p>
               }
-            </div>
 
-            <div class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
-              <button
-                hlmBtn
-                type="button"
-                variant="secondary"
-                size="sm"
-                class="min-h-11 gap-1.5 sm:min-h-9"
-                (click)="openPreviewDialog()"
-              >
-                <ng-icon name="lucideEye" size="15" aria-hidden="true" />
-                Previsualizar
-              </button>
+              <!-- Barra de acciones -->
+              <div class="flex flex-col-reverse gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex flex-wrap items-center gap-2">
+                  @if (current.isSystem) {
+                    <button
+                      hlmBtn
+                      type="button"
+                      [variant]="confirmingReset() ? 'destructive' : 'outline'"
+                      size="sm"
+                      class="min-h-11 gap-1.5 xl:min-h-9"
+                      [disabled]="isBusy()"
+                      (click)="resetCurrent()"
+                    >
+                      @if (isBusy() && actionType() === 'reset') {
+                        <hlm-spinner />
+                        Restaurando...
+                      } @else {
+                        <ng-icon name="lucideRotateCcw" size="14" aria-hidden="true" />
+                        {{ confirmingReset() ? 'Confirmar restauración' : 'Restaurar predeterminado' }}
+                      }
+                    </button>
+                    @if (confirmingReset()) {
+                      <button
+                        hlmBtn
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        class="min-h-11 xl:min-h-9"
+                        [disabled]="isBusy()"
+                        (click)="confirmingReset.set(false)"
+                      >
+                        Cancelar
+                      </button>
+                    }
+                  } @else {
+                    <button
+                      hlmBtn
+                      type="button"
+                      [variant]="confirmingDelete() ? 'destructive' : 'outline'"
+                      size="sm"
+                      class="min-h-11 gap-1.5 xl:min-h-9"
+                      [disabled]="isBusy()"
+                      (click)="deleteCurrent()"
+                    >
+                      @if (isBusy() && actionType() === 'delete') {
+                        <hlm-spinner />
+                        Eliminando...
+                      } @else {
+                        <ng-icon name="lucideTrash2" size="14" aria-hidden="true" />
+                        {{ confirmingDelete() ? 'Confirmar eliminación' : 'Eliminar plantilla' }}
+                      }
+                    </button>
+                    @if (confirmingDelete()) {
+                      <button
+                        hlmBtn
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        class="min-h-11 xl:min-h-9"
+                        [disabled]="isBusy()"
+                        (click)="confirmingDelete.set(false)"
+                      >
+                        Cancelar
+                      </button>
+                    }
+                  }
+                </div>
 
-              <button
-                hlmBtn
-                type="submit"
-                size="sm"
-                class="min-h-11 gap-2 sm:min-h-9"
-                [disabled]="isBusy()"
-              >
-                @if (isBusy() && actionType() === 'save') {
-                  <hlm-spinner />
-                  Guardando...
-                } @else {
-                  <ng-icon name="lucideSave" size="15" aria-hidden="true" />
-                  Guardar cambios
-                }
-              </button>
-            </div>
-          </div>
-        </form>
-      </section>
-    }
-  </div>
+                <div class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
+                  <button
+                    hlmBtn
+                    type="submit"
+                    size="sm"
+                    class="min-h-11 gap-2 xl:min-h-9"
+                    [disabled]="isBusy()"
+                  >
+                    @if (isBusy() && actionType() === 'save') {
+                      <hlm-spinner />
+                      Guardando...
+                    } @else {
+                      <ng-icon name="lucideSave" size="15" aria-hidden="true" />
+                      Guardar cambios
+                    }
+                  </button>
+                </div>
+              </div>
+            </form>
+          </section>
+        </div>
+      }
+    </div>
+  }
 </div>

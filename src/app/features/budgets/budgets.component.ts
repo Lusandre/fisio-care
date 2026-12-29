@@ -240,7 +240,8 @@ export class BudgetsComponent implements OnInit {
     if (!patient) return;
 
     const isMinorWithoutId = this.isMinorCedula(patient.cedula);
-    const latestHistory = isMinorWithoutId
+    const activeEpisode = this.clinicState.getActiveEpisode?.(patient.id) ?? null;
+    const candidateHistory = isMinorWithoutId
       ? this.historiesService
           .histories()
           .find(
@@ -249,13 +250,25 @@ export class BudgetsComponent implements OnInit {
           ) ?? null
       : this.historiesService.getHistoriesByCedula(patient.cedula)[0] ?? null;
 
+    // En un reingreso (episodio #2+), evitar precargar una historia vieja anterior a la apertura del episodio actual
+    const isHistoryFromPreviousEpisode = Boolean(
+      candidateHistory &&
+        activeEpisode &&
+        activeEpisode.episodeNumber > 1 &&
+        candidateHistory.historyNumber !== activeEpisode.medicalHistoryNumber &&
+        candidateHistory.admissionDate < activeEpisode.openedAt,
+    );
+    const latestHistory = isHistoryFromPreviousEpisode ? null : candidateHistory;
+
     if (latestHistory) {
       this.applyHistoryToDraft(latestHistory, patient.id);
       return;
     }
 
     const age = this.computeAgeFromBirthDate(patient.birthDate);
-    const cleanDiag = this.sanitizeDiagnosis(patient.clinicalAssessment.medicalDiagnosis);
+    const cleanDiag = isHistoryFromPreviousEpisode
+      ? this.sanitizeDiagnosis(activeEpisode?.reason)
+      : this.sanitizeDiagnosis(patient.clinicalAssessment.medicalDiagnosis);
     this.draft.update((d) => ({
       ...d,
       patientId: patient.id,

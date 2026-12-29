@@ -1,0 +1,99 @@
+<hlm-dialog-header>
+  <h2 hlmDialogTitle class="flex items-center gap-2 text-lg font-bold">
+    <ng-icon name="lucideRotateCcw" size="20" class="text-primary shrink-0" aria-hidden="true" />
+    <span>Nuevo ingreso · Episodio #{{ ctx.nextEpisodeNumber }}</span>
+  </h2>
+  <p hlmDialogDescription class="text-muted-foreground text-xs leading-relaxed">
+    Reactiva a <strong>{{ ctx.patient.fullName }}</strong> abriendo un nuevo episodio clínico separado del anterior para llevar su evolución y conteo de sesiones por motivo.
+  </p>
+</hlm-dialog-header>
+
+<form [formGroup]="form" (ngSubmit)="submit(false)" class="mt-4 flex flex-col gap-4" novalidate>
+  @if (ctx.lastEpisode; as prev) {
+    <div class="border-border bg-muted/40 rounded-xl border px-3.5 py-2.5 text-xs">
+      <p class="text-muted-foreground text-[11px] font-medium">Último episodio cerrado</p>
+      <p class="text-foreground mt-0.5 font-semibold">
+        Episodio #{{ prev.episodeNumber }} · {{ prev.reason }}
+      </p>
+    </div>
+  }
+
+  <div hlmField>
+    <label hlmFieldLabel for="readmit-reason">Motivo o diagnóstico del nuevo ingreso</label>
+    <input
+      hlmInput
+      id="readmit-reason"
+      type="text"
+      formControlName="reason"
+      placeholder="Ej. Tendinitis de hombro izquierdo, Esguince de tobillo..."
+      class="min-h-11 w-full lg:min-h-10"
+    />
+    @if ((submitted() || form.controls.reason.touched) && form.controls.reason.invalid) {
+      @if (form.controls.reason.errors?.['required']) {
+        <hlm-field-error>Indica el motivo del nuevo ingreso para diferenciarlo del anterior.</hlm-field-error>
+      } @else if (form.controls.reason.errors?.['minlength']) {
+        <hlm-field-error>Escribe al menos 3 caracteres.</hlm-field-error>
+      } @else if (form.controls.reason.errors?.['maxlength']) {
+        <hlm-field-error>Máximo 160 caracteres.</hlm-field-error>
+      }
+    }
+  </div>
+
+  <div class="flex flex-wrap gap-1.5">
+    @for (chip of quickChips; track chip) {
+      <button
+        type="button"
+        (click)="applyChip(chip)"
+        class="border-border bg-muted/40 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring min-h-9 cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+      >
+        {{ chip }}
+      </button>
+    }
+  </div>
+
+  @if (errorMessage(); as err) {
+    <div
+      role="alert"
+      class="border-destructive/30 bg-destructive/10 text-destructive flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium"
+    >
+      <ng-icon name="lucideAlertTriangle" size="15" class="shrink-0" aria-hidden="true" />
+      <span>{{ err }}</span>
+    </div>
+  }
+
+  <hlm-dialog-footer class="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      class="min-h-11 lg:min-h-9"
+      [disabled]="saving()"
+      (click)="close()"
+    >
+      Cancelar
+    </button>
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      class="min-h-11 gap-2 lg:min-h-9"
+      [disabled]="saving()"
+      (click)="submit(true)"
+    >
+      <span>Reactivar y abrir valoración</span>
+    </button>
+    <button
+      hlmBtn
+      type="submit"
+      class="min-h-11 gap-2 lg:min-h-9"
+      [disabled]="saving()"
+    >
+      @if (saving()) {
+        <hlm-spinner class="size-4" />
+        <span>Reactivando...</span>
+      } @else {
+        <span>Reactivar paciente</span>
+      }
+    </button>
+  </hlm-dialog-footer>
+</form>

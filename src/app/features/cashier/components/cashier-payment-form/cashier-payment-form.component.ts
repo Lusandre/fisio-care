@@ -33,6 +33,7 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmPopoverImports } from '@spartan-ng/helm/popover';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmSpinner } from '@spartan-ng/helm/spinner';
+import { HlmSwitch } from '@spartan-ng/helm/switch';
 import { BudgetDocument } from '../../../../models/budget.models';
 import {
   Appointment,
@@ -78,6 +79,7 @@ export interface CashierSubmitPayload {
   therapistId: string;
   budgetId: string | null;
   appointmentId?: string;
+  reactivatePatient?: boolean;
   concept: string;
   conceptType: PaymentConceptType;
   sessionsCount: number;
@@ -122,6 +124,7 @@ function normalizeSearch(value: string): string {
     HlmInput,
     HlmLabel,
     HlmSpinner,
+    HlmSwitch,
   ],
   providers: [
     provideIcons({
@@ -191,7 +194,12 @@ export class CashierPaymentFormComponent {
   readonly filteredPatients = computed<Patient[]>(() => {
     const q = normalizeSearch(this.patientSearchQuery());
     const all = this.patients();
-    if (!q) return all.slice(0, 15);
+    const selectedId = this.selectedPatientId();
+    if (!q) {
+      return all
+        .filter((p) => p.careStatus !== 'discharged' || p.id === selectedId)
+        .slice(0, 15);
+    }
     const digits = q.replace(/\D/g, '');
     return all
       .filter((p) => {
@@ -203,6 +211,7 @@ export class CashierPaymentFormComponent {
             (p.representativeDocumentNumber ?? '').includes(digits));
         return nameMatch || cedMatch || digitMatch;
       })
+      .sort((a, b) => (a.careStatus === 'discharged' ? 1 : 0) - (b.careStatus === 'discharged' ? 1 : 0))
       .slice(0, 15);
   });
 
@@ -224,6 +233,13 @@ export class CashierPaymentFormComponent {
 
   readonly chargeMode = signal<CashierChargeMode>('sessions');
   readonly sessionsCount = signal<number>(1);
+  readonly reactivateOnPayment = linkedSignal<boolean>(() => {
+    const pat = this.selectedPatient();
+    if (!pat || pat.careStatus !== 'discharged') return false;
+    if (this.chargeMode() === 'budget') return true;
+    const bal = this.selectedPatientBalance();
+    return this.sessionsCount() > 0 && bal.sessionsBalance + this.sessionsCount() > 0;
+  });
   readonly sessionUnitPriceUsd = linkedSignal<number>(() =>
     this.servicePriceService.defaultSessionPriceUsd(),
   );
@@ -801,6 +817,9 @@ export class CashierPaymentFormComponent {
         therapistId,
         budgetId,
         appointmentId: this.linkedAppointmentId() ?? undefined,
+        ...(this.selectedPatient()?.careStatus === 'discharged' && this.reactivateOnPayment()
+          ? { reactivatePatient: true }
+          : {}),
         concept,
         conceptType,
         sessionsCount,

@@ -78,7 +78,7 @@
             <hlm-select-item value="manual">Ingreso manual (sin vincular)</hlm-select-item>
             @for (pt of filteredPatients(); track pt.id) {
               <hlm-select-item [value]="pt.id">
-                {{ pt.fullName }} ({{ pt.cedula }})
+                {{ pt.fullName }} ({{ pt.cedula }})@if (pt.careStatus === 'discharged') { · De alta }
               </hlm-select-item>
             }
           </hlm-select-content>

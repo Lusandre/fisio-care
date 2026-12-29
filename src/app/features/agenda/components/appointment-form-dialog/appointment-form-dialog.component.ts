@@ -264,6 +264,9 @@ export class AppointmentFormDialogComponent {
   protected readonly notesControl = new FormControl(this.ctx.appointment?.notes ?? '', {
     nonNullable: true,
   });
+  protected readonly readmitReasonControl = new FormControl('', {
+    nonNullable: true,
+  });
   protected readonly formError = signal<string | null>(null);
 
   protected readonly selectedTherapistName = computed(
@@ -333,13 +336,16 @@ export class AppointmentFormDialogComponent {
 
   protected readonly therapistActivePatients = computed<Patient[]>(() => {
     const withTherapist = this.activeWithTherapistIds();
-    return this.state.patients().filter((p) => withTherapist.has(p.id));
+    return this.state
+      .patients()
+      .filter((p) => p.careStatus !== 'discharged' && withTherapist.has(p.id));
   });
 
   protected readonly otherActivePatients = computed<Patient[]>(() => {
     const therapistActiveIds = new Set(this.therapistActivePatients().map((p) => p.id));
     const recentlyActive = this.recentlyActivePatientIds();
     return this.state.patients().filter((p) => {
+      if (p.careStatus === 'discharged') return false;
       if (therapistActiveIds.has(p.id)) return false;
       const bal = this.state.getPatientBalance(p.id);
       const hasActiveBalance =
@@ -371,6 +377,12 @@ export class AppointmentFormDialogComponent {
             (p.representativeDocumentNumber ?? '').includes(digitsOnly));
         return nameMatch || cedulaMatch || repMatch || digitMatch;
       })
+      .sort((a, b) => {
+        const aDis = a.careStatus === 'discharged' ? 1 : 0;
+        const bDis = b.careStatus === 'discharged' ? 1 : 0;
+        if (aDis !== bDis) return aDis - bDis;
+        return a.fullName.localeCompare(b.fullName);
+      })
       .slice(0, 12);
   });
 
@@ -383,7 +395,10 @@ export class AppointmentFormDialogComponent {
     if (therapistActive.length > 0 || otherActive.length > 0) {
       return [...therapistActive, ...otherActive];
     }
-    return this.state.patients().slice(0, 6);
+    return this.state
+      .patients()
+      .filter((p) => p.careStatus !== 'discharged')
+      .slice(0, 6);
   });
 
   protected readonly computedEndTime = computed(() =>
@@ -561,6 +576,10 @@ export class AppointmentFormDialogComponent {
     isQuickCreate: boolean,
   ): AppointmentType {
     if (isQuickCreate || !patientId) {
+      return 'Primera valoración';
+    }
+    const pat = this.state.getPatientById(patientId);
+    if (pat?.careStatus === 'discharged') {
       return 'Primera valoración';
     }
     const bal = this.state.getPatientBalance(patientId);
@@ -758,6 +777,8 @@ export class AppointmentFormDialogComponent {
     try {
       let patientId = this.selectedPatientId();
 
+      let reactivatedEpisodeId: string | undefined;
+
       if (isQuickCreate) {
         const { patient, error } = await this.state.quickCreatePatient({
           fullName: this.quickNameControl.value.trim(),
@@ -778,6 +799,24 @@ export class AppointmentFormDialogComponent {
         patientId = patient.id;
         this.selectedPatientId.set(patient.id);
         this.quickPatientMode.set(false);
+      } else {
+        const existingPat = this.state.getPatientById(patientId);
+        if (existingPat?.careStatus === 'discharged' && this.state.readmitPatient) {
+          const readmitRes = await this.state.readmitPatient({
+            patientId,
+            reason:
+              this.readmitReasonControl.value.trim() ||
+              this.notesControl.value.trim() ||
+              'Nuevo ingreso',
+          });
+          if (!readmitRes.ok) {
+            this.formError.set(
+              readmitRes.error ?? 'No se pudo reactivar al paciente para la cita.',
+            );
+            return;
+          }
+          reactivatedEpisodeId = readmitRes.episode?.id;
+        }
       }
 
       const payload = {
@@ -789,6 +828,7 @@ export class AppointmentFormDialogComponent {
         type: this.appointmentType(),
         therapyType: this.therapyType(),
         notes: this.notesControl.value.trim(),
+        ...(reactivatedEpisodeId ? { episodeId: reactivatedEpisodeId } : {}),
       };
 
       if (this.isEditMode && this.ctx.appointment) {

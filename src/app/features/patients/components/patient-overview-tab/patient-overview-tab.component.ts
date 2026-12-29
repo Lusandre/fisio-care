@@ -3,8 +3,13 @@ import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmTableImports } from '@spartan-ng/helm/table';
-import { Patient, PatientTreatmentBalance } from '../../../../models/clinic.models';
-import { STATUS_BADGE_CLASSES } from '../../patients.utils';
+import {
+  Patient,
+  PatientEpisode,
+  PatientTreatmentBalance,
+  PatientVisitStats,
+} from '../../../../models/clinic.models';
+import { STATUS_BADGE_CLASSES, formatEsDate } from '../../patients.utils';
 
 export interface BillableBalanceRow {
   key: string;
@@ -27,11 +32,19 @@ export class PatientOverviewTabComponent {
   readonly treatmentStartDateFormatted = input<string | null>(null);
   readonly treatmentWeeks = input.required<number>();
   readonly canManageHistories = input<boolean>(false);
+  readonly episodes = input<PatientEpisode[]>([]);
+  readonly visitStats = input<PatientVisitStats | null>(null);
 
   readonly openEvolutionTab = output<void>();
+  readonly viewEpisodeEvolution = output<string | null>();
   readonly startEvaluation = output<void>();
 
   protected readonly badgeClasses = STATUS_BADGE_CLASSES;
+  protected readonly formatEsDate = formatEsDate;
+
+  protected getEpisodeVisits(episodeId: string): number {
+    return this.visitStats()?.visitsByEpisodeId.get(episodeId) ?? 0;
+  }
 
   protected readonly billableRows = computed<BillableBalanceRow[]>(() => {
     const bal = this.balance();

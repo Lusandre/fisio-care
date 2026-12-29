@@ -10,12 +10,15 @@ import {
   ClinicalAssessment,
   ClinicPersistedState,
   CurrencyCode,
+  DischargeReason,
   DocumentType,
   ExchangeRateRecord,
   ExchangeRateSource,
   MobilityLevel,
   Patient,
+  PatientCareStatus,
   PatientDominantHand,
+  PatientEpisode,
   PatientPackage,
   PatientProfileStatus,
   PaymentConceptType,
@@ -33,6 +36,9 @@ import {
   CreateEvolutionDto,
   CreatePatientDto,
   CreatePaymentDto,
+  DischargePatientDto,
+  DischargePatientResult,
+  ReadmitPatientDto,
   RescheduleAppointmentDto,
   UpdateAppointmentDto,
   UpdatePatientBasicInfoDto,
@@ -40,15 +46,17 @@ import {
 import { SupabaseClientService } from './supabase-client.service';
 
 const PATIENTS_SELECT =
-  'id, profile_status, full_name, is_minor_without_id, document_type, document_number, representative_name, representative_document_type, representative_document_number, phone, home_phone, email, birth_date, dominant_hand, occupation, address, referred_by';
+  'id, profile_status, care_status, active_episode_id, discharged_at, discharge_reason, discharge_notes, full_name, is_minor_without_id, document_type, document_number, representative_name, representative_document_type, representative_document_number, phone, home_phone, email, birth_date, dominant_hand, occupation, address, referred_by';
+const EPISODES_SELECT =
+  'id, patient_id, episode_number, reason, medical_history_number, status, opened_at, closed_at, discharge_reason, discharge_notes, discharged_by, forfeited_sessions';
 const PACKAGES_SELECT =
   'id, patient_id, name, total_sessions, remaining_sessions, price_usd, purchased_at';
 const ASSESSMENTS_SELECT =
   'patient_id, weight_kg, height_cm, origin, medical_diagnosis, main_symptom, affected_zones, updated_at';
 const APPOINTMENTS_SELECT =
-  'id, patient_id, therapist_id, appointment_date, appointment_time, duration_minutes, appointment_type, therapy_type, status, notes, package_deducted';
+  'id, patient_id, therapist_id, episode_id, appointment_date, appointment_time, duration_minutes, appointment_type, therapy_type, status, notes, package_deducted';
 const EVOLUTIONS_SELECT =
-  'id, appointment_id, patient_id, therapist_id, evolution_date, pain_scale, mobility_level, mobility_notes, clinical_notes, applied_therapies, home_routine';
+  'id, appointment_id, patient_id, therapist_id, episode_id, evolution_date, pain_scale, mobility_level, mobility_notes, clinical_notes, applied_therapies, home_routine';
 const PAYMENTS_SELECT =
   'id, payment_date, payment_time, patient_id, therapist_id, budget_id, concept, concept_type, sessions_count, line_items, payment_splits, appointment_id, method_name, currency, amount_usd, amount_bs, exchange_rate, reference, status, voided_at, voided_by, void_reason';
 
@@ -68,6 +76,7 @@ export class SupabaseClinicRepository implements ClinicRepository {
       evolutionsRes,
       paymentsRes,
       ratesRes,
+      episodesRes,
     ] = await Promise.all([
       this.supabase
         .from('profiles')
@@ -89,6 +98,10 @@ export class SupabaseClinicRepository implements ClinicRepository {
         .eq('currency', 'USD_BCV')
         .order('recorded_at', { ascending: false })
         .limit(1),
+      this.supabase
+        .from('patient_episodes')
+        .select(EPISODES_SELECT)
+        .order('episode_number', { ascending: false }),
     ]);
 
     const therapists: Therapist[] = (profilesRes.data ?? []).map((row) => ({
@@ -140,6 +153,7 @@ export class SupabaseClinicRepository implements ClinicRepository {
       appointmentId: (ev.appointment_id as string | null) ?? undefined,
       patientId: ev.patient_id as string,
       therapistId: ev.therapist_id as string,
+      episodeId: (ev.episode_id as string | null) ?? null,
       date: ev.evolution_date as string,
       painScale: Number(ev.pain_scale),
       mobilityLevel: ev.mobility_level as MobilityLevel,
@@ -182,15 +196,37 @@ export class SupabaseClinicRepository implements ClinicRepository {
     const bcvSource: ExchangeRateSource =
       latestRow?.source === 'dolarapi' ? 'dolarapi' : 'manual';
 
+    const episodes: PatientEpisode[] = (episodesRes?.data ?? []).map((ep) =>
+      this.mapEpisodeRow(ep as Record<string, unknown>),
+    );
+
     return {
       patients,
       therapists,
       appointments,
       evolutions,
       payments,
+      episodes,
       bcvRate,
       bcvUpdatedAt,
       bcvSource,
+    };
+  }
+
+  private mapEpisodeRow(row: Record<string, unknown>): PatientEpisode {
+    return {
+      id: row['id'] as string,
+      patientId: row['patient_id'] as string,
+      episodeNumber: Number(row['episode_number'] ?? 1),
+      reason: (row['reason'] as string | null)?.trim() || 'Tratamiento inicial',
+      medicalHistoryNumber: (row['medical_history_number'] as string | null) ?? null,
+      status: row['status'] === 'discharged' ? 'discharged' : 'active',
+      openedAt: String(row['opened_at'] ?? '').slice(0, 10),
+      closedAt: row['closed_at'] ? String(row['closed_at']).slice(0, 10) : null,
+      dischargeReason: (row['discharge_reason'] as DischargeReason | null) ?? null,
+      dischargeNotes: (row['discharge_notes'] as string | null) ?? null,
+      dischargedBy: (row['discharged_by'] as string | null) ?? null,
+      forfeitedSessions: Number(row['forfeited_sessions'] ?? 0),
     };
   }
 
@@ -212,6 +248,11 @@ export class SupabaseClinicRepository implements ClinicRepository {
     return {
       id: row['id'] as string,
       profileStatus: (row['profile_status'] as PatientProfileStatus | undefined) ?? 'quick',
+      careStatus: (row['care_status'] === 'discharged' ? 'discharged' : 'active') as PatientCareStatus,
+      activeEpisodeId: (row['active_episode_id'] as string | null) ?? null,
+      dischargedAt: (row['discharged_at'] as string | null) ?? null,
+      dischargeReason: (row['discharge_reason'] as DischargeReason | null) ?? null,
+      dischargeNotes: (row['discharge_notes'] as string | null) ?? null,
       fullName: row['full_name'] as string,
       isMinorWithoutId: isMinor,
       documentType: docType,
@@ -368,11 +409,107 @@ export class SupabaseClinicRepository implements ClinicRepository {
     if (error) throw new Error(error.message);
   }
 
+  async dischargePatient(dto: DischargePatientDto): Promise<DischargePatientResult> {
+    const { data, error } = await this.supabase.rpc('discharge_patient_atomic', {
+      p_patient_id: dto.patientId,
+      p_discharge_reason: dto.dischargeReason,
+      p_discharge_notes: dto.dischargeNotes?.trim() || null,
+      p_cancel_future_appointments: dto.cancelFutureAppointments,
+      p_forfeit_remaining_sessions: Boolean(dto.forfeitRemainingSessions),
+    });
+
+    if (error || !data) {
+      throw new Error(error?.message ?? 'No se pudo dar de alta al paciente.');
+    }
+
+    const payload = data as {
+      episode: Record<string, unknown>;
+      discharged_at: string;
+      cancelled_appointment_ids?: string[];
+      forfeited_sessions?: number;
+    };
+
+    return {
+      episode: this.mapEpisodeRow(payload.episode),
+      dischargedAt: payload.discharged_at,
+      cancelledAppointmentIds: Array.isArray(payload.cancelled_appointment_ids)
+        ? payload.cancelled_appointment_ids
+        : [],
+      forfeitedSessions: Number(payload.forfeited_sessions ?? 0),
+    };
+  }
+
+  async revertPatientDischarge(
+    patientId: string,
+    episodeId?: string,
+  ): Promise<PatientEpisode> {
+    const { data, error } = await this.supabase.rpc('revert_patient_discharge_atomic', {
+      p_patient_id: patientId,
+      p_episode_id: episodeId ?? null,
+    });
+
+    if (error || !data) {
+      throw new Error(error?.message ?? 'No se pudo revertir el alta del paciente.');
+    }
+
+    return this.mapEpisodeRow(data as Record<string, unknown>);
+  }
+
+  async updateEpisodeDischargeInfo(
+    episodeId: string,
+    dischargeReason: DischargeReason,
+    dischargeNotes?: string,
+  ): Promise<PatientEpisode> {
+    const { data, error } = await this.supabase.rpc('update_episode_discharge_info', {
+      p_episode_id: episodeId,
+      p_discharge_reason: dischargeReason,
+      p_discharge_notes: dischargeNotes?.trim() || null,
+    });
+
+    if (error || !data) {
+      throw new Error(error?.message ?? 'No se pudo actualizar el cierre del episodio.');
+    }
+
+    return this.mapEpisodeRow(data as Record<string, unknown>);
+  }
+
+  async readmitPatient(dto: ReadmitPatientDto): Promise<PatientEpisode> {
+    const { data, error } = await this.supabase.rpc('readmit_patient_atomic', {
+      p_patient_id: dto.patientId,
+      p_reason: dto.reason.trim() || 'Nuevo ingreso',
+      p_medical_history_number: dto.medicalHistoryNumber?.trim() || null,
+    });
+
+    if (error || !data) {
+      throw new Error(error?.message ?? 'No se pudo registrar el nuevo ingreso del paciente.');
+    }
+
+    return this.mapEpisodeRow(data as Record<string, unknown>);
+  }
+
+  async updateEpisodeReason(
+    episodeId: string,
+    reason: string,
+    medicalHistoryNumber?: string | null,
+  ): Promise<void> {
+    const patch: Record<string, unknown> = { reason: reason.trim() };
+    if (medicalHistoryNumber !== undefined) {
+      patch['medical_history_number'] = medicalHistoryNumber?.trim() || null;
+    }
+    const { error } = await this.supabase
+      .from('patient_episodes')
+      .update(patch)
+      .eq('id', episodeId);
+
+    if (error) throw new Error(error.message);
+  }
+
   private mapAppointmentRow(row: Record<string, unknown>): Appointment {
     return {
       id: row['id'] as string,
       patientId: row['patient_id'] as string,
       therapistId: row['therapist_id'] as string,
+      episodeId: (row['episode_id'] as string | null) ?? null,
       date: row['appointment_date'] as string,
       time: row['appointment_time'] as string,
       durationMinutes: Number(row['duration_minutes'] ?? 60),
@@ -403,6 +540,7 @@ export class SupabaseClinicRepository implements ClinicRepository {
       .insert({
         patient_id: dto.patientId,
         therapist_id: dto.therapistId,
+        episode_id: dto.episodeId ?? null,
         appointment_date: dto.date,
         appointment_time: dto.time,
         duration_minutes: dto.durationMinutes ?? 60,
@@ -425,18 +563,23 @@ export class SupabaseClinicRepository implements ClinicRepository {
     appointmentId: string,
     dto: UpdateAppointmentDto,
   ): Promise<Appointment> {
+    const patch: Record<string, unknown> = {
+      patient_id: dto.patientId,
+      therapist_id: dto.therapistId,
+      appointment_date: dto.date,
+      appointment_time: dto.time,
+      duration_minutes: dto.durationMinutes ?? 60,
+      appointment_type: dto.type,
+      therapy_type: dto.therapyType,
+      notes: dto.notes?.trim() || null,
+    };
+    if (dto.episodeId !== undefined) {
+      patch['episode_id'] = dto.episodeId;
+    }
+
     const { data, error } = await this.supabase
       .from('appointments')
-      .update({
-        patient_id: dto.patientId,
-        therapist_id: dto.therapistId,
-        appointment_date: dto.date,
-        appointment_time: dto.time,
-        duration_minutes: dto.durationMinutes ?? 60,
-        appointment_type: dto.type,
-        therapy_type: dto.therapyType,
-        notes: dto.notes?.trim() || null,
-      })
+      .update(patch)
       .eq('id', appointmentId)
       .select()
       .single();
@@ -492,18 +635,23 @@ export class SupabaseClinicRepository implements ClinicRepository {
   }
 
   async saveEvolution(dto: CreateEvolutionDto): Promise<SessionEvolution> {
+    const insertPayload: Record<string, unknown> = {
+      appointment_id: dto.appointmentId ?? null,
+      patient_id: dto.patientId,
+      therapist_id: dto.therapistId,
+      pain_scale: dto.painScale,
+      mobility_level: dto.mobilityLevel,
+      mobility_notes: dto.mobilityNotes,
+      clinical_notes: dto.clinicalNotes,
+      home_routine: dto.homeRoutine,
+    };
+    if (dto.episodeId !== undefined) {
+      insertPayload['episode_id'] = dto.episodeId;
+    }
+
     const { data, error } = await this.supabase
       .from('session_evolutions')
-      .insert({
-        appointment_id: dto.appointmentId ?? null,
-        patient_id: dto.patientId,
-        therapist_id: dto.therapistId,
-        pain_scale: dto.painScale,
-        mobility_level: dto.mobilityLevel,
-        mobility_notes: dto.mobilityNotes,
-        clinical_notes: dto.clinicalNotes,
-        home_routine: dto.homeRoutine,
-      })
+      .insert(insertPayload)
       .select()
       .single();
 
@@ -520,6 +668,7 @@ export class SupabaseClinicRepository implements ClinicRepository {
       appointmentId: (data.appointment_id as string | null) ?? undefined,
       patientId: data.patient_id as string,
       therapistId: data.therapist_id as string,
+      episodeId: (data.episode_id as string | null) ?? null,
       date: data.evolution_date as string,
       painScale: Number(data.pain_scale),
       mobilityLevel: data.mobility_level as MobilityLevel,

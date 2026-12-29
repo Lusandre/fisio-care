@@ -1,0 +1,126 @@
+<hlm-dialog-header class="border-border border-b pb-3 pe-8">
+  <div class="flex flex-wrap items-center gap-2">
+    <ng-icon name="lucideCheckCircle2" size="18" class="text-primary shrink-0" aria-hidden="true" />
+    <h2 hlmDialogTitle class="text-foreground text-base font-bold">
+      Resumen de Alta Fisioterapéutica
+    </h2>
+  </div>
+  <p hlmDialogDescription class="text-muted-foreground text-xs">
+    Constancia clínica de cierre de episodio lista para imprimir en PDF o compartir por WhatsApp.
+  </p>
+</hlm-dialog-header>
+
+<div class="flex max-h-[68dvh] flex-col gap-4 overflow-y-auto py-4 pe-1 text-xs">
+  <div class="border-border bg-card flex flex-col gap-3 rounded-xl border p-4">
+    <div class="border-border flex flex-wrap items-start justify-between gap-2 border-b pb-3">
+      <div>
+        <p class="text-primary text-[11px] font-bold tracking-wider uppercase">Somos Fisio</p>
+        <h3 class="text-foreground text-base font-bold">{{ ctx.patient.fullName }}</h3>
+        <p class="text-muted-foreground">{{ ctx.patient.cedula }}</p>
+      </div>
+      <span hlmBadge variant="secondary" class="text-xs font-semibold">
+        {{ ctx.episode.dischargeReason || 'Alta terapéutica' }}
+      </span>
+    </div>
+
+    <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div>
+        <dt class="text-muted-foreground text-[11px] uppercase">Episodio</dt>
+        <dd class="text-foreground font-semibold">
+          Episodio #{{ ctx.episode.episodeNumber }} · {{ ctx.episode.reason }}
+        </dd>
+      </div>
+      <div>
+        <dt class="text-muted-foreground text-[11px] uppercase">Periodo de atención</dt>
+        <dd class="text-foreground font-semibold tabular-nums">
+          {{ openedDateFormatted() }} — {{ closedDateFormatted() }}
+        </dd>
+      </div>
+      <div>
+        <dt class="text-muted-foreground text-[11px] uppercase">Sesiones completadas</dt>
+        <dd class="text-foreground font-semibold tabular-nums">
+          {{ episodeEvolutions().length }}
+        </dd>
+      </div>
+      @if (firstEvolution(); as first) {
+        @if (lastEvolution(); as last) {
+          <div>
+            <dt class="text-muted-foreground text-[11px] uppercase">Evolución del dolor (EVA)</dt>
+            <dd class="text-foreground font-semibold tabular-nums">
+              {{ first.painScale }}/10 (inicio) → {{ last.painScale }}/10 (cierre) · {{ last.mobilityLevel }}
+            </dd>
+          </div>
+        }
+      }
+    </dl>
+
+    @if (ctx.episode.dischargeNotes) {
+      <div class="border-border bg-muted/30 rounded-lg border p-3">
+        <p class="text-muted-foreground mb-1 text-[11px] font-semibold uppercase">
+          Observaciones y recomendaciones de cierre
+        </p>
+        <p class="text-foreground leading-relaxed whitespace-pre-line">
+          {{ ctx.episode.dischargeNotes }}
+        </p>
+      </div>
+    }
+  </div>
+</div>
+
+<hlm-dialog-footer class="border-border flex flex-col-reverse gap-2 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
+  <button
+    hlmBtn
+    type="button"
+    variant="ghost"
+    size="sm"
+    class="min-h-11 lg:min-h-9"
+    (click)="close()"
+  >
+    Cerrar
+  </button>
+
+  <div class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
+    <button
+      hlmBtn
+      type="button"
+      variant="outline"
+      size="sm"
+      class="min-h-11 gap-1.5 lg:min-h-9"
+      (click)="copySummary()"
+    >
+      @if (copied()) {
+        <ng-icon name="lucideCheck" size="14" aria-hidden="true" />
+        <span>¡Copiado!</span>
+      } @else {
+        <ng-icon name="lucideCopy" size="14" aria-hidden="true" />
+        <span>Copiar texto</span>
+      }
+    </button>
+
+    @if (whatsAppUrl(); as waUrl) {
+      <a
+        hlmBtn
+        variant="outline"
+        size="sm"
+        [href]="waUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="min-h-11 gap-1.5 border-emerald-200 text-emerald-700 hover:bg-emerald-50 lg:min-h-9 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950/50"
+      >
+        <ng-icon name="lucideMessageCircle" size="14" aria-hidden="true" />
+        <span>WhatsApp</span>
+      </a>
+    }
+
+    <button
+      hlmBtn
+      type="button"
+      size="sm"
+      class="min-h-11 gap-1.5 font-semibold lg:min-h-9"
+      (click)="printSummary()"
+    >
+      <ng-icon name="lucidePrinter" size="14" aria-hidden="true" />
+      <span>Imprimir / PDF</span>
+    </button>
+  </div>
+</hlm-dialog-footer>

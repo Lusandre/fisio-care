@@ -15,6 +15,9 @@
       contenteditable="true"
       role="textbox"
       aria-multiline="true"
+      [attr.aria-labelledby]="labelledBy()"
+      [attr.aria-describedby]="describedBy()"
+      [attr.aria-label]="!labelledBy() ? (ariaLabel() ?? 'Texto del mensaje') : null"
       [attr.aria-invalid]="invalid() ? 'true' : null"
       (input)="onInput()"
       (blur)="onBlur()"
@@ -37,8 +40,8 @@
           type="button"
           variant="outline"
           size="xs"
-          class="min-h-9 gap-1 text-xs sm:min-h-7"
-          (mousedown)="preventFocusLoss($event)"
+          class="min-h-11 gap-1 px-2.5 text-xs xl:min-h-8"
+          (pointerdown)="preventFocusLoss($event)"
           (click)="insertVariable(v.key)"
         >
           <ng-icon name="lucidePlus" size="12" aria-hidden="true" />
@@ -47,7 +50,7 @@
       }
     </div>
     <p class="text-muted-foreground text-[11px]">
-      Los campos resaltados se rellenan solos con los datos de la cita y se borran en un solo toque.
+      Los campos resaltados se rellenan automáticamente con los datos de la cita y se borran con una sola pulsación de Retroceso (⌫).
     </p>
   </div>
 </div>

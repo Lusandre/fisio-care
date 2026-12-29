@@ -15,7 +15,14 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { Patient } from '../../../../models/clinic.models';
 
-export type PatientQuickFilter = 'all' | 'pending' | 'no_history' | 'quick_profile';
+export type PatientQuickFilter =
+  | 'active'
+  | 'all'
+  | 'pending'
+  | 'inactive_30d'
+  | 'no_history'
+  | 'quick_profile'
+  | 'discharged';
 
 export interface PatientListBadge {
   label: string;
@@ -25,10 +32,16 @@ export interface PatientListBadge {
 export interface PatientListItem {
   patient: Patient;
   badge: PatientListBadge | null;
+  episodesCount?: number;
+  visitsCount?: number;
+  isDischarged?: boolean;
 }
 
 export interface PatientFilterCounts {
   all: number;
+  active?: number;
+  discharged?: number;
+  inactive30d?: number;
   pending: number;
   noHistory: number;
   quickProfile: number;
@@ -50,7 +63,7 @@ export class PatientListComponent {
   readonly items = input.required<PatientListItem[]>();
   readonly selectedPatientId = input<string | null>(null);
   readonly searchQuery = input<string>('');
-  readonly quickFilter = input<PatientQuickFilter>('all');
+  readonly quickFilter = input<PatientQuickFilter>('active');
   readonly counts = input.required<PatientFilterCounts>();
 
   readonly searchQueryChange = output<string>();
@@ -91,11 +104,22 @@ export class PatientListComponent {
     label: string;
     countKey: keyof PatientFilterCounts;
   }[] = [
-    { id: 'all', label: 'Todos', countKey: 'all' },
+    { id: 'active', label: 'Activos', countKey: 'active' },
     { id: 'pending', label: 'Saldo pend.', countKey: 'pending' },
+    { id: 'inactive_30d', label: 'Inactivos +30d', countKey: 'inactive30d' },
     { id: 'no_history', label: 'Sin historia', countKey: 'noHistory' },
     { id: 'quick_profile', label: 'Ficha rápida', countKey: 'quickProfile' },
+    { id: 'discharged', label: 'De alta', countKey: 'discharged' },
+    { id: 'all', label: 'Todos', countKey: 'all' },
   ];
+
+  protected getFilterCount(key: keyof PatientFilterCounts): number {
+    const c = this.counts();
+    if (key === 'active') return c.active ?? c.all;
+    if (key === 'discharged') return c.discharged ?? 0;
+    if (key === 'inactive30d') return c.inactive30d ?? 0;
+    return c[key] ?? 0;
+  }
 
   protected onSearchInput(event: Event): void {
     const value = (event.target as HTMLInputElement | null)?.value ?? '';

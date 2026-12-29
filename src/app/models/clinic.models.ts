@@ -81,10 +81,61 @@ export interface ClinicalAssessment {
 export type DocumentType = 'V' | 'E';
 export type PatientProfileStatus = 'quick' | 'complete';
 export type PatientDominantHand = 'Diestro' | 'Zurdo' | 'Ambidiestro';
+export type PatientCareStatus = 'active' | 'discharged';
+export type DischargeReason =
+  | 'Alta terapéutica'
+  | 'Alta voluntaria'
+  | 'Referido a especialista'
+  | 'Otro';
+
+export const DISCHARGE_REASONS: readonly DischargeReason[] = [
+  'Alta terapéutica',
+  'Alta voluntaria',
+  'Referido a especialista',
+  'Otro',
+];
+
+export const CLINICAL_DISCHARGE_REASONS: readonly DischargeReason[] = [
+  'Alta terapéutica',
+  'Referido a especialista',
+];
+
+export const RECEPTION_DISCHARGE_REASONS: readonly DischargeReason[] = [
+  'Alta voluntaria',
+  'Otro',
+];
+
+export interface PatientEpisode {
+  id: string;
+  patientId: string;
+  episodeNumber: number;
+  reason: string;
+  medicalHistoryNumber?: string | null;
+  status: PatientCareStatus;
+  openedAt: string; // YYYY-MM-DD
+  closedAt?: string | null;
+  dischargeReason?: DischargeReason | null;
+  dischargeNotes?: string | null;
+  dischargedBy?: string | null;
+  forfeitedSessions?: number;
+}
+
+export interface PatientVisitStats {
+  totalVisits: number;
+  totalEpisodes: number;
+  dischargedEpisodes: number;
+  lastVisitDate: string | null;
+  visitsByEpisodeId: ReadonlyMap<string, number>;
+}
 
 export interface Patient {
   id: string;
   profileStatus?: PatientProfileStatus;
+  careStatus?: PatientCareStatus;
+  activeEpisodeId?: string | null;
+  dischargedAt?: string | null;
+  dischargeReason?: DischargeReason | null;
+  dischargeNotes?: string | null;
   fullName: string;
   isMinorWithoutId?: boolean;
   documentType?: DocumentType | null;
@@ -118,6 +169,7 @@ export interface Appointment {
   id: string;
   patientId: string;
   therapistId: string;
+  episodeId?: string | null;
   date: string; // YYYY-MM-DD
   time: string; // HH:mm
   durationMinutes?: number; // default 60
@@ -165,6 +217,7 @@ export interface SessionEvolution {
   appointmentId?: string;
   patientId: string;
   therapistId: string;
+  episodeId?: string | null;
   date: string;
   painScale: number; // 1-10
   mobilityLevel: MobilityLevel;
@@ -280,6 +333,7 @@ export interface ClinicPersistedState {
   appointments: Appointment[];
   evolutions: SessionEvolution[];
   payments: PaymentRecord[];
+  episodes?: PatientEpisode[];
   bcvRate: number;
   bcvUpdatedAt?: string | null;
   bcvSource?: ExchangeRateSource;

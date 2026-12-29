@@ -25,7 +25,7 @@ const MOCK_SERVICES: ServicePrice[] = [
   {
     id: 'svc-2',
     serviceKey: null,
-    name: 'Punción Seca',
+    name: 'Láser de Alta Potencia',
     category: 'adicional',
     description: 'Extra',
     priceUsd: 25,
@@ -66,6 +66,7 @@ describe('ServicePricesSettingsComponent', () => {
             usingLocalFallback: signal(false),
             savingId: signal<string | null>(null),
             errorMessage: signal<string | null>(null),
+            reload: vi.fn().mockResolvedValue(undefined),
             saveServicePrice: saveServicePriceMock,
             deleteServicePrice: deleteServicePriceMock,
           },

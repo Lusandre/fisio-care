@@ -4,7 +4,6 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideMessageCircle } from '@ng-icons/lucide';
 import { BrnDialogRef } from '@spartan-ng/brain/dialog';
-import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
@@ -34,7 +33,6 @@ export interface CustomTemplateDialogResult {
     HlmSelectImports,
     HlmSwitch,
     HlmButton,
-    HlmBadgeImports,
     HlmSpinner,
     MessageTemplateEditorComponent,
     NgIcon,
@@ -60,12 +58,17 @@ export class CustomTemplateDialogComponent {
   protected readonly submitError = signal<string | null>(null);
 
   protected readonly form = this.fb.nonNullable.group({
-    name: ['', [Validators.required, Validators.maxLength(80)]],
+    name: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(80)]],
     category: ['whatsapp' as MessageTemplateCategory, [Validators.required]],
     description: ['', [Validators.maxLength(160)]],
     body: [
       'Hola {{paciente}}, te escribimos desde {{clinica}}.',
-      [Validators.required, Validators.minLength(5), Validators.maxLength(1000)],
+      [
+        Validators.required,
+        Validators.pattern(/\S/),
+        Validators.minLength(5),
+        Validators.maxLength(1000),
+      ],
     ],
     isActive: [true],
   });
@@ -74,6 +77,8 @@ export class CustomTemplateDialogComponent {
     initialValue: this.form.controls.body.value,
   });
 
+  protected readonly bodyLength = computed(() => this.bodyValue().length);
+
   protected readonly previewText = computed(() =>
     this.service.renderMessage(this.bodyValue(), MESSAGE_TEMPLATE_SAMPLE_VARS),
   );
@@ -81,7 +86,9 @@ export class CustomTemplateDialogComponent {
   protected readonly categoryItemToString = (category: MessageTemplateCategory): string =>
     category === 'confirmacion_cita' ? 'Confirmación de cita' : 'Mensaje WhatsApp';
 
-  protected onCategoryChange(value: MessageTemplateCategory | MessageTemplateCategory[] | null | undefined): void {
+  protected onCategoryChange(
+    value: MessageTemplateCategory | MessageTemplateCategory[] | null | undefined,
+  ): void {
     const next = Array.isArray(value) ? value[0] : value;
     if (next) {
       this.form.controls.category.setValue(next);
@@ -110,10 +117,10 @@ export class CustomTemplateDialogComponent {
     try {
       const value = this.form.getRawValue();
       const created = await this.service.createCustomTemplate({
-        name: value.name,
+        name: value.name.trim(),
         category: value.category,
-        description: value.description,
-        body: value.body,
+        description: value.description.trim(),
+        body: value.body.trim(),
         isActive: value.isActive,
       });
 

@@ -237,6 +237,23 @@ describe('SupabaseClinicRepository', () => {
             },
           ],
         }),
+        patient_episodes: createQueryBuilder({
+          data: [
+            {
+              id: 'ep-1',
+              patient_id: 'pat-1',
+              episode_number: 1,
+              reason: 'Lumbalgia',
+              medical_history_number: null,
+              status: 'active',
+              opened_at: '2026-12-01',
+              closed_at: null,
+              discharge_reason: null,
+              discharge_notes: null,
+              discharged_by: null,
+            },
+          ],
+        }),
       };
 
       fromMock.mockImplementation((table: string) => tableBuilders[table]);
@@ -274,6 +291,7 @@ describe('SupabaseClinicRepository', () => {
         id: 'apt-1',
         patientId: 'pat-1',
         therapistId: 'ther-1',
+        episodeId: null,
         date: '2026-12-22',
         time: '09:00',
         durationMinutes: 45,
@@ -572,6 +590,7 @@ describe('SupabaseClinicRepository', () => {
       expect(builder.insert).toHaveBeenCalledWith({
         patient_id: 'pat-1',
         therapist_id: 'ther-1',
+        episode_id: null,
         appointment_date: '2026-12-24',
         appointment_time: '08:30',
         duration_minutes: 60,
